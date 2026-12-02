@@ -53,8 +53,14 @@
 
     <div class="col-12">
         <label asp-for="Comprobante" class="fn-form-label"></label>
-        <input asp-for="Comprobante" type="file" accept=".pdf,.jpg,.jpeg,.png" class="fn-form-control" />
+        <input asp-for="Comprobante" type="file" class="fn-form-control"
+               accept="@ValidadorArchivos.ExtensionesAceptadas"
+               data-fn-archivo
+               data-fn-max-bytes="@ValidadorArchivos.TamanoMaximoBytes"
+               data-fn-msg-formato="@ValidadorArchivos.MensajeFormato"
+               data-fn-msg-tamano="@ValidadorArchivos.MensajeTamano" />
         <span asp-validation-for="Comprobante" class="text-danger"></span>
+        <div class="form-text">PDF, JPG o PNG de hasta @ValidadorArchivos.TamanoMaximoMb MB.</div>
 
         @if (!string.IsNullOrEmpty(Model.ComprobanteActual))
         {

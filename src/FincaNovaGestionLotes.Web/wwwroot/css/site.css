@@ -334,8 +334,8 @@ a {
 }
 
 .fn-menu-button {
-    width: 38px;
-    height: 38px;
+    width: 44px;
+    height: 44px;
     border: 1px solid rgba(243, 235, 221, .25);
     border-radius: 8px;
     background: transparent;
@@ -2361,4 +2361,78 @@ textarea.fn-form-control {
     .fn-datos {
         grid-template-columns: 1fr;
     }
+}
+
+/* =========================================================
+   BITÁCORA: detalle de cada registro (HU-18)
+   ========================================================= */
+
+.fn-nowrap {
+    white-space: nowrap;
+}
+
+.fn-bitacora-meta {
+    margin-top: 2px;
+    font-size: 12px;
+    color: var(--fn-texto-suave);
+}
+
+.fn-bitacora-cambio {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 2px 10px;
+    margin: 8px 0 0;
+    padding: 8px 10px;
+    border-radius: 7px;
+    background: var(--fn-crema);
+    font-size: 12.5px;
+}
+
+    .fn-bitacora-cambio dt {
+        font-weight: 700;
+        color: var(--fn-texto-2);
+    }
+
+    .fn-bitacora-cambio dd {
+        margin: 0;
+        overflow-wrap: anywhere;
+    }
+
+/* =========================================================
+   CELULAR: formularios de campo cómodos con el dedo (HU-51)
+   ========================================================= */
+
+@media (max-width: 767px) {
+
+    /* 16 px evita que el teléfono haga zoom al tocar un campo. */
+    .fn-form-control,
+    .fn-form-select,
+    :is(.fn-content, .fn-auth) :is(.form-control, .form-select) {
+        min-height: 48px;
+        font-size: 16px;
+    }
+
+    .fn-btn {
+        min-height: 48px;
+    }
+
+    /* Los botones de guardar y cancelar ocupan todo el ancho, uno debajo del otro. */
+    .fn-form-actions {
+        flex-direction: column-reverse;
+        align-items: stretch;
+    }
+
+        .fn-form-actions .fn-btn {
+            width: 100%;
+        }
+
+    .form-check-input {
+        width: 1.35em;
+        height: 1.35em;
+    }
+}
+
+/* La columna de detalle de la bitácora no se encoge hasta volverse ilegible. */
+.fn-tabla-bitacora td:last-child {
+    min-width: 300px;
 }

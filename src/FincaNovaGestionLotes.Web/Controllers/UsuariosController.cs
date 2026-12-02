@@ -6,13 +6,19 @@ using Microsoft.AspNetCore.Mvc;
 using FincaNovaGestionLotes.Web.Filters;
 using FincaNovaGestionLotes.Web.ViewSupport;
 using Microsoft.EntityFrameworkCore;
+using FincaNovaGestionLotes.Web.Domain;
+using FincaNovaGestionLotes.Web.Services.Auditoria;
 
 namespace FincaNovaGestionLotes.Web.Controllers;
 
 [RequiereRol(Roles.Administrador, Roles.Duenio)]
-public class UsuariosController(AppDbContext context) : Controller
+public class UsuariosController(AppDbContext context, IAuditService audit) : Controller
 {
     private readonly AppDbContext _context = context;
+    private readonly IAuditService _audit = audit;
+
+    // Resumen de los datos de acceso de un usuario, para el antes/después de la bitácora (sin contraseñas).
+    private static string Acceso(Usuario u) => $"Nombre: {u.Nombre}; Correo: {u.Email}; Rol: {u.Rol}; Activo: {(u.Activo ? "Sí" : "No")}";
 
     // Método auxiliar para proteger que solo Administrador o Dueño entren
     private bool EsAdminODueno()
@@ -84,6 +90,10 @@ public class UsuariosController(AppDbContext context) : Controller
         _context.Usuarios.Add(nuevoUsuario);
         await _context.SaveChangesAsync();
 
+        await _audit.RegistrarAsync(AccionAuditoria.Crear, nameof(Usuario), nuevoUsuario.Id.ToString(),
+            $"Creación del usuario {nuevoUsuario.Email} con rol {nuevoUsuario.Rol}",
+            valorNuevo: Acceso(nuevoUsuario));
+
         TempData["SuccessMessage"] = $"Usuario '{nuevoUsuario.Nombre}' creado exitosamente.";
         return RedirectToAction(nameof(Index));
     }
@@ -133,6 +143,7 @@ public class UsuariosController(AppDbContext context) : Controller
         }
 
         var usuarioActual = HttpContext.Session.GetString("UsuarioNombre") ?? "Sistema";
+        var antes = Acceso(usuario);
 
         // Actualizar datos
         usuario.Nombre = model.Nombre;
@@ -150,6 +161,12 @@ public class UsuariosController(AppDbContext context) : Controller
 
         _context.Usuarios.Update(usuario);
         await _context.SaveChangesAsync();
+
+        var cambioClave = !string.IsNullOrWhiteSpace(model.NewPassword);
+        var despues = Acceso(usuario) + (cambioClave ? "; Contraseña: restablecida" : "");
+        if (despues != antes)
+            await _audit.RegistrarAsync(AccionAuditoria.Modificar, nameof(Usuario), usuario.Id.ToString(),
+                $"Cambio en los datos de acceso de {usuario.Email}", antes, despues);
 
         TempData["SuccessMessage"] = $"Usuario '{usuario.Nombre}' actualizado correctamente.";
         return RedirectToAction(nameof(Index));
@@ -179,6 +196,11 @@ public class UsuariosController(AppDbContext context) : Controller
         _context.Usuarios.Update(usuario);
         await _context.SaveChangesAsync();
 
+        await _audit.RegistrarAsync(usuario.Activo ? AccionAuditoria.Modificar : AccionAuditoria.Inactivar,
+            nameof(Usuario), usuario.Id.ToString(),
+            $"{(usuario.Activo ? "Reactivación" : "Desactivación")} del usuario {usuario.Email}",
+            $"Activo: {(usuario.Activo ? "No" : "Sí")}", $"Activo: {(usuario.Activo ? "Sí" : "No")}");
+
         string mensajeEstado = usuario.Activo ? "reactivado" : "desactivado";
         TempData["SuccessMessage"] = $"El usuario {usuario.Nombre} ha sido {mensajeEstado}.";
 
@@ -207,8 +229,11 @@ public class UsuariosController(AppDbContext context) : Controller
 
         try
         {
+            var antes = Acceso(usuario);
             _context.Usuarios.Remove(usuario);
             await _context.SaveChangesAsync();
+            await _audit.RegistrarAsync(AccionAuditoria.Eliminar, nameof(Usuario), id.ToString(),
+                $"Eliminación del usuario {usuario.Email}", antes);
             TempData["SuccessMessage"] = $"El usuario {usuario.Nombre} ha sido eliminado permanentemente de la base de datos.";
         }
         catch (DbUpdateException)

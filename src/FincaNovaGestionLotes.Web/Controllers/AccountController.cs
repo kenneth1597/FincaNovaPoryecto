@@ -9,18 +9,23 @@ using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using FincaNovaGestionLotes.Web.Filters;
+using FincaNovaGestionLotes.Web.Domain;
+using FincaNovaGestionLotes.Web.Services.Auditoria;
+using FincaNovaGestionLotes.Web.ViewSupport;
 
 namespace FincaNovaGestionLotes.Web.Controllers;
 
 public class AccountController : Controller
 {
     private readonly AppDbContext _context;
-    private readonly IEmailService _emailService; 
+    private readonly IEmailService _emailService;
+    private readonly IAuditService _audit;
 
-    public AccountController(AppDbContext context, IEmailService emailService)
+    public AccountController(AppDbContext context, IEmailService emailService, IAuditService audit)
     {
         _context = context;
         _emailService = emailService;
+        _audit = audit;
     }
 
     #region Login
@@ -69,6 +74,10 @@ public class AccountController : Controller
                 usuario.Bloqueado = true;
                 _context.Usuarios.Update(usuario);
                 await _context.SaveChangesAsync();
+
+                await _audit.RegistrarAsync(AccionAuditoria.Inactivar, nameof(Usuario), usuario.Id.ToString(),
+                    $"Bloqueo automático de {usuario.Email} por 3 intentos fallidos de inicio de sesión",
+                    "Bloqueado: No", "Bloqueado: Sí");
 
                 TempData["ErrorMessage"] = "Has superado el límite de 3 intentos fallidos. Tu cuenta ha sido bloqueada; restablece tu contraseña para recuperar el acceso.";
                 return RedirectToAction("ForgotPassword");
@@ -205,13 +214,20 @@ public class AccountController : Controller
         // Invalidate/Limpiar el token para que no se vuelva a usar
         usuario.PasswordResetToken = null;
         usuario.PasswordResetTokenExpiration = null;
-        usuario.Bloqueado = false;
         usuario.IntentosFallidos = 0;
         usuario.FechaModificacion = DateTime.Now;
         usuario.ModificadoPor = usuario.Nombre;
 
+        var estabaBloqueado = usuario.Bloqueado;
+        usuario.Bloqueado = false;
+
         _context.Usuarios.Update(usuario);
         await _context.SaveChangesAsync();
+
+        await _audit.RegistrarAsync(AccionAuditoria.Modificar, nameof(Usuario), usuario.Id.ToString(),
+            $"Restablecimiento de contraseña de {usuario.Email} por enlace de recuperación",
+            estabaBloqueado ? "Bloqueado: Sí" : null,
+            "Contraseña: restablecida" + (estabaBloqueado ? "; Bloqueado: No" : ""));
 
         TempData["SuccessMessage"] = "Tu contraseña ha sido restablecida con éxito. Puedes iniciar sesión.";
         return RedirectToAction("Login");
@@ -228,19 +244,22 @@ public class AccountController : Controller
     #endregion
 
     [HttpPost]
+    [ValidateAntiForgeryToken]
+    [RequiereRol(Roles.Administrador, Roles.Duenio)]
     public async Task<IActionResult> CambiarRol(int usuarioId, string nuevoRol)
     {
-        var rolActual = HttpContext.Session.GetString("UsuarioRol");
-        if (rolActual != "Administrador" && rolActual != "Dueño")
-        {
-            return Forbid();
-        }
+        if (!Roles.EsValido(nuevoRol))
+            return BadRequest();
 
         var usuario = await _context.Usuarios.FindAsync(usuarioId);
-        if (usuario != null)
+        if (usuario != null && usuario.Rol != nuevoRol)
         {
+            var rolAnterior = usuario.Rol;
             usuario.Rol = nuevoRol;
             await _context.SaveChangesAsync();
+
+            await _audit.RegistrarAsync(AccionAuditoria.Modificar, nameof(Usuario), usuario.Id.ToString(),
+                $"Cambio de rol de {usuario.Email}", $"Rol: {rolAnterior}", $"Rol: {nuevoRol}");
         }
 
         return RedirectToAction("Index", "Usuarios");
@@ -325,6 +344,8 @@ public class AccountController : Controller
             return View(model);
         }
 
+        var antes = $"Nombre: {usuario.Nombre}; Correo: {usuario.Email}";
+
         // Actualizar datos del usuario
         usuario.Nombre = model.NombreCompleto.Trim();
         usuario.Email = emailLimpio;
@@ -336,6 +357,11 @@ public class AccountController : Controller
 
         _context.Usuarios.Update(usuario);
         await _context.SaveChangesAsync();
+
+        var despues = $"Nombre: {usuario.Nombre}; Correo: {usuario.Email}" + (deseaCambiarPassword ? "; Contraseña: cambiada" : "");
+        if (despues != antes)
+            await _audit.RegistrarAsync(AccionAuditoria.Modificar, nameof(Usuario), usuario.Id.ToString(),
+                $"{usuario.Email} actualizó su propio perfil", antes, despues);
 
         // Actualizar el nombre en la sesión
         HttpContext.Session.SetString("UsuarioNombre", usuario.Nombre);

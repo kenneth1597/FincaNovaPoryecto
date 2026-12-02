@@ -4,7 +4,16 @@ namespace FincaNovaGestionLotes.Web.Services.Archivos;
 // Revisa tamaño, extensión y que el contenido sea realmente de ese tipo (no solo el nombre).
 public static class ValidadorArchivos
 {
-    public const long TamanoMaximoBytes = 5 * 1024 * 1024;
+    public const int TamanoMaximoMb = 5;
+    public const long TamanoMaximoBytes = TamanoMaximoMb * 1024 * 1024;
+
+    // Textos de HU-52; el navegador muestra los mismos al elegir el archivo (site.js).
+    public const string MensajeFormato = "Formato no válido. Solo se permiten archivos PDF, JPG o PNG.";
+    public static readonly string MensajeTamano =
+        $"El archivo supera el tamaño máximo permitido de {TamanoMaximoMb} MB. Por favor comprímalo antes de subirlo.";
+
+    // Para el atributo accept de los campos de archivo.
+    public const string ExtensionesAceptadas = ".pdf,.jpg,.jpeg,.png";
 
     private static readonly Dictionary<string, string> TiposPermitidos = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -23,12 +32,13 @@ public static class ValidadorArchivos
         if (archivo.Length == 0)
             return $"{nombreCampo} está vacío.";
 
-        if (archivo.Length > TamanoMaximoBytes)
-            return $"{nombreCampo} no puede pesar más de 5 MB.";
-
+        // Primero el formato y luego el peso: un .exe grande debe reportarse como formato no válido.
         var extension = Path.GetExtension(archivo.FileName);
         if (!TiposPermitidos.ContainsKey(extension))
-            return $"{nombreCampo} debe ser un archivo PDF, JPG o PNG.";
+            return MensajeFormato;
+
+        if (archivo.Length > TamanoMaximoBytes)
+            return MensajeTamano;
 
         var cabecera = new byte[8];
         await using var flujo = archivo.OpenReadStream();

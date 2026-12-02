@@ -22,7 +22,7 @@
         </h1>
 
         <p class="fn-page-subtitle">
-            Historial de acciones realizadas dentro del sistema.
+            Historial de acciones críticas del sistema. Es de solo lectura: los registros no se pueden editar ni borrar.
         </p>
 
     </div>
@@ -57,7 +57,7 @@
 
             <div class="row g-3">
 
-                <div class="col-md-3">
+                <div class="col-md-6 col-xl-3">
 
                     <label class="fn-form-label">
                         Entidad
@@ -67,12 +67,12 @@
                            name="entidad"
                            value="@ViewBag.Entidad"
                            class="fn-form-control"
-                           placeholder="Ej. Lote" />
+                           placeholder="Ej. Usuario, Terreno" />
 
                 </div>
 
 
-                <div class="col-md-3">
+                <div class="col-md-6 col-xl-3">
 
                     <label class="fn-form-label">
                         Usuario
@@ -87,7 +87,7 @@
                 </div>
 
 
-                <div class="col-md-2">
+                <div class="col-6 col-md-3 col-xl-2">
 
                     <label class="fn-form-label">
                         Desde
@@ -101,7 +101,7 @@
                 </div>
 
 
-                <div class="col-md-2">
+                <div class="col-6 col-md-3 col-xl-2">
 
                     <label class="fn-form-label">
                         Hasta
@@ -115,7 +115,7 @@
                 </div>
 
 
-                <div class="col-md-2 d-flex align-items-end gap-2">
+                <div class="col-md-6 col-xl-2 d-flex flex-wrap align-items-end gap-2">
 
                     <button type="submit"
                             class="fn-btn fn-btn-primary">
@@ -176,17 +176,16 @@
 
             <div class="fn-table-wrapper">
 
-                <table class="fn-table">
+                <table class="fn-table fn-tabla-bitacora">
 
                     <thead>
 
                         <tr>
-                            <th>Fecha</th>
+                            <th>Fecha y hora</th>
                             <th>Usuario</th>
                             <th>Acción</th>
-                            <th>Entidad</th>
-                            <th>ID</th>
-                            <th>Descripción</th>
+                            <th>Módulo / registro</th>
+                            <th>Detalle</th>
                         </tr>
 
                     </thead>
@@ -198,7 +197,7 @@
                             <tr>
 
                                 <td>
-                                    @registro.FechaHora.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                                    <span class="fn-nowrap">@registro.FechaHora.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss")</span>
                                 </td>
 
                                 <td>
@@ -213,6 +212,9 @@
                                     {
                                         @registro.Usuario
                                     }
+                                    <div class="fn-bitacora-meta">
+                                        @(registro.UsuarioId is int uid ? $"ID {uid} · " : "")IP @(registro.DireccionIp ?? "—")
+                                    </div>
 
                                 </td>
 
@@ -264,17 +266,27 @@
                                 </td>
 
                                 <td>
-                                    <strong>
-                                        @registro.Entidad
-                                    </strong>
-                                </td>
-
-                                <td>
-                                    @registro.EntidadId
+                                    <strong>@registro.Entidad</strong> <span class="text-muted">#@registro.EntidadId</span>
+                                    <div class="fn-bitacora-meta">@(registro.Modulo ?? "—")</div>
                                 </td>
 
                                 <td>
                                     @registro.Descripcion
+                                    @if (!string.IsNullOrEmpty(registro.ValorAnterior) || !string.IsNullOrEmpty(registro.ValorNuevo))
+                                    {
+                                        <dl class="fn-bitacora-cambio">
+                                            @if (!string.IsNullOrEmpty(registro.ValorAnterior))
+                                            {
+                                                <dt>Antes</dt>
+                                                <dd>@registro.ValorAnterior</dd>
+                                            }
+                                            @if (!string.IsNullOrEmpty(registro.ValorNuevo))
+                                            {
+                                                <dt>Después</dt>
+                                                <dd>@registro.ValorNuevo</dd>
+                                            }
+                                        </dl>
+                                    }
                                 </td>
 
                             </tr>

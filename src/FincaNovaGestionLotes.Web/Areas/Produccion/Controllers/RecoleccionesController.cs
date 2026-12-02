@@ -2,6 +2,8 @@
 using FincaNovaGestionLotes.Web.Domain.Produccion;
 using FincaNovaGestionLotes.Web.Filters;
 using FincaNovaGestionLotes.Web.ViewSupport;
+using FincaNovaGestionLotes.Web.Domain;
+using FincaNovaGestionLotes.Web.Services.Auditoria;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
@@ -13,11 +15,17 @@ namespace FincaNovaGestionLotes.Web.Areas.Produccion.Controllers;
 public class RecoleccionesController : Controller
 {
     private readonly AppDbContext _context;
+    private readonly IAuditService _audit;
 
-    public RecoleccionesController(AppDbContext context)
+    public RecoleccionesController(AppDbContext context, IAuditService audit)
     {
         _context = context;
+        _audit = audit;
     }
+
+    // Datos de la recolección para el antes/después de la bitácora.
+    private static string Resumen(Recoleccion r) =>
+        $"Fecha: {r.Fecha:dd/MM/yyyy}; Colaborador: {r.ColaboradorId}; Terreno: {r.TerrenoId}; Período: {r.PeriodoProductivoId}; Cajuelas: {r.Cajuelas:N2}";
 
     // GET: Produccion/Recolecciones
     public async Task<IActionResult> Index()
@@ -60,6 +68,9 @@ public class RecoleccionesController : Controller
 
                 _context.Add(recoleccion);
                 await _context.SaveChangesAsync();
+
+                await _audit.RegistrarAsync(AccionAuditoria.Crear, nameof(Recoleccion), recoleccion.Id.ToString(),
+                    $"Registro de recolección de {recoleccion.Cajuelas:N2} cajuelas", valorNuevo: Resumen(recoleccion));
 
                 TempData["Ok"] = "Recolección diaria registrada correctamente.";
                 return RedirectToAction(nameof(Index));
@@ -115,8 +126,17 @@ public class RecoleccionesController : Controller
             {
                 recoleccion.KgPorCajuela = 12.5m;
 
+                var anterior = await _context.Recolecciones.AsNoTracking().FirstOrDefaultAsync(r => r.Id == id);
+                if (anterior is null) return NotFound();
+                // El registro original conserva quién lo hizo; el formulario no lo envía.
+                recoleccion.RegistradoPor = anterior.RegistradoPor;
+
                 _context.Update(recoleccion);
                 await _context.SaveChangesAsync();
+
+                if (Resumen(anterior) != Resumen(recoleccion))
+                    await _audit.RegistrarAsync(AccionAuditoria.Modificar, nameof(Recoleccion), recoleccion.Id.ToString(),
+                        "Modificación de una recolección", Resumen(anterior), Resumen(recoleccion));
 
                 TempData["Ok"] = "Recolección actualizada correctamente.";
                 return RedirectToAction(nameof(Index));
@@ -174,8 +194,11 @@ public class RecoleccionesController : Controller
         var recoleccion = await _context.Recolecciones.FindAsync(id);
         if (recoleccion != null)
         {
+            var antes = Resumen(recoleccion);
             _context.Recolecciones.Remove(recoleccion);
             await _context.SaveChangesAsync();
+            await _audit.RegistrarAsync(AccionAuditoria.Eliminar, nameof(Recoleccion), id.ToString(),
+                "Eliminación de una recolección", antes);
             TempData["Ok"] = "Recolección eliminada correctamente.";
         }
 
