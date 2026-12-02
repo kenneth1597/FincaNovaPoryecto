@@ -30,8 +30,9 @@ public class RendimientoController : Controller
 
         var periodoSeleccionado = periodoProductivoId ?? periodos.FirstOrDefault()?.Id;
 
+        // Fincas y lotes; más abajo las fincas sin registros se quitan.
         var lotes = await _db.Terrenos.AsNoTracking()
-            .Where(t => !t.Eliminado && t.Tipo == TipoTerreno.Lote)
+            .Where(t => !t.Eliminado)
             .OrderBy(t => t.Codigo)
             .Select(t => new
             {
@@ -68,7 +69,13 @@ public class RendimientoController : Controller
             .Select(g => new { TerrenoId = g.Key, Total = g.Sum(x => x.PesoKg) })
             .ToDictionaryAsync(x => x.TerrenoId, x => x.Total);
 
-        var items = lotes.Select(l => new RendimientoLoteItemViewModel
+        // Una finca solo aparece si se le registró producción directamente.
+        var items = lotes
+            .Where(l => l.Tipo == TipoTerreno.Lote
+                     || recoleccionesPorLote.ContainsKey(l.Id)
+                     || secadoPorLote.ContainsKey(l.Id)
+                     || procesadoPorLote.ContainsKey(l.Id))
+            .Select(l => new RendimientoLoteItemViewModel
         {
             TerrenoId = l.Id,
             Codigo = l.Codigo,

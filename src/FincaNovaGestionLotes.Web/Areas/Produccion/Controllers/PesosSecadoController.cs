@@ -85,6 +85,14 @@ public class PesosSecadoController : Controller
         if (!asignado)
             ModelState.AddModelError(nameof(model.TerrenoId), "El terreno seleccionado no está asignado al período productivo elegido.");
 
+        var cerrado = await _db.PeriodosProductivos.AsNoTracking()
+            .AnyAsync(p => p.Id == model.PeriodoProductivoId && p.Cerrado);
+        if (cerrado)
+            ModelState.AddModelError(nameof(model.PeriodoProductivoId), "El período productivo está cerrado; no admite registros nuevos.");
+
+        if (model.Fecha.Date > DateTime.Today)
+            ModelState.AddModelError(nameof(model.Fecha), "La fecha no puede ser futura.");
+
         if (!ModelState.IsValid)
         {
             await CargarListasAsync(model);
