@@ -1,6 +1,8 @@
 ﻿using FincaNovaGestionLotes.Web.Areas.Produccion.Models;
 using FincaNovaGestionLotes.Web.Data;
+using FincaNovaGestionLotes.Web.Filters;
 using FincaNovaGestionLotes.Web.Services.Reportes;
+using FincaNovaGestionLotes.Web.ViewSupport;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
@@ -8,6 +10,7 @@ using Microsoft.EntityFrameworkCore;
 namespace FincaNovaGestionLotes.Web.Areas.Produccion.Controllers;
 
 [Area("Produccion")]
+[RequiereRol(Roles.Administrador, Roles.Duenio)]
 public class ReportesController : Controller
 {
     private readonly AppDbContext _db;
