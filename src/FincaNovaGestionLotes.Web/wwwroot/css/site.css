@@ -105,7 +105,7 @@ a {
     padding: 16px 32px;
     border-top: 1px solid var(--fn-borde);
     color: var(--fn-texto-suave);
-    font-size: 13px;
+    font-size: 14px;
 }
 
 /* =========================================================
@@ -161,7 +161,7 @@ a {
 .fn-brand-subtitle {
     display: block;
     margin-top: 3px;
-    font-size: 12px;
+    font-size: 13px;
     color: var(--fn-menu-suave);
 }
 
@@ -173,7 +173,7 @@ a {
 
 .fn-nav-section {
     padding: 14px 12px 6px;
-    font-size: 11px;
+    font-size: 12.5px;
     font-weight: 600;
     letter-spacing: .6px;
     text-transform: uppercase;
@@ -258,7 +258,7 @@ a {
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
 }
 
@@ -270,7 +270,7 @@ a {
 }
 
     .fn-user-text strong {
-        font-size: 13px;
+        font-size: 14px;
         font-weight: 600;
         color: #FFF8EE;
         white-space: nowrap;
@@ -279,7 +279,7 @@ a {
     }
 
     .fn-user-text span {
-        font-size: 12px;
+        font-size: 13px;
         color: var(--fn-menu-suave);
     }
 
@@ -501,7 +501,7 @@ a {
 .fn-form-label {
     display: block;
     margin-bottom: 7px;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 700;
     color: var(--fn-texto-2);
 }
@@ -589,7 +589,7 @@ textarea.fn-form-control {
     .fn-table thead th {
         background: var(--fn-crema-2);
         color: var(--fn-texto-2);
-        font-size: 13px;
+        font-size: 14px;
         font-weight: 700;
         padding: 14px 16px;
         border-bottom: 1px solid var(--fn-borde);
@@ -630,7 +630,7 @@ textarea.fn-form-control {
     justify-content: center;
     border-radius: 999px;
     padding: 5px 12px;
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 700;
     white-space: nowrap;
 }
@@ -667,7 +667,7 @@ textarea.fn-form-control {
     color: var(--fn-hoja-texto);
     border-radius: 6px;
     padding: 6px 10px;
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 700;
 }
 
@@ -703,7 +703,7 @@ textarea.fn-form-control {
 }
 
 .fn-action-link {
-    font-size: 13px;
+    font-size: 14px;
     color: var(--fn-hoja-oscuro);
     text-decoration: none;
     font-weight: 600;
@@ -745,7 +745,7 @@ textarea.fn-form-control {
 }
 
 .fn-paginacion-info {
-    font-size: 13px;
+    font-size: 14px;
     color: var(--fn-texto-suave);
 }
 
@@ -1083,7 +1083,7 @@ textarea.fn-form-control {
     border-radius: 999px;
     background: var(--fn-rojo);
     color: #fff;
-    font-size: 11px;
+    font-size: 12.5px;
     font-weight: 700;
     text-align: center;
 }
@@ -1110,7 +1110,7 @@ body {
 
 .fn-nav-section {
     padding: 16px 12px 8px;
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 700;
     letter-spacing: .9px;
 }
@@ -1143,7 +1143,7 @@ body {
 
 .fn-brand-subtitle,
 .fn-user-text span {
-    font-size: 13px;
+    font-size: 14px;
 }
 
 .fn-user-text strong {
@@ -1265,12 +1265,12 @@ textarea.fn-form-control {
 }
 
 .fn-badge {
-    font-size: 13.5px;
+    font-size: 14.5px;
     padding: 6px 13px;
 }
 
 .fn-count {
-    font-size: 13.5px;
+    font-size: 14.5px;
 }
 
 .fn-empty-title {
@@ -1404,7 +1404,7 @@ textarea.fn-form-control {
 .fn-avatar-sm {
     width: 38px;
     height: 38px;
-    font-size: 13.5px;
+    font-size: 14.5px;
 }
 
 .fn-avatar-0 { background: #DCE8CC; color: #3F5525; }
@@ -1486,7 +1486,7 @@ textarea.fn-form-control {
 
     .fn-resumen-persona small {
         display: block;
-        font-size: 13.5px;
+        font-size: 14.5px;
         color: var(--fn-texto-suave);
     }
 
@@ -1736,7 +1736,7 @@ textarea.fn-form-control {
 :is(.fn-content, .fn-auth) .badge {
     border-radius: 999px;
     padding: 6px 13px;
-    font-size: 13.5px;
+    font-size: 14.5px;
     font-weight: 700;
 }
 
@@ -2295,7 +2295,7 @@ textarea.fn-form-control {
     }
 
     .fn-colab-cifras span {
-        font-size: 13px;
+        font-size: 14px;
         color: var(--fn-texto-suave);
     }
 
@@ -2373,7 +2373,7 @@ textarea.fn-form-control {
 
 .fn-bitacora-meta {
     margin-top: 2px;
-    font-size: 12px;
+    font-size: 13px;
     color: var(--fn-texto-suave);
 }
 
@@ -2385,7 +2385,7 @@ textarea.fn-form-control {
     padding: 8px 10px;
     border-radius: 7px;
     background: var(--fn-crema);
-    font-size: 12.5px;
+    font-size: 13.5px;
 }
 
     .fn-bitacora-cambio dt {
@@ -2514,7 +2514,7 @@ textarea.fn-form-control {
 }
 
 .fn-v2-label {
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 500;
     color: var(--v2-ink-2);
 }
@@ -2546,7 +2546,7 @@ textarea.fn-form-control {
 .fn-v2-error {
     flex-basis: 100%;
     color: var(--v2-bad);
-    font-size: 13px;
+    font-size: 14px;
 }
 
     .fn-v2-error:empty {
@@ -2629,7 +2629,7 @@ textarea.fn-form-control {
     }
 
 .fn-v2-kpi-label {
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 500;
     color: var(--v2-muted);
 }
@@ -2643,7 +2643,7 @@ textarea.fn-form-control {
 }
 
 .fn-v2-kpi-note {
-    font-size: 13px;
+    font-size: 14px;
     color: var(--v2-muted);
 }
 
@@ -2665,7 +2665,7 @@ textarea.fn-form-control {
     display: inline-flex;
     align-items: center;
     gap: 7px;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 500;
 }
 
@@ -2703,7 +2703,7 @@ textarea.fn-form-control {
 }
 
 .fn-v2-meta {
-    font-size: 13px;
+    font-size: 14px;
     color: var(--v2-muted);
 }
 
@@ -2760,7 +2760,7 @@ textarea.fn-form-control {
 .fn-v2-bar-share {
     text-align: right;
     color: var(--v2-muted);
-    font-size: 13px;
+    font-size: 14px;
 }
 
 /* Tablas: directas sobre la superficie, sin encabezado en caja */
@@ -2781,7 +2781,7 @@ textarea.fn-form-control {
         padding: 12px 16px;
         border-bottom: 1px solid var(--v2-line);
         color: var(--v2-muted);
-        font-size: 13px;
+        font-size: 14px;
         font-weight: 500;
         text-align: left;
         white-space: nowrap;
@@ -2930,7 +2930,7 @@ textarea.fn-form-control {
     display: block;
     margin-top: 2px;
     color: var(--v2-muted);
-    font-size: 13px;
+    font-size: 14px;
 }
 
 /* Enlace a un archivo adjunto */
@@ -2967,7 +2967,7 @@ textarea.fn-form-control {
     padding: 6px 10px;
     border-radius: 6px;
     color: var(--v2-ink-2);
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 500;
     text-decoration: none;
     transition: background-color .15s ease-out, color .15s ease-out;
@@ -3024,7 +3024,7 @@ textarea.fn-form-control {
     .fn-v2-form .form-label {
         margin-bottom: 6px;
         color: var(--v2-ink-2);
-        font-size: 13.5px;
+        font-size: 14.5px;
         font-weight: 500;
     }
 
@@ -3071,7 +3071,7 @@ textarea.fn-form-control {
             background: var(--v2-surface-2);
             color: var(--v2-ink);
             font: inherit;
-            font-size: 13.5px;
+            font-size: 14.5px;
             font-weight: 500;
             cursor: pointer;
             transition: background-color .15s ease-out;
@@ -3084,7 +3084,7 @@ textarea.fn-form-control {
     .fn-v2-form .form-text {
         margin-top: 6px;
         color: var(--v2-muted);
-        font-size: 13px;
+        font-size: 14px;
     }
 
         .fn-v2-form .form-text a {
@@ -3093,7 +3093,7 @@ textarea.fn-form-control {
 
     .fn-v2-form .text-danger {
         color: var(--v2-bad) !important;
-        font-size: 13px;
+        font-size: 14px;
     }
 
     /* Campo con error: borde rojo además del mensaje (lo marca la validación del navegador y la del servidor) */
@@ -3158,7 +3158,7 @@ textarea.fn-form-control {
 .fn-hero-kicker {
     margin: 0 0 8px;
     color: #C9B8A3;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 500;
 }
 
@@ -3234,7 +3234,7 @@ textarea.fn-form-control {
 
     .fn-hero-figure dt {
         color: #C9B8A3;
-        font-size: 13px;
+        font-size: 14px;
         font-weight: 500;
     }
 
@@ -3250,7 +3250,7 @@ textarea.fn-form-control {
 
     .fn-hero-figure > span {
         color: #BFAE98;
-        font-size: 12.5px;
+        font-size: 13.5px;
         white-space: nowrap;
     }
 
@@ -3329,7 +3329,7 @@ textarea.fn-form-control {
 
 .fn-cal-days {
     color: var(--v2-muted);
-    font-size: 11px;
+    font-size: 12.5px;
     line-height: var(--cell);
 }
 
@@ -3342,7 +3342,7 @@ textarea.fn-form-control {
     width: var(--cell);
     overflow: visible;
     color: var(--v2-muted);
-    font-size: 11px;
+    font-size: 12.5px;
     line-height: 16px;
     white-space: nowrap;
     text-transform: lowercase;
@@ -3377,7 +3377,7 @@ textarea.fn-form-control {
     align-items: center;
     gap: 4px;
     color: var(--v2-muted);
-    font-size: 12px;
+    font-size: 13px;
 }
 
     .fn-cal-legend .fn-cal-cell {
@@ -3414,14 +3414,14 @@ textarea.fn-form-control {
 
     .fn-cal-facts dt {
         color: var(--v2-muted);
-        font-size: 13px;
+        font-size: 14px;
         font-weight: 500;
     }
 
     .fn-cal-facts dd {
         margin: 2px 0 0;
         color: var(--v2-ink-2);
-        font-size: 13px;
+        font-size: 14px;
     }
 
         .fn-cal-facts dd strong {
@@ -3591,7 +3591,7 @@ textarea.fn-form-control {
 .fn-v2-kicker {
     margin: 0 0 6px;
     color: var(--v2-muted);
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 500;
 }
 
@@ -3652,7 +3652,7 @@ textarea.fn-form-control {
 .fn-v2-col-value {
     height: 16px;
     color: var(--v2-ink);
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 600;
 }
 
@@ -3681,7 +3681,7 @@ textarea.fn-form-control {
 
 .fn-v2-col-label {
     color: var(--v2-muted);
-    font-size: 12px;
+    font-size: 13px;
     white-space: nowrap;
 }
 
@@ -3758,7 +3758,7 @@ textarea.fn-form-control {
     border-radius: 6px;
     background: #F6DDD6;
     color: #7E2A1B;
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 600;
 }
 
@@ -3833,7 +3833,7 @@ textarea.fn-form-control {
 
     .fn-v2-task-text span {
         color: var(--v2-muted);
-        font-size: 13px;
+        font-size: 14px;
     }
 
 .fn-v2-allclear {
@@ -3865,7 +3865,7 @@ textarea.fn-form-control {
     border-radius: var(--v2-radius-sm);
     background: var(--v2-surface);
     color: var(--v2-ink);
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 500;
     text-decoration: none;
     transition: background-color .15s ease-out;
@@ -3904,7 +3904,7 @@ textarea.fn-form-control {
     }
 
     .fn-v2-col-label {
-        font-size: 11px;
+        font-size: 12.5px;
     }
 }
 
@@ -3941,7 +3941,7 @@ textarea.fn-form-control {
     display: inline-flex;
     align-items: center;
     gap: 7px;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 500;
 }
 
@@ -3989,11 +3989,11 @@ textarea.fn-form-control {
 
 .fn-v2 .fn-paginacion-info {
     color: var(--v2-muted);
-    font-size: 13px;
+    font-size: 14px;
 }
 
 .fn-v2 .page-link {
-    font-size: 13px;
+    font-size: 14px;
 }
 
 @media (max-width: 900px) {
@@ -4156,7 +4156,7 @@ textarea.fn-form-control {
 }
 
 .fn-rail-label {
-    font-size: 11.5px;
+    font-size: 12.5px;
     font-weight: 500;
     letter-spacing: .01em;
     line-height: 1.1;
@@ -4186,7 +4186,7 @@ textarea.fn-form-control {
     justify-content: center;
     background: #B5651D;
     color: #fff;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
     text-decoration: none;
     box-shadow: 0 0 0 2px #2B1F18, 0 0 0 3px transparent;
@@ -4313,7 +4313,7 @@ textarea.fn-form-control {
     border-radius: 6px;
     background: #F6DDD6;
     color: #7E2A1B;
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
 }
@@ -4350,7 +4350,7 @@ textarea.fn-form-control {
     }
 
     .fn-rail-label {
-        font-size: 12px;
+        font-size: 13px;
         font-weight: 600;
         color: #A08C76;
     }
@@ -4404,13 +4404,13 @@ textarea.fn-form-control {
 
         .fn-rail-user-text strong {
             color: #FFF8EE;
-            font-size: 13px;
+            font-size: 14px;
             font-weight: 600;
         }
 
         .fn-rail-user-text span {
             color: #C9B8A3;
-            font-size: 12px;
+            font-size: 13px;
         }
 
     .fn-modbar {
@@ -4528,7 +4528,7 @@ textarea.fn-form-control {
 .fn-mod-figure {
     margin: 0;
     color: var(--v2-ink-2);
-    font-size: 13.5px;
+    font-size: 14.5px;
 }
 
     .fn-mod-figure strong {
@@ -4543,7 +4543,7 @@ textarea.fn-form-control {
 .fn-mod-note {
     margin: 0;
     color: var(--v2-muted);
-    font-size: 13px;
+    font-size: 14px;
 }
 
 .fn-mod-clip {
@@ -4568,7 +4568,7 @@ textarea.fn-form-control {
 
     .fn-mod-links a {
         color: var(--v2-accent);
-        font-size: 13px;
+        font-size: 14px;
         font-weight: 500;
         text-decoration: none;
     }
@@ -4629,7 +4629,7 @@ textarea.fn-form-control {
 
 .fn-month-total {
     color: var(--v2-muted);
-    font-size: 13px;
+    font-size: 14px;
 }
 
     .fn-month-total strong {
@@ -4647,7 +4647,7 @@ textarea.fn-form-control {
 .fn-month-dow {
     padding-bottom: 4px;
     color: var(--v2-muted);
-    font-size: 11.5px;
+    font-size: 12.5px;
     font-weight: 500;
     text-align: center;
 }
@@ -4664,7 +4664,7 @@ textarea.fn-form-control {
 
 .fn-day-n {
     color: var(--v2-muted);
-    font-size: 11px;
+    font-size: 12.5px;
     line-height: 1;
 }
 
@@ -4727,7 +4727,7 @@ textarea.fn-form-control {
     align-items: center;
     gap: 6px 14px;
     color: var(--v2-muted);
-    font-size: 12px;
+    font-size: 13px;
 }
 
     .fn-month-legend > span:first-child {
@@ -4771,14 +4771,14 @@ textarea.fn-form-control {
 
     .fn-month-facts dt {
         color: var(--v2-muted);
-        font-size: 12.5px;
+        font-size: 13.5px;
         font-weight: 500;
     }
 
     .fn-month-facts dd {
         margin: 2px 0 0;
         color: var(--v2-ink-2);
-        font-size: 13px;
+        font-size: 14px;
     }
 
         .fn-month-facts dd strong {
@@ -4809,7 +4809,7 @@ textarea.fn-form-control {
     }
 
     .fn-day-v {
-        font-size: 12px;
+        font-size: 13px;
     }
 }
 
@@ -4885,7 +4885,7 @@ textarea.fn-form-control {
     border-radius: 999px;
     background: #F1E9DC;
     color: var(--v2-ink-2);
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 600;
     text-align: center;
 }
@@ -4957,7 +4957,7 @@ textarea.fn-form-control {
     border-radius: 5px;
     background: var(--v2-accent-soft);
     color: var(--v2-good);
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 500;
     white-space: nowrap;
 }
@@ -4990,7 +4990,7 @@ textarea.fn-form-control {
     border-radius: 10px;
     background: #F1E7D8;
     color: #6B4224;
-    font-size: 12.5px;
+    font-size: 13.5px;
     font-weight: 600;
     letter-spacing: .02em;
 }
@@ -5028,7 +5028,7 @@ button.fn-v2-row-action {
     border: 0;
     background: transparent;
     font: inherit;
-    font-size: 13px;
+    font-size: 14px;
     cursor: pointer;
 }
 
@@ -5111,7 +5111,7 @@ button.fn-v2-row-action {
     flex-wrap: wrap;
     align-items: center;
     gap: 6px 18px;
-    font-size: 13.5px;
+    font-size: 14.5px;
 }
 
 .fn-v2-case-body {
@@ -5154,7 +5154,7 @@ button.fn-v2-row-action {
     border-radius: 5px;
     background: #F1E9DC;
     color: var(--v2-ink-2);
-    font-size: 12.5px;
+    font-size: 13.5px;
 }
 
 .fn-v2-case-none {
@@ -5252,7 +5252,7 @@ button.fn-v2-row-action {
     border-radius: 5px;
     background: #F1E9DC;
     color: var(--v2-ink-2);
-    font-size: 12.5px;
+    font-size: 13.5px;
     font-weight: 500;
     font-variant-numeric: tabular-nums;
 }
@@ -5263,7 +5263,7 @@ button.fn-v2-row-action {
     border-bottom: 1px solid var(--v2-line-soft);
     background: var(--v2-surface-2);
     color: var(--v2-ink);
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
     text-align: left;
 }
@@ -5392,7 +5392,7 @@ button.fn-v2-row-action {
 }
 
 .fn-login-logo small {
-    font-size: 13px;
+    font-size: 14px;
     color: #C9B8A3;
 }
 
@@ -5459,7 +5459,7 @@ button.fn-v2-row-action {
     }
 
 .fn-login-pie {
-    font-size: 13px;
+    font-size: 14px;
     color: #9C8A74;
 }
 
@@ -5596,7 +5596,7 @@ button.fn-v2-row-action {
 .fn-login .text-danger {
     display: block;
     margin-top: 6px;
-    font-size: 13.5px;
+    font-size: 14.5px;
     color: var(--v2-bad) !important;
 }
 
@@ -5783,7 +5783,7 @@ button.fn-v2-row-action {
     .fn-v2-fact dt {
         margin-bottom: 4px;
         color: var(--v2-muted);
-        font-size: 13px;
+        font-size: 14px;
         font-weight: 500;
     }
 
@@ -5912,7 +5912,7 @@ button.fn-v2-row-action {
     margin: 20px 0 0;
     padding-top: 16px;
     border-top: 1px solid var(--v2-line-soft);
-    font-size: 13.5px;
+    font-size: 14.5px;
 }
 
     .fn-v2-panel-meta dt {
@@ -5982,7 +5982,7 @@ button.fn-v2-row-action {
 }
 
     .fn-v2-legend-row .fn-v2-meta {
-        font-size: 13px;
+        font-size: 14px;
         font-weight: 500;
     }
 
@@ -6062,7 +6062,7 @@ button.fn-v2-row-action {
 
     .fn-v2-pick-text span {
         color: var(--v2-muted);
-        font-size: 13px;
+        font-size: 14px;
     }
 
 .fn-v2-pick-empty {
@@ -6120,7 +6120,7 @@ button.fn-v2-row-action {
     .fn-v2-summary dt {
         margin-bottom: 2px;
         color: var(--v2-muted);
-        font-size: 13px;
+        font-size: 14px;
         font-weight: 500;
     }
 
@@ -6134,7 +6134,7 @@ button.fn-v2-row-action {
     display: block;
     margin-top: 2px;
     color: var(--v2-muted);
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 400;
 }
 
@@ -6154,7 +6154,7 @@ button.fn-v2-row-action {
         width: 30px;
         height: 30px;
         border-radius: 8px;
-        font-size: 11.5px;
+        font-size: 12.5px;
     }
 
     .fn-v2-summary-person strong {
@@ -6164,7 +6164,7 @@ button.fn-v2-row-action {
 
     .fn-v2-summary-person small {
         color: var(--v2-muted);
-        font-size: 12.5px;
+        font-size: 13.5px;
     }
 
 .fn-v2-summary-note {
@@ -6172,7 +6172,7 @@ button.fn-v2-row-action {
     padding-top: 14px;
     border-top: 1px solid var(--v2-line-soft);
     color: var(--v2-muted);
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.5;
 }
 
@@ -6315,7 +6315,7 @@ button.fn-v2-row-action {
     display: block;
     margin-top: 6px;
     color: var(--v2-bad) !important;
-    font-size: 13px;
+    font-size: 14px;
 }
 
 .fn-v2-summary-bar {
@@ -6424,7 +6424,7 @@ button.fn-v2-row-action {
 .fn-v2-btn.fn-v2-btn-sm {
     min-height: 34px;
     padding: 6px 14px;
-    font-size: 13.5px;
+    font-size: 14.5px;
 }
 
 .fn-v2-fieldset-intro {
@@ -6444,7 +6444,7 @@ button.fn-v2-row-action {
 .fn-v2-productos-head {
     margin-bottom: 6px;
     color: var(--v2-ink-2);
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 500;
 }
 
@@ -6533,7 +6533,7 @@ button.fn-v2-row-action {
         display: block;
         margin-bottom: 2px;
         color: var(--v2-muted);
-        font-size: 13px;
+        font-size: 14px;
         font-weight: 500;
     }
 
@@ -6641,7 +6641,7 @@ button.fn-v2-row-action {
 
 .fn-v2-required {
     color: var(--v2-muted);
-    font-size: 12.5px;
+    font-size: 13.5px;
     font-weight: 400;
 }
 
@@ -6707,7 +6707,7 @@ button.fn-v2-row-action {
 .fn-v2-error-ref {
     margin: 14px 0 0;
     color: var(--v2-muted);
-    font-size: 13.5px;
+    font-size: 14.5px;
 }
 
 /* En pantallas angostas la columna no debe crecer con una tabla ancha: la tabla se desplaza dentro de su marco */
@@ -6727,7 +6727,7 @@ button.fn-v2-row-action {
    ========================================================= */
 /* Columna de módulos (izquierda) */
 .fn-rail-label {
-    font-size: 13px;
+    font-size: 14px;
 }
 
 /* Barra de páginas del módulo (arriba) */
@@ -6742,7 +6742,7 @@ button.fn-v2-row-action {
 /* Menú del celular */
 @media (max-width: 991px) {
     .fn-rail-label {
-        font-size: 13.5px;
+        font-size: 14.5px;
     }
 
     .fn-rail-page {
@@ -6910,3 +6910,594 @@ button.fn-v2-row-action {
 .fn-v2-table-report tfoot > tr > * {
     padding-inline: 12px;
 }
+
+/* =========================================================
+   TEMA VERDE (dic-2026)
+   Fondo verde muy tenue en todas las pantallas, letras más
+   oscuras para que resalten y botones secundarios en café claro.
+   Para ajustar colores, cambiar solo las variables de este bloque.
+   ========================================================= */
+:root {
+    --fn-arena: #EAF1E1;          /* fondo general (antes crema #F6F1E9) */
+    --fn-crema: #FFFFFF;          /* tarjetas */
+    --fn-crema-2: #F5F8EF;        /* encabezados de tabla / zonas suaves */
+    --fn-borde: #D6DFC9;
+    --fn-borde-fuerte: #BFCBAD;
+    --fn-texto: #24180F;
+    --fn-texto-2: #3E3126;
+    --fn-texto-suave: #4F4033;
+
+    --fn-boton-cafe: #E6D3BA;     /* botones secundarios */
+    --fn-boton-cafe-hover: #DBC3A3;
+    --fn-boton-cafe-borde: #B99872;
+}
+
+.fn-v2 {
+    --v2-ink: #24180F;
+    --v2-ink-2: #3E3126;
+    --v2-muted: #4F4033;
+    --v2-line: #D6DFC9;
+    --v2-line-soft: #E3EAD8;
+    --v2-surface: #FFFFFF;
+    --v2-surface-2: #F5F8EF;
+}
+
+body,
+.fn-login {
+    background: var(--fn-arena);
+}
+
+.fn-modbar {
+    background: var(--fn-arena);
+    border-bottom-color: var(--fn-borde);
+}
+
+/* Filas al pasar el mouse: verde muy suave en vez de crema. */
+.table {
+    --bs-table-hover-bg: #F1F6EA;
+}
+
+/* Botones secundarios (Nuevo lote, Filtrar, Limpiar, Volver…) en café claro. */
+.fn-v2-btn-secondary,
+.fn-btn-outline {
+    background: var(--fn-boton-cafe);
+    border: 1px solid var(--fn-boton-cafe-borde);
+    color: #2E211A;
+}
+
+.fn-v2-btn-secondary:hover,
+.fn-btn-outline:hover {
+    background: var(--fn-boton-cafe-hover);
+    border-color: #A9875F;
+    color: #24180F;
+}
+
+/* Campos de formulario en blanco con borde visible sobre el verde. */
+.fn-v2-control,
+.fn-form-control,
+.fn-v2 .form-control,
+.fn-v2 .form-select {
+    background-color: #FFFFFF;
+    border-color: #BFCBAD;
+}
+
+.fn-v2-label,
+.fn-v2 .form-label {
+    color: #2E211A;
+}
+
+/* =========================================================
+   ACCESIBILIDAD (dic-2026) · ideas 1, 2 y 6
+   1. Estados como etiqueta con ícono y fondo de color.
+   2. "Ver", "Editar", "Eliminar"… de las tablas como botones.
+   6. Mensajes de confirmación más grandes y visibles.
+   ========================================================= */
+
+/* ---------- 1. Estados ---------- */
+.fn-v2-status {
+    gap: 6px;
+    padding: 4px 12px 4px 9px;
+    border: 1px solid #B7AA98;
+    border-radius: 999px;
+    background: #ECE7DF;
+    color: #3E3126;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+}
+
+    .fn-v2-status::before {
+        width: 16px;
+        height: 16px;
+        border-radius: 0;
+        background: currentColor;
+        -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12h12'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12h12'/%3E%3C/svg%3E") center / contain no-repeat;
+    }
+
+.fn-v2-status.fn-v2-status-good {
+    background: #2E6B2A;
+    border-color: #2E6B2A;
+    color: #FFFFFF;
+}
+
+    .fn-v2-status.fn-v2-status-good::before {
+        -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7'/%3E%3C/svg%3E") center / contain no-repeat;
+    }
+
+.fn-v2-status.fn-v2-status-bad {
+    background: #B3261E;
+    border-color: #B3261E;
+    color: #FFFFFF;
+}
+
+    .fn-v2-status.fn-v2-status-bad::before {
+        -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 7l10 10M17 7L7 17'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 7l10 10M17 7L7 17'/%3E%3C/svg%3E") center / contain no-repeat;
+    }
+
+.fn-v2-status.fn-v2-status-warn {
+    background: #F2B33D;
+    border-color: #D99A1E;
+    color: #3A2600;
+}
+
+    .fn-v2-status.fn-v2-status-warn::before {
+        -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.5'/%3E%3Cpath d='M12 7.5V12l3 2'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.5'/%3E%3Cpath d='M12 7.5V12l3 2'/%3E%3C/svg%3E") center / contain no-repeat;
+    }
+
+.fn-v2-status.fn-v2-status-info {
+    background: #1F5F86;
+    border-color: #1F5F86;
+    color: #FFFFFF;
+}
+
+    .fn-v2-status.fn-v2-status-info::before {
+        -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 6l10 6-10 6z'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 6l10 6-10 6z'/%3E%3C/svg%3E") center / contain no-repeat;
+    }
+
+.fn-v2-status.fn-v2-status-neutral {
+    background: #6B5E50;
+    border-color: #6B5E50;
+    color: #FFFFFF;
+}
+
+    .fn-v2-status.fn-v2-status-neutral::before {
+        -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12h12'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12h12'/%3E%3C/svg%3E") center / contain no-repeat;
+    }
+
+.fn-v2-status.fn-v2-status-lg {
+    padding: 6px 14px 6px 11px;
+    font-size: 16px;
+}
+
+/* ---------- 2. Acciones de las tablas ---------- */
+.fn-v2-row-action {
+    gap: 6px;
+    min-height: 40px;
+    margin: 2px 0;
+    padding: 7px 13px;
+    border: 1px solid #BFCBAD;
+    border-radius: 8px;
+    background: #FFFFFF;
+    color: #24180F;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+    .fn-v2-row-action + .fn-v2-row-action,
+    form + .fn-v2-row-action,
+    .fn-v2-row-action + form {
+        margin-left: 6px;
+    }
+
+    .fn-v2-row-action:hover {
+        background: #F1F6EA;
+        border-color: #9DB282;
+        color: #24180F;
+    }
+
+    .fn-v2-row-action::before {
+        content: none;
+        flex-shrink: 0;
+        width: 17px;
+        height: 17px;
+        background: currentColor;
+    }
+
+    /* Ícono según el destino del enlace. */
+    a.fn-v2-row-action[href*="/Detalle"]::before,
+    a.fn-v2-row-action[href*="/Details"]::before,
+    a.fn-v2-row-action[href*="/Historial"]::before {
+        content: "";
+        -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z'/%3E%3Ccircle cx='12' cy='12' r='2.8'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z'/%3E%3Ccircle cx='12' cy='12' r='2.8'/%3E%3C/svg%3E") center / contain no-repeat;
+    }
+
+    a.fn-v2-row-action[href*="/Editar"]::before,
+    a.fn-v2-row-action[href*="/Edit/"]::before {
+        content: "";
+        -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h4L19 9l-4-4L4 16v4z'/%3E%3Cpath d='M13.5 6.5l4 4'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h4L19 9l-4-4L4 16v4z'/%3E%3Cpath d='M13.5 6.5l4 4'/%3E%3C/svg%3E") center / contain no-repeat;
+    }
+
+    a.fn-v2-row-action[href*="/Editar"],
+    a.fn-v2-row-action[href*="/Edit/"] {
+        background: var(--fn-boton-cafe);
+        border-color: var(--fn-boton-cafe-borde);
+        color: #2E211A;
+    }
+
+        a.fn-v2-row-action[href*="/Editar"]:hover,
+        a.fn-v2-row-action[href*="/Edit/"]:hover {
+            background: var(--fn-boton-cafe-hover);
+            border-color: #A9875F;
+        }
+
+.fn-v2-row-action.is-accent {
+    background: #DCEBC8;
+    border-color: #8FB266;
+    color: #22400C;
+}
+
+    .fn-v2-row-action.is-accent:hover {
+        background: #CFE3B5;
+    }
+
+.fn-v2-row-action.is-danger {
+    background: #FFFFFF;
+    border-color: #D99A8A;
+    color: #8A2F1F;
+}
+
+    .fn-v2-row-action.is-danger::before {
+        content: "";
+        -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3'/%3E%3C/svg%3E") center / contain no-repeat;
+    }
+
+    .fn-v2-row-action.is-danger:hover {
+        background: #F7DCD5;
+        border-color: #C27461;
+        color: #6E1E10;
+    }
+
+/* ---------- 6. Mensajes de confirmación ---------- */
+.fn-v2-flash {
+    gap: 12px;
+    padding: 14px 18px;
+    border: 1.5px solid #8FB266;
+    border-radius: 10px;
+    background: #DCEBC8;
+    color: #22400C;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+    .fn-v2-flash::before {
+        width: 26px;
+        height: 26px;
+        padding: 0;
+    }
+
+.fn-v2-flash.is-error {
+    border-color: #C27461;
+    background: #F7DCD5;
+    color: #6E1E10;
+}
+
+.fn-v2-flash a {
+    color: inherit;
+    text-decoration: underline;
+}
+
+/* =========================================================
+   PALETA A · CAFÉ Y HOJA (dic-2026)
+   - El verde queda solo para lo que "está bien" (estados, ingresos).
+   - Las acciones principales van en café oscuro.
+   - Estados sólidos con letra blanca (ver bloque ACCESIBILIDAD).
+   - Simetría: tarjetas de resumen iguales, columnas y filtros alineados.
+   ========================================================= */
+:root {
+    --fn-accion: #5A3A22;
+    --fn-accion-hover: #472D1A;
+    --fn-ingreso: #1F6B1F;
+    --fn-egreso: #A32317;
+}
+
+.fn-v2 {
+    --v2-accent: #5A3A22;          /* acción principal, foco, pestaña activa */
+    --v2-accent-hover: #472D1A;
+    --v2-accent-soft: #EFE3D3;
+    --v2-good: #1F6B1F;
+    --v2-bad: #A32317;
+}
+
+/* ---------- Botón principal en café ---------- */
+.fn-v2-btn-primary,
+.fn-btn-primary {
+    background: var(--fn-accion);
+    border-color: var(--fn-accion);
+    color: #FFFFFF;
+    box-shadow: none;
+}
+
+    .fn-v2-btn-primary:hover,
+    .fn-btn-primary:hover {
+        background: var(--fn-accion-hover);
+        border-color: var(--fn-accion-hover);
+        color: #FFFFFF;
+    }
+
+/* Botones del mismo alto en toda la app */
+.fn-v2-btn {
+    min-height: 44px;
+    height: auto;
+    font-size: 15px;
+}
+
+/* ---------- Pestañas de la barra superior ---------- */
+.fn-tab {
+    color: #3E3126;
+    font-size: 15px;
+}
+
+    .fn-tab.active {
+        color: #1F150D;
+        font-weight: 700;
+        border-bottom-width: 3px;
+        border-bottom-color: var(--fn-accion);
+    }
+
+/* ---------- Enlaces ---------- */
+.fn-v2-link,
+.fn-mod-links a {
+    color: #5A3A22;
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-color: rgba(90, 58, 34, .4);
+    text-underline-offset: 3px;
+}
+
+    .fn-v2-link:hover,
+    .fn-mod-links a:hover {
+        color: #2E1D10;
+        text-decoration-color: currentColor;
+    }
+
+.fn-mod-links a {
+    font-size: 14.5px;
+}
+
+/* ---------- Ingresos y egresos con color ---------- */
+.fn-v2 .fn-monto-ingreso,
+.fn-v2 .fn-v2-kpi-value.fn-monto-ingreso,
+.fn-v2 .fn-v2-table td.fn-monto-ingreso,
+.fn-v2 .fn-v2-table td.fn-v2-strong.fn-monto-ingreso,
+.fn-v2 .fn-v2-strong.fn-monto-ingreso {
+    color: var(--fn-ingreso) !important; /* .fn-v2-strong usa !important */
+}
+
+.fn-v2 .fn-monto-egreso,
+.fn-v2 .fn-v2-kpi-value.fn-monto-egreso,
+.fn-v2 .fn-v2-table td.fn-monto-egreso,
+.fn-v2 .fn-v2-table td.fn-v2-strong.fn-monto-egreso,
+.fn-v2 .fn-v2-strong.fn-monto-egreso {
+    color: var(--fn-egreso) !important; /* .fn-v2-strong usa !important */
+}
+
+.fn-v2-type {
+    font-weight: 600;
+}
+
+.fn-v2-type-in { color: var(--fn-ingreso); }
+.fn-v2-type-in::before { background: var(--fn-ingreso); }
+.fn-v2-type-out { color: var(--fn-egreso); }
+.fn-v2-type-out::before { background: var(--fn-egreso); }
+
+/* ---------- Inicio: estado del balance y accesos rápidos ---------- */
+.fn-hero-status {
+    padding: 4px 12px 4px 10px;
+    border-radius: 999px;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+    .fn-hero-status.is-good {
+        background: #2E6B2A;
+        color: #FFFFFF !important;
+    }
+
+    .fn-hero-status.is-bad {
+        background: #B3261E;
+        color: #FFFFFF !important;
+    }
+
+    .fn-hero-status::before {
+        background: #FFFFFF;
+    }
+
+.fn-v2-quick-link {
+    min-height: 44px;
+    padding: 8px 16px;
+    border-color: var(--fn-boton-cafe-borde);
+    background: var(--fn-boton-cafe);
+    color: #2E211A;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+    .fn-v2-quick-link::before {
+        color: #5A3A22;
+        font-size: 18px;
+    }
+
+    .fn-v2-quick-link:hover {
+        background: var(--fn-boton-cafe-hover);
+    }
+
+/* ---------- Alertas en texto ---------- */
+.fn-v2-alert-text {
+    color: #A32317 !important;
+    font-size: 14.5px;
+    font-weight: 700;
+}
+
+/* =========================================================
+   SIMETRÍA Y ALINEACIÓN
+   ========================================================= */
+
+/* Tarjetas de resumen: mismas columnas, mismo tamaño de número y
+   cada línea (título, número, nota) a la misma altura. */
+.fn-v2-kpis {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.fn-v2-kpi {
+    display: grid;
+    grid-template-rows: auto auto 1fr;
+    align-content: start;
+    gap: 6px;
+    padding: 20px 24px;
+}
+
+    .fn-v2-kpi + .fn-v2-kpi {
+        border-left: 1px solid var(--v2-line);
+    }
+
+.fn-v2-kpi-main {
+    background: var(--v2-surface);
+}
+
+.fn-v2-kpi-label {
+    color: #3E3126;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.fn-v2-kpi-value,
+.fn-v2-kpi-main .fn-v2-kpi-value {
+    font-size: 28px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.fn-v2-kpi-note {
+    color: #4F4033;
+    font-size: 14.5px;
+}
+
+/* La etiqueta de estado nunca se estira a todo el ancho */
+.fn-v2-status,
+.fn-hero-status {
+    justify-self: start;
+    align-self: start;
+    width: max-content;
+    max-width: 100%;
+}
+
+/* Filtros: todos los campos y botones del mismo alto y alineados abajo */
+.fn-v2-toolbar {
+    align-items: flex-end;
+}
+
+.fn-v2-control,
+.fn-v2-toolbar .form-control,
+.fn-v2-toolbar .form-select,
+.fn-v2-filters .form-control,
+.fn-v2-filters .form-select {
+    height: 44px;
+    min-height: 44px;
+    font-size: 15px;
+}
+
+.fn-v2-toolbar-actions {
+    height: 44px;
+}
+
+/* Tablas: misma altura de fila, encabezados legibles y números sin cortarse */
+.fn-v2-table {
+    font-size: 15px;
+}
+
+    .fn-v2-table thead th {
+        color: #2E211A;
+        font-size: 14px;
+        font-weight: 700;
+        background: #F5F8EF;
+        vertical-align: bottom;
+    }
+
+    .fn-v2-table tbody td {
+        height: 56px;
+        color: #2E211A;
+        vertical-align: middle;
+    }
+
+    .fn-v2-table tbody tr:hover td {
+        background: #F1F6EA;
+    }
+
+    .fn-v2-table .fn-v2-num,
+    .fn-v2-table .fn-v2-right {
+        white-space: nowrap;
+    }
+
+    .fn-v2-table thead th.fn-v2-right,
+    .fn-v2-table tfoot .fn-v2-right {
+        text-align: right;
+    }
+
+    /* Columna de acciones: botones en una sola línea, pegados a la derecha */
+    .fn-v2-table td:has(> .fn-v2-row-action),
+    .fn-v2-table td:has(> form > .fn-v2-row-action) {
+        white-space: nowrap;
+        text-align: right;
+        width: 1%;
+    }
+
+
+/* =====================================================================
+   REPORTE FINANCIERO DETALLADO (dic-2026)
+   ===================================================================== */
+.fn-v2 .fn-balance-explicado {
+    background: #FFFFFF;
+    border: 1px solid var(--v2-line, #D9E2CF);
+    border-left: 6px solid var(--fn-accion, #5A3A22);
+    border-radius: 12px;
+    padding: 18px 22px;
+}
+.fn-v2 .fn-balance-lista {
+    margin: 10px 0 0;
+    padding-left: 20px;
+    font-size: 17px;
+    line-height: 1.6;
+}
+.fn-v2 .fn-balance-lista li + li { margin-top: 6px; }
+.fn-v2 .fn-reporte-bloque {
+    margin: 34px 0 6px;
+    padding-bottom: 6px;
+    border-bottom: 2px solid currentColor;
+    font-size: 22px;
+}
+.fn-v2 h3.fn-v2-section-title { font-size: 18px; }
+.fn-v2 .fn-v2-table tfoot th,
+.fn-v2 .fn-v2-table tfoot td { font-weight: 700; }
+
+/* Confirmación de eliminar (dic-2026) */
+.fn-v2 .fn-confirmar-eliminar {
+    background: #FFFFFF;
+    border: 1px solid var(--v2-line, #D9E2CF);
+    border-left: 6px solid var(--fn-egreso, #A32317);
+    border-radius: 12px;
+    padding: 18px 22px;
+    max-width: 760px;
+}
+.fn-v2 .fn-confirmar-eliminar .fn-v2-form-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 18px; }

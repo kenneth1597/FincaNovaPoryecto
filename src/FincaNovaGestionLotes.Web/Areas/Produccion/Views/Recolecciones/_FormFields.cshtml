@@ -54,10 +54,41 @@
             <div class="form-text" id="ayudaCajuelas">El peso estimado se calcula solo, con 12,5 kg por cajuela.</div>
         </div>
 
-        <div class="col-md-8">
+        <div class="col-md-4">
+            <label asp-for="TarifaCajuela" class="form-label">Precio por cajuela (₡)</label>
+            <input asp-for="TarifaCajuela" type="number" step="0.01" min="1" class="form-control" placeholder="Ej. 2000"
+                   value="@(Model.TarifaCajuela > 0 ? Model.TarifaCajuela.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) : "")"
+                   aria-describedby="ayudaTarifa"
+                   data-val-required="Escribe el precio que se paga por cajuela."
+                   data-msg-min="El precio debe ser mayor a cero."
+                   data-msg-number="Escribe el precio con números." />
+            <span asp-validation-for="TarifaCajuela" class="text-danger"></span>
+            <div class="form-text" id="ayudaTarifa">Lo que se paga por cada cajuela este día. Se propone el último precio usado.</div>
+        </div>
+
+        <div class="col-md-4">
+            <span class="form-label d-block">Monto a pagar</span>
+            <output id="montoRecoleccion" class="fn-v2-num fn-v2-strong d-block fn-monto-recoleccion" aria-live="polite">—</output>
+        </div>
+
+        <div class="col-12">
             <label asp-for="Observaciones" class="form-label">Observaciones</label>
             <textarea asp-for="Observaciones" class="form-control" rows="2"></textarea>
             <span asp-validation-for="Observaciones" class="text-danger"></span>
         </div>
     </div>
 </fieldset>
+
+<script>
+    (function () {
+        var caj = document.getElementById('Cajuelas'), tar = document.getElementById('TarifaCajuela'), out = document.getElementById('montoRecoleccion');
+        if (!caj || !tar || !out) return;
+        function calcular() {
+            var c = parseFloat(caj.value), t = parseFloat(tar.value);
+            out.textContent = (c > 0 && t > 0)
+                ? '₡' + (Math.round(c * t * 100) / 100).toLocaleString('es-CR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+                : '—';
+        }
+        caj.addEventListener('input', calcular); tar.addEventListener('input', calcular); calcular();
+    })();
+</script>

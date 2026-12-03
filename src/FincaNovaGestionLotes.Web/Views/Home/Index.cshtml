@@ -92,9 +92,9 @@
                     <span>@Model.PesoKg.ToString("N0") kg estimados · @Model.Recolecciones @(Model.Recolecciones == 1 ? "recolección" : "recolecciones")</span>
                 </div>
                 <div class="fn-hero-figure">
-                    <dt>Costo por cajuela</dt>
+                    <dt>Costo de producción</dt>
                     <dd class="fn-v2-num">@(Model.CostoPorCajuela is { } c ? "₡" + c.ToString("N0") : "—")</dd>
-                    <span>Gastos de la cosecha ÷ cajuelas</span>
+                    <span>Por cajuela · gastos, recolección y labores</span>
                 </div>
                 <div class="fn-hero-figure">
                     <dt>Balance</dt>
@@ -198,7 +198,7 @@
                         <nav class="fn-mod-links" aria-label="Finanzas">
                             <a asp-area="Finanzas" asp-controller="ControlFinanciero" asp-action="Index">Control financiero</a>
                             <a asp-area="Finanzas" asp-controller="ReporteFinanciero" asp-action="Index">Reporte</a>
-                            <a asp-area="Finanzas" asp-controller="CostoCajuela" asp-action="Index">Costo por cajuela</a>
+                            <a asp-area="Finanzas" asp-controller="CostoCajuela" asp-action="Index">Costo de producción</a>
                             <a asp-area="Finanzas" asp-controller="Gastos" asp-action="Index">Gastos</a>
                             <a asp-area="Finanzas" asp-controller="Ventas" asp-action="Index">Ventas</a>
                         </nav>

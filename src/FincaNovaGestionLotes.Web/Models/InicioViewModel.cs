@@ -17,7 +17,8 @@ public class InicioViewModel
     public decimal Ingresos { get; set; }
     public decimal Gastos { get; set; }
     public decimal Balance => Ingresos - Gastos;
-    public decimal? CostoPorCajuela => Cajuelas > 0 ? Gastos / Cajuelas : null;
+    /// <summary>Costo de producción por cajuela (gastos + recolección + labores), igual que en Finanzas.</summary>
+    public decimal? CostoPorCajuela { get; set; }
 
     /// <summary>Cajuelas recolectadas por semana, de la más antigua a la más reciente.</summary>
     public IReadOnlyList<SemanaCajuelasViewModel> Semanas { get; set; } = Array.Empty<SemanaCajuelasViewModel>();

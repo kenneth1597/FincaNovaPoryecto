@@ -2,6 +2,7 @@ using FincaNovaGestionLotes.Web.Areas.Finanzas.Models;
 using FincaNovaGestionLotes.Web.Data;
 using FincaNovaGestionLotes.Web.Domain;
 using FincaNovaGestionLotes.Web.Filters;
+using FincaNovaGestionLotes.Web.Services.Reportes;
 using FincaNovaGestionLotes.Web.ViewSupport;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -14,67 +15,78 @@ namespace FincaNovaGestionLotes.Web.Areas.Finanzas.Controllers;
 public class CostoCajuelaController : Controller
 {
     private readonly AppDbContext _db;
+    private readonly CostoProduccionService _costos;
 
-    public CostoCajuelaController(AppDbContext db)
+    public CostoCajuelaController(AppDbContext db, CostoProduccionService costos)
     {
         _db = db;
+        _costos = costos;
     }
 
-    // HU-58: costo por cajuela = gastos del período entre las cajuelas recolectadas en ese período.
+    // HU-17: costo de producción por cajuela, por período y opcionalmente por finca o lote.
     [HttpGet]
-    public async Task<IActionResult> Index(CostoCajuelaViewModel filtro)
+    public async Task<IActionResult> Index(CostoCajuelaViewModel filtro, CancellationToken ct)
     {
-        var periodos = _db.PeriodosProductivos.AsNoTracking().AsQueryable();
-
-        if (filtro.PeriodoProductivoId.HasValue)
-            periodos = periodos.Where(p => p.Id == filtro.PeriodoProductivoId.Value);
-
-        // Se suman gastos y cajuelas por período; un período sin movimientos queda en cero.
-        var gastosPorPeriodo = await _db.Gastos.AsNoTracking()
-            .Where(g => g.PeriodoProductivoId != null)
-            .GroupBy(g => g.PeriodoProductivoId!.Value)
-            .Select(x => new { PeriodoId = x.Key, Total = x.Sum(g => g.Monto) })
-            .ToDictionaryAsync(x => x.PeriodoId, x => x.Total);
-
-        var cajuelasPorPeriodo = await _db.Recolecciones.AsNoTracking()
-            .GroupBy(r => r.PeriodoProductivoId)
-            .Select(x => new { PeriodoId = x.Key, Total = x.Sum(r => r.Cajuelas) })
-            .ToDictionaryAsync(x => x.PeriodoId, x => x.Total);
-
-        var filas = (await periodos
-                .OrderByDescending(p => p.FechaInicio)
-                .Select(p => new { p.Id, p.Nombre, p.FechaInicio, p.FechaFin, p.Cerrado })
-                .ToListAsync())
-            .Select(p => new CostoCajuelaPeriodoViewModel
-            {
-                Periodo = p.Nombre,
-                FechaInicio = p.FechaInicio,
-                FechaFin = p.FechaFin,
-                Cerrado = p.Cerrado,
-                Gastos = gastosPorPeriodo.GetValueOrDefault(p.Id),
-                Cajuelas = cajuelasPorPeriodo.GetValueOrDefault(p.Id)
-            })
-            .ToList();
+        var filas = await _costos.GenerarAsync(filtro.PeriodoProductivoId, filtro.TerrenoId, ct);
 
         filtro.TotalGastos = filas.Sum(f => f.Gastos);
+        filtro.TotalPagoRecoleccion = filas.Sum(f => f.PagoRecoleccion);
+        filtro.TotalManoObra = filas.Sum(f => f.ManoObraLabores);
         filtro.TotalCajuelas = filas.Sum(f => f.Cajuelas);
+        filtro.RecoleccionesSinPrecio = filas.Sum(f => f.RecoleccionesSinPrecio);
+
+        var ids = filas.Select(f => f.PeriodoId).ToList();
+        var ventas = await _db.Ventas.AsNoTracking()
+            .Where(v => v.PeriodoProductivoId != null && ids.Contains(v.PeriodoProductivoId.Value) && v.Unidad == UnidadVentaCafe.Cajuela)
+            .GroupBy(v => 1)
+            .Select(g => new { Total = g.Sum(x => x.Total), Cantidad = g.Sum(x => x.Cantidad) })
+            .FirstOrDefaultAsync(ct);
+        filtro.PrecioVentaCajuela = ventas is { Cantidad: > 0 } ? Math.Round(ventas.Total / ventas.Cantidad, 2) : null;
+
+        if (filtro.TerrenoId.HasValue)
+        {
+            filtro.TerrenoNombre = await _db.Terrenos.AsNoTracking()
+                .Where(t => t.Id == filtro.TerrenoId)
+                .Select(t => t.Codigo + " — " + t.Nombre)
+                .FirstOrDefaultAsync(ct);
+            filtro.GastosGeneralesExcluidos = await _db.Gastos.AsNoTracking()
+                .Where(g => g.TerrenoId == null && g.PeriodoProductivoId != null && ids.Contains(g.PeriodoProductivoId.Value))
+                .SumAsync(g => (decimal?)g.Monto, ct) ?? 0;
+        }
 
         // Los gastos sin período no se pueden repartir entre cajuelas; se avisa para que no sorprendan.
         if (!filtro.PeriodoProductivoId.HasValue)
         {
             filtro.GastosSinPeriodo = await _db.Gastos.AsNoTracking()
-                .Where(g => g.PeriodoProductivoId == null)
-                .SumAsync(g => (decimal?)g.Monto) ?? 0;
+                .Where(g => g.PeriodoProductivoId == null
+                         && (filtro.TerrenoId == null || g.TerrenoId == filtro.TerrenoId))
+                .SumAsync(g => (decimal?)g.Monto, ct) ?? 0;
         }
 
         var (pagina, paginacion) = filas.Paginar(filtro.Pagina);
         filtro.Filas = pagina;
         filtro.Paginacion = paginacion;
 
-        filtro.Periodos = await _db.PeriodosProductivos.AsNoTracking()
-            .OrderByDescending(p => p.Id)
-            .Select(p => new SelectListItem { Value = p.Id.ToString(), Text = p.Nombre })
-            .ToListAsync();
+        // Se muestran todos los períodos (abiertos primero) con sus fechas, para distinguirlos.
+        filtro.Periodos = (await _db.PeriodosProductivos.AsNoTracking()
+                .OrderBy(p => p.Cerrado).ThenByDescending(p => p.FechaInicio)
+                .Select(p => new { p.Id, p.Nombre, p.Cerrado })
+                .ToListAsync(ct))
+            .Select(p => new SelectListItem(p.Nombre + (p.Cerrado ? " (cerrado)" : " (abierto)"), p.Id.ToString()))
+            .ToList();
+
+        // Fincas con sus lotes debajo.
+        var terrenos = await _db.Terrenos.AsNoTracking()
+            .Where(t => !t.Eliminado)
+            .Select(t => new { t.Id, t.Codigo, t.Nombre, t.Tipo, t.FincaPadreId })
+            .ToListAsync(ct);
+        filtro.Terrenos = terrenos
+            .Where(t => t.Tipo == TipoTerreno.Finca)
+            .OrderBy(t => t.Codigo)
+            .SelectMany(f => new[] { new SelectListItem($"{f.Codigo} — {f.Nombre} (finca completa)", f.Id.ToString()) }
+                .Concat(terrenos.Where(l => l.FincaPadreId == f.Id).OrderBy(l => l.Codigo)
+                    .Select(l => new SelectListItem($"    {l.Codigo} — {l.Nombre}", l.Id.ToString()))))
+            .ToList();
 
         return View(filtro);
     }

@@ -182,3 +182,20 @@ public class InsumoOpcionViewModel
     public string Texto { get; set; } = string.Empty;
     public bool RequiereVencimiento { get; set; }
 }
+
+/// <summary>Confirmación para eliminar un insumo.</summary>
+public class InsumoEliminarViewModel
+{
+    public int Id { get; set; }
+    public string Nombre { get; set; } = string.Empty;
+    public string Unidad { get; set; } = string.Empty;
+    public decimal StockActual { get; set; }
+    public bool Activo { get; set; }
+
+    public int Movimientos { get; set; }
+    public int UsosEnLabores { get; set; }
+    public int UsosEnTratamientos { get; set; }
+
+    /// <summary>Con historial no se borra: se quita de la lista para conservar movimientos, gastos y labores.</summary>
+    public bool TieneHistorial => Movimientos > 0 || UsosEnLabores > 0 || UsosEnTratamientos > 0;
+}

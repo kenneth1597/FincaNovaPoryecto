@@ -29,6 +29,7 @@ public class VentaListItemViewModel
     public string Comprador { get; set; } = string.Empty;
     public decimal Cantidad { get; set; }
     public UnidadVentaCafe Unidad { get; set; }
+    public TipoCafeVenta TipoCafe { get; set; }
     public decimal PrecioUnitario { get; set; }
     public decimal Total { get; set; }
     public string? Periodo { get; set; }
@@ -55,6 +56,9 @@ public class VentaFormViewModel
 
     [Display(Name = "Unidad")]
     public UnidadVentaCafe Unidad { get; set; } = UnidadVentaCafe.Cajuela;
+
+    [Display(Name = "Tipo de café")]
+    public TipoCafeVenta TipoCafe { get; set; } = TipoCafeVenta.Fruta;
 
     [Required(ErrorMessage = "El precio unitario es obligatorio.")]
     [Range(0.01, 1000000000, ErrorMessage = "El precio unitario debe ser mayor que cero.")]

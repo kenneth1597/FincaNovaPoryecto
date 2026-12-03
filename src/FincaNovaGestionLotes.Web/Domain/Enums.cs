@@ -78,6 +78,17 @@ public enum UnidadVentaCafe
     Kilogramo = 3
 }
 
+/// <summary>Cómo se vendió el café: recién recolectado (fruta), secado o ya procesado.</summary>
+public enum TipoCafeVenta
+{
+    [System.ComponentModel.DataAnnotations.Display(Name = "Café en fruta")]
+    Fruta = 1,
+    [System.ComponentModel.DataAnnotations.Display(Name = "Café seco")]
+    Seco = 2,
+    [System.ComponentModel.DataAnnotations.Display(Name = "Café procesado")]
+    Procesado = 3
+}
+
 public enum TipoDetallePago
 {
     Jornada = 1,

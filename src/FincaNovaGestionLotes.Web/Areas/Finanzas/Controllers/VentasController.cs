@@ -58,6 +58,7 @@ public class VentasController : Controller
                 Comprador = v.Comprador,
                 Cantidad = v.Cantidad,
                 Unidad = v.Unidad,
+                TipoCafe = v.TipoCafe,
                 PrecioUnitario = v.PrecioUnitario,
                 Total = v.Total,
                 Periodo = v.PeriodoProductivo != null ? v.PeriodoProductivo.Nombre : null
@@ -95,6 +96,7 @@ public class VentasController : Controller
             Comprador = model.Comprador.Trim(),
             Cantidad = model.Cantidad!.Value,
             Unidad = model.Unidad,
+            TipoCafe = model.TipoCafe,
             PrecioUnitario = model.PrecioUnitario!.Value,
             PeriodoProductivoId = model.PeriodoProductivoId,
             Observaciones = model.Observaciones?.Trim(),
@@ -126,6 +128,7 @@ public class VentasController : Controller
             Comprador = venta.Comprador,
             Cantidad = venta.Cantidad,
             Unidad = venta.Unidad,
+            TipoCafe = venta.TipoCafe,
             PrecioUnitario = venta.PrecioUnitario,
             PeriodoProductivoId = venta.PeriodoProductivoId,
             Observaciones = venta.Observaciones
@@ -157,6 +160,7 @@ public class VentasController : Controller
         venta.Comprador = model.Comprador.Trim();
         venta.Cantidad = model.Cantidad!.Value;
         venta.Unidad = model.Unidad;
+        venta.TipoCafe = model.TipoCafe;
         venta.PrecioUnitario = model.PrecioUnitario!.Value;
         venta.PeriodoProductivoId = model.PeriodoProductivoId;
         venta.Observaciones = model.Observaciones?.Trim();

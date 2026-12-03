@@ -5,6 +5,7 @@ using FincaNovaGestionLotes.Web.Data;
 using FincaNovaGestionLotes.Web.Domain;
 using FincaNovaGestionLotes.Web.Filters;
 using FincaNovaGestionLotes.Web.Models;
+using FincaNovaGestionLotes.Web.Services.Reportes;
 using FincaNovaGestionLotes.Web.ViewSupport;
 
 namespace FincaNovaGestionLotes.Web.Controllers;
@@ -15,10 +16,12 @@ public class HomeController : Controller
     private const int SemanasDelCalendario = 26;
 
     private readonly AppDbContext _db;
+    private readonly CostoProduccionService _costos;
 
-    public HomeController(AppDbContext db)
+    public HomeController(AppDbContext db, CostoProduccionService costos)
     {
         _db = db;
+        _costos = costos;
     }
 
     // Inicio: resumen de la finca para el administrador y el dueño.
@@ -67,6 +70,8 @@ public class HomeController : Controller
             model.Gastos = await _db.Gastos.AsNoTracking()
                 .Where(g => g.PeriodoProductivoId == periodo.Id)
                 .SumAsync(g => (decimal?)g.Monto) ?? 0;
+
+            model.CostoPorCajuela = (await _costos.GenerarAsync(periodo.Id, null)).FirstOrDefault()?.CostoPorCajuela;
 
             // Últimas semanas de la cosecha (lunes a domingo), terminando en la semana más reciente con datos o en la actual.
             var referencia = recolecciones.Count > 0 ? recolecciones.Max(r => r.Fecha) : hasta;

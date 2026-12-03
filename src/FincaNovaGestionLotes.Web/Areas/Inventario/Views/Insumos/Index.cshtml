@@ -61,7 +61,7 @@
             <label class="fn-v2-label" for="filtroEstado">Estado</label>
             <select id="filtroEstado" name="Estado" class="fn-v2-control">
                 <option value="Activos" selected="@(Model.Estado == "Activos")">Activos</option>
-                <option value="Inactivos" selected="@(Model.Estado == "Inactivos")">Inactivos</option>
+                <option value="Inactivos" selected="@(Model.Estado == "Inactivos")">Eliminados</option>
                 <option value="Todos" selected="@(Model.Estado == "Todos")">Todos</option>
             </select>
         </div>
@@ -142,7 +142,7 @@
                                     <td>
                                         @if (!i.Activo)
                                         {
-                                            <span class="fn-v2-status fn-v2-status-neutral">Inactivo</span>
+                                            <span class="fn-v2-status fn-v2-status-neutral">Eliminado</span>
                                         }
                                         else if (i.BajoMinimo)
                                         {
@@ -158,6 +158,7 @@
                                         @if (Model.EsAdmin && i.Activo)
                                         {
                                             <a asp-action="Ingreso" asp-route-insumoId="@i.Id" class="fn-v2-row-action @(i.BajoMinimo ? "is-accent" : "")">Ingreso</a>
+                                            <a asp-action="Eliminar" asp-route-id="@i.Id" class="fn-v2-row-action is-danger" aria-label="Eliminar @i.Nombre">Eliminar</a>
                                         }
                                     </td>
                                 </tr>

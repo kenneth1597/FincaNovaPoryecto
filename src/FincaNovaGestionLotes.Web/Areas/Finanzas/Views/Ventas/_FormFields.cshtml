@@ -16,6 +16,12 @@
     </div>
 
     <div class="col-md-4">
+        <label asp-for="TipoCafe" class="fn-form-label"></label>
+        <select asp-for="TipoCafe" class="fn-form-select" asp-items="Html.GetEnumSelectList<TipoCafeVenta>()"></select>
+        <span asp-validation-for="TipoCafe" class="text-danger"></span>
+    </div>
+
+    <div class="col-md-4">
         <label asp-for="Cantidad" class="fn-form-label"></label>
         <input asp-for="Cantidad" type="number" step="0.01" min="0.01" data-msg-min="La cantidad debe ser mayor que cero." data-msg-number="Ingresa un número válido." data-msg-step="Usa como máximo dos decimales." class="fn-form-control" id="cantidad" />
         <span asp-validation-for="Cantidad" class="text-danger"></span>

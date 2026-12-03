@@ -99,7 +99,7 @@
                                 <td class="fn-v2-num fn-v2-muted">@v.Fecha.ToString("dd/MM/yyyy")</td>
                                 <td class="fn-v2-strong">@v.Comprador</td>
                                 <td class="fn-v2-muted">@(v.Periodo ?? "—")</td>
-                                <td class="fn-v2-right fn-v2-num">@v.Cantidad.ToString("0.##") @Unidad(v.Cantidad, v.Unidad)</td>
+                                <td class="fn-v2-right fn-v2-num">@v.Cantidad.ToString("0.##") @Unidad(v.Cantidad, v.Unidad)<div class="fn-v2-sub">@Ui.TipoCafeTexto(v.TipoCafe)</div></td>
                                 <td class="fn-v2-right fn-v2-num fn-v2-muted">₡@v.PrecioUnitario.ToString("N2")</td>
                                 <td class="fn-v2-right fn-v2-num fn-v2-strong">₡@v.Total.ToString("N2")</td>
                                 <td class="fn-v2-right">

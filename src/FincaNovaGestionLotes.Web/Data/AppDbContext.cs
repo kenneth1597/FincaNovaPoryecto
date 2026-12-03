@@ -354,7 +354,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         builder.Entity<Recoleccion>(e =>
         {
             e.ToTable("Recolecciones", t =>
-                t.HasCheckConstraint("CK_Recolecciones_Cajuelas", "[Cajuelas] > 0"));
+            {
+                t.HasCheckConstraint("CK_Recolecciones_Cajuelas", "[Cajuelas] > 0");
+                t.HasCheckConstraint("CK_Recolecciones_Tarifa", "[TarifaCajuela] >= 0");
+            });
+            e.Property(r => r.MontoPago)
+                .HasComputedColumnSql("[Cajuelas] * [TarifaCajuela]", stored: true);
             e.HasIndex(r => new { r.PeriodoProductivoId, r.Fecha });
             e.HasIndex(r => new { r.ColaboradorId, r.Fecha });
             e.HasIndex(r => new { r.TerrenoId, r.Fecha });

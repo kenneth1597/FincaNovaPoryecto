@@ -616,6 +616,9 @@ namespace FincaNovaGestionLotes.Web.Data.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
 
+                    b.Property<int>("TipoCafe")
+                        .HasColumnType("int");
+
                     b.Property<decimal>("Total")
                         .ValueGeneratedOnAddOrUpdate()
                         .HasPrecision(18, 2)
@@ -807,6 +810,7 @@ namespace FincaNovaGestionLotes.Web.Data.Migrations
                         .HasColumnType("nvarchar(150)");
 
                     b.Property<decimal>("StockActual")
+                        .IsConcurrencyToken()
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
@@ -1625,6 +1629,12 @@ namespace FincaNovaGestionLotes.Web.Data.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
 
+                    b.Property<decimal>("MontoPago")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasComputedColumnSql("[Cajuelas] * [TarifaCajuela]", true);
+
                     b.Property<string>("Observaciones")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
@@ -1642,6 +1652,10 @@ namespace FincaNovaGestionLotes.Web.Data.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
 
+                    b.Property<decimal>("TarifaCajuela")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<int>("TerrenoId")
                         .HasColumnType("int");
 
@@ -1658,6 +1672,8 @@ namespace FincaNovaGestionLotes.Web.Data.Migrations
                     b.ToTable("Recolecciones", null, t =>
                         {
                             t.HasCheckConstraint("CK_Recolecciones_Cajuelas", "[Cajuelas] > 0");
+
+                            t.HasCheckConstraint("CK_Recolecciones_Tarifa", "[TarifaCajuela] >= 0");
                         });
                 });
 

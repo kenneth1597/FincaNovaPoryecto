@@ -4,6 +4,7 @@
     ViewData["Title"] = "Recolecciones";
     var totalCajuelas = Model.Sum(r => r.Cajuelas);
     var totalKg = Model.Sum(r => r.PesoEstimadoKg);
+    var totalMonto = Model.Sum(r => r.MontoPago);
 }
 
 @functions {
@@ -45,7 +46,7 @@
                 <span class="fn-v2-total">
                     <span class="fn-v2-meta">En total</span>
                     <strong class="fn-v2-num">@totalCajuelas.ToString("N2") cajuelas</strong>
-                    <span class="fn-v2-meta">· @totalKg.ToString("N0") kg estimados</span>
+                    <span class="fn-v2-meta">· @totalKg.ToString("N0") kg estimados · ₡@totalMonto.ToString("N0") a pagar</span>
                 </span>
             }
         </div>
@@ -69,6 +70,8 @@
                             <th scope="col">Período</th>
                             <th scope="col" class="fn-v2-right">Cajuelas</th>
                             <th scope="col" class="fn-v2-right">Peso estimado</th>
+                            <th scope="col" class="fn-v2-right">Precio por cajuela</th>
+                            <th scope="col" class="fn-v2-right">Monto</th>
                             <th scope="col">Registrado por</th>
                             <th scope="col"><span class="visually-hidden">Acciones</span></th>
                         </tr>
@@ -88,6 +91,15 @@
                                 <td class="fn-v2-muted">@item.PeriodoProductivo?.Nombre</td>
                                 <td class="fn-v2-right fn-v2-num fn-v2-strong">@item.Cajuelas.ToString("N2")</td>
                                 <td class="fn-v2-right fn-v2-num">@item.PesoEstimadoKg.ToString("N2") kg</td>
+                                @if (item.TarifaCajuela > 0)
+                                {
+                                    <td class="fn-v2-right fn-v2-num">₡@item.TarifaCajuela.ToString("N2")</td>
+                                    <td class="fn-v2-right fn-v2-num fn-v2-strong">₡@item.MontoPago.ToString("N2")</td>
+                                }
+                                else
+                                {
+                                    <td class="fn-v2-right fn-v2-muted" colspan="2">Sin precio · <a asp-action="Editar" asp-route-id="@item.Id">asignar</a></td>
+                                }
                                 <td class="@(item.RegistradoPor is null ? "fn-v2-muted" : "")">@(item.RegistradoPor ?? "—")</td>
                                 <td class="fn-v2-right fn-v2-nowrap">
                                     <a asp-action="Editar" asp-route-id="@item.Id" class="fn-v2-row-action">Editar</a>

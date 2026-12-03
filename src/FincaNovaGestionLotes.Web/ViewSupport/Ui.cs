@@ -69,6 +69,14 @@ public static class Ui
         _ => t.ToString()
     };
 
+    public static string TipoCafeTexto(TipoCafeVenta tipo) =>
+        tipo switch
+        {
+            TipoCafeVenta.Seco => "Café seco",
+            TipoCafeVenta.Procesado => "Café procesado",
+            _ => "Café en fruta"
+        };
+
     public static string NombreLabor(TipoLabor tipo, string? tipoOtro) =>
         tipo == TipoLabor.Otra && !string.IsNullOrWhiteSpace(tipoOtro)
             ? tipoOtro.Trim()

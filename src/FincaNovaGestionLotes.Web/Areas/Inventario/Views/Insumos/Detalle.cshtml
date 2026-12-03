@@ -13,7 +13,7 @@
             <p class="fn-v2-subtitle fn-v2-detail-sub">
                 <span>@Model.Categoria</span>
                 <span>@Model.Unidad</span>
-                <span class="fn-v2-status @(Model.Activo ? "fn-v2-status-good" : "fn-v2-status-neutral")">@(Model.Activo ? "Activo" : "Inactivo")</span>
+                <span class="fn-v2-status @(Model.Activo ? "fn-v2-status-good" : "fn-v2-status-neutral")">@(Model.Activo ? "Activo" : "Eliminado")</span>
                 @if (Model.RequiereVencimiento)
                 {
                     <span class="fn-v2-tag is-warn">Requiere vencimiento</span>
@@ -27,6 +27,13 @@
                 @if (Model.Activo)
                 {
                     <a asp-action="Ingreso" asp-route-insumoId="@Model.Id" class="fn-v2-btn fn-v2-btn-primary">Registrar ingreso</a>
+                    <a asp-action="Eliminar" asp-route-id="@Model.Id" class="fn-v2-btn fn-v2-btn-danger">Eliminar</a>
+                }
+                else
+                {
+                    <form asp-action="Restaurar" asp-route-id="@Model.Id" method="post" class="d-inline">
+                        <button type="submit" class="fn-v2-btn fn-v2-btn-primary">Volver a la lista</button>
+                    </form>
                 }
             </div>
         }

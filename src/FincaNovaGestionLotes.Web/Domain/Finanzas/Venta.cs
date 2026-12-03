@@ -17,6 +17,9 @@ public class Venta : AuditableEntity
 
     public UnidadVentaCafe Unidad { get; set; } = UnidadVentaCafe.Cajuela;
 
+    /// <summary>Café en fruta o café seco.</summary>
+    public TipoCafeVenta TipoCafe { get; set; } = TipoCafeVenta.Fruta;
+
     [Range(0.01, 1000000000)]
     public decimal PrecioUnitario { get; set; }
 

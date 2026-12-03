@@ -41,6 +41,8 @@ builder.Services.AddScoped<IInventarioService, InventarioService>();
 builder.Services.AddScoped<ReporteProduccionService>();
 builder.Services.AddScoped<ReporteProduccionExportService>();
 builder.Services.AddScoped<ReporteFinancieroExportService>();
+builder.Services.AddScoped<CostoProduccionService>();
+builder.Services.AddScoped<MovimientosFinancierosService>();
 
 builder.Services.Configure<ParametrosJornada>(builder.Configuration.GetSection("Jornada"));
 
