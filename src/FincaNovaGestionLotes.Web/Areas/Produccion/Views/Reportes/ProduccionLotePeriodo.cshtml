@@ -1,0 +1,98 @@
+﻿@model FincaNovaGestionLotes.Web.Areas.Produccion.Models.ReporteProduccionViewModel
+@{
+    ViewData["Title"] = "Reporte de producción por lote y período";
+}
+
+<h2>Producción por lote y período</h2>
+
+<form method="get" class="row g-2 mb-3">
+    <div class="col-md-3">
+        <label asp-for="TerrenoId" class="form-label"></label>
+        <select asp-for="TerrenoId" asp-items="Model.Terrenos" class="form-select">
+            <option value="">Todos</option>
+        </select>
+    </div>
+    <div class="col-md-3">
+        <label asp-for="PeriodoProductivoId" class="form-label"></label>
+        <select asp-for="PeriodoProductivoId" asp-items="Model.Periodos" class="form-select">
+            <option value="">Todos</option>
+        </select>
+    </div>
+    <div class="col-md-2">
+        <label asp-for="Desde" class="form-label"></label>
+        <input asp-for="Desde" class="form-control" />
+    </div>
+    <div class="col-md-2">
+        <label asp-for="Hasta" class="form-label"></label>
+        <input asp-for="Hasta" class="form-control" />
+    </div>
+    <div class="col-md-2 d-flex align-items-end gap-1">
+        <button type="submit" class="btn btn-primary">Generar</button>
+        <button type="submit" class="btn btn-outline-danger"
+                formaction="@Url.Action("ExportarPdf")">
+            PDF
+        </button>
+        <button type="submit" class="btn btn-outline-success"
+                formaction="@Url.Action("ExportarExcel")">
+            Excel
+        </button>
+    </div>
+</form>
+
+@if (!Model.Filas.Any())
+{
+    <p class="text-muted">No hay datos para los filtros seleccionados.</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-sm table-striped align-middle">
+            <thead>
+                <tr>
+                    <th>Lote</th>
+                    <th>Período</th>
+                    <th class="text-end">Ha</th>
+                    <th class="text-end">Recolec.</th>
+                    <th class="text-end">Cajuelas</th>
+                    <th class="text-end">Recolectado kg</th>
+                    <th class="text-end">Secado kg</th>
+                    <th class="text-end">Procesado kg</th>
+                    <th class="text-end">Merma secado %</th>
+                    <th class="text-end">Merma total %</th>
+                    <th class="text-end">Kg/ha recol.</th>
+                    <th class="text-end">Kg/ha seco</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var f in Model.Filas)
+                {
+                    <tr>
+                        <td>@f.Terreno</td>
+                        <td>@f.PeriodoInicio.ToString("dd/MM/yyyy") – @(f.PeriodoFin?.ToString("dd/MM/yyyy") ?? "en curso")</td>
+                        <td class="text-end">@f.Hectareas.ToString("N2")</td>
+                        <td class="text-end">@f.Recolecciones</td>
+                        <td class="text-end">@f.Cajuelas.ToString("N2")</td>
+                        <td class="text-end">@f.RecolectadoKg.ToString("N2")</td>
+                        <td class="text-end">@f.SecadoKg.ToString("N2")</td>
+                        <td class="text-end">@f.ProcesadoKg.ToString("N2")</td>
+                        <td class="text-end">@(f.MermaSecadoPct?.ToString("N2") ?? "—")</td>
+                        <td class="text-end">@(f.MermaTotalPct?.ToString("N2") ?? "—")</td>
+                        <td class="text-end">@(f.RecolectadoKgPorHa?.ToString("N2") ?? "—")</td>
+                        <td class="text-end">@(f.SecadoKgPorHa?.ToString("N2") ?? "—")</td>
+                    </tr>
+                }
+            </tbody>
+            <tfoot>
+                <tr class="fw-bold">
+                    <td colspan="3">Total</td>
+                    <td class="text-end">@Model.Filas.Sum(x => x.Recolecciones)</td>
+                    <td class="text-end">@Model.Filas.Sum(x => x.Cajuelas).ToString("N2")</td>
+                    <td class="text-end">@Model.Filas.Sum(x => x.RecolectadoKg).ToString("N2")</td>
+                    <td class="text-end">@Model.Filas.Sum(x => x.SecadoKg).ToString("N2")</td>
+                    <td class="text-end">@Model.Filas.Sum(x => x.ProcesadoKg).ToString("N2")</td>
+                    <td colspan="4"></td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+}
