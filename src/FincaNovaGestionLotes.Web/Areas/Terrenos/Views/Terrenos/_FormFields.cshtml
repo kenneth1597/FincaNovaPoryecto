@@ -16,8 +16,8 @@
             }
             else
             {
-                <select asp-for="FincaPadreId" class="form-select" id="fincaSelect" required>
-                    <option value="">-- Seleccione la finca --</option>
+                <select asp-for="FincaPadreId" class="form-select" id="fincaSelect" required data-msg-required="Selecciona la finca a la que pertenece el lote.">
+                    <option value="">Selecciona la finca</option>
                     @foreach (var f in Model.FincasPadre)
                     {
                         <option value="@f.Id" data-disponible="@f.AreaDisponible.ToString("N2")"
@@ -50,7 +50,7 @@
         <span asp-validation-for="Codigo" class="text-danger"></span>
     </div>
 
-    <div class="col-md-6">
+    <div class="@(Model.Tipo == TipoTerreno.Lote ? "col-md-6" : "col-md-8")">
         <label asp-for="Nombre" class="form-label"></label>
         <input asp-for="Nombre" class="form-control" />
         <span asp-validation-for="Nombre" class="text-danger"></span>
@@ -58,13 +58,13 @@
 
     <div class="col-md-3">
         <label asp-for="AreaHectareas" class="form-label"></label>
-        <input asp-for="AreaHectareas" class="form-control" type="number" step="0.01" min="0.01" />
+        <input asp-for="AreaHectareas" class="form-control" type="number" step="0.01" min="0.01" data-msg-min="El área debe ser mayor a cero." data-msg-number="Ingresa un número válido." data-msg-step="Usa como máximo dos decimales." />
         <span asp-validation-for="AreaHectareas" class="text-danger"></span>
     </div>
 
     <div class="col-md-3">
         <label asp-for="AnioSiembra" class="form-label"></label>
-        <input asp-for="AnioSiembra" class="form-control" type="number" min="1900" max="2100" />
+        <input asp-for="AnioSiembra" class="form-control" type="number" min="1900" max="2100" data-msg-min="El año de siembra no es válido." data-msg-max="El año de siembra no es válido." data-msg-number="Ingresa un año válido." />
         <span asp-validation-for="AnioSiembra" class="text-danger"></span>
     </div>
 
@@ -84,7 +84,7 @@
         <span asp-validation-for="VariedadCafe" class="text-danger"></span>
     </div>
 
-    <div class="col-md-6">
+    <div class="@(Model.Tipo == TipoTerreno.Lote ? "col-md-6" : "col-12")">
         <label asp-for="Ubicacion" class="form-label"></label>
         <input asp-for="Ubicacion" class="form-control" placeholder="Ej. Poás, La abuela" />
         <span asp-validation-for="Ubicacion" class="text-danger"></span>

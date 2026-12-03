@@ -2,149 +2,154 @@
 
 @{
     ViewData["Title"] = "Colaboradores";
+    var estadoActual = string.IsNullOrEmpty(Model.Estado) ? "Activos" : Model.Estado;
+    var hayBusqueda = !string.IsNullOrWhiteSpace(Model.Q);
 }
 
-<div class="fn-page-header">
-    <div>
-        <h1 class="fn-page-title">
-            <span class="fn-page-title-icon">
-                <svg viewBox="0 0 24 24">
-                    <circle cx="9" cy="8" r="3" />
-                    <path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6" />
-                    <circle cx="17" cy="9" r="2.5" />
-                    <path d="M15.5 14.2c2.9.4 5.5 2.8 5.5 5.8" />
-                </svg>
-            </span>
-            Colaboradores
-        </h1>
-        <p class="fn-page-subtitle">
-            Trabajadores de la finca disponibles para asignar a las labores agrícolas.
-        </p>
-    </div>
-
-    <a asp-action="Crear" class="fn-btn fn-btn-primary">
-        + Nuevo colaborador
-    </a>
-</div>
-
-@if (TempData["Ok"] is string ok)
-{
-    <div class="alert alert-success border-0 shadow-sm">@ok</div>
-}
-@if (TempData["Error"] is string error)
-{
-    <div class="alert alert-danger border-0 shadow-sm">@error</div>
+@functions {
+    static string Iniciales(string nombre) => string.Concat((nombre ?? "")
+        .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+        .Take(2)
+        .Select(p => char.ToUpper(p[0])));
 }
 
-<div class="fn-card">
-    <div class="fn-card-body">
-        <form method="get" asp-action="Index">
-            <div class="row g-3 align-items-end">
-                <div class="col-md-5">
-                    <label class="fn-form-label">Buscar</label>
-                    <input type="text" name="Q" value="@Model.Q" class="fn-form-control"
-                           placeholder="Nombre, identificación o cargo..." />
-                </div>
-                <div class="col-md-2">
-                    <label class="fn-form-label">Estado</label>
-                    <select name="Estado" class="fn-form-select">
-                        <option value="Activos" selected="@(Model.Estado == "Activos")">Solo activos</option>
-                        <option value="Inactivos" selected="@(Model.Estado == "Inactivos")">Solo inactivos</option>
-                        <option value="Todos" selected="@(Model.Estado == "Todos")">Todos</option>
-                    </select>
-                </div>
-                <div class="col-md-3">
-                    <label class="fn-form-label">Ordenar por</label>
-                    <select name="Orden" class="fn-form-select">
-                        @foreach (var (valor, texto) in ColaboradorFiltroViewModel.Ordenes)
-                        {
-                            <option value="@valor" selected="@(Model.Orden == valor)">@texto</option>
-                        }
-                    </select>
-                </div>
-                <div class="col-md-2">
-                    <button type="submit" class="fn-btn fn-btn-primary w-100">Filtrar</button>
-                </div>
-            </div>
-        </form>
-    </div>
-</div>
+<div class="fn-v2">
 
-<div class="fn-card">
-    <div class="fn-card-header d-flex justify-content-between align-items-center">
-        <h2 class="fn-card-title">Colaboradores registrados</h2>
-        <span class="fn-count">@Model.Paginacion.Total colaborador(es)</span>
-    </div>
-
-    @if (!Model.Resultados.Any())
-    {
-        <div class="fn-empty">
-            <div class="fn-empty-title">No se encontraron colaboradores.</div>
-            <div class="fn-empty-text">
-                @(Model.Estado == "Activos" ? "No hay colaboradores activos con ese criterio. Pruebe con el estado «Todos»." : "Registra un colaborador para poder asignarlo a las labores.")
-            </div>
+    <header class="fn-v2-header fn-v2-header-split">
+        <div>
+            <h1 class="fn-v2-title">Colaboradores</h1>
+            <p class="fn-v2-subtitle">Trabajadores de la finca disponibles para asignar a las labores agrícolas.</p>
         </div>
-    }
-    else
+        <a asp-action="Crear" class="fn-v2-btn fn-v2-btn-primary">
+            <svg class="fn-v2-btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+            Nuevo colaborador
+        </a>
+    </header>
+
+    @if (TempData["Ok"] is string ok)
     {
-        <div class="fn-card-body">
-            <div class="fn-table-wrapper">
-                <table class="fn-table">
+        <p class="fn-v2-flash" role="status">@ok</p>
+    }
+    @if (TempData["Error"] is string error)
+    {
+        <p class="fn-v2-flash is-error" role="alert">@error</p>
+    }
+
+    <nav class="fn-v2-chips" aria-label="Filtrar por estado">
+        @foreach (var (valor, texto, clase) in new[] { ("Activos", "Activos", "fn-v2-status-good"), ("Inactivos", "Inactivos", "fn-v2-status-neutral"), ("Todos", "Todos", "") })
+        {
+            var activo = estadoActual == valor;
+            <a class="fn-v2-chip @(activo ? "is-active" : "")" aria-current="@(activo ? "true" : null)"
+               asp-action="Index" asp-route-Estado="@valor" asp-route-Q="@Model.Q" asp-route-Orden="@Model.Orden">
+                @if (!string.IsNullOrEmpty(clase))
+                {
+                    <span class="fn-v2-chip-dot @clase" aria-hidden="true"></span>
+                }
+                @texto
+            </a>
+        }
+    </nav>
+
+    <form method="get" asp-action="Index" class="fn-v2-toolbar" aria-label="Buscar y ordenar">
+        <input type="hidden" name="Estado" value="@estadoActual" />
+        <div class="fn-v2-field fn-v2-field-wide">
+            <label for="filtroQ" class="fn-v2-label">Buscar</label>
+            <input id="filtroQ" type="text" name="Q" value="@Model.Q" class="fn-v2-control" placeholder="Nombre, identificación o cargo" />
+        </div>
+        <div class="fn-v2-field fn-v2-field-wide">
+            <label for="filtroOrden" class="fn-v2-label">Ordenar por</label>
+            <select id="filtroOrden" name="Orden" class="fn-v2-control">
+                @foreach (var (valor, texto) in ColaboradorFiltroViewModel.Ordenes)
+                {
+                    <option value="@valor" selected="@(Model.Orden == valor)">@texto</option>
+                }
+            </select>
+        </div>
+        <div class="fn-v2-toolbar-actions">
+            <button type="submit" class="fn-v2-btn fn-v2-btn-secondary">Aplicar</button>
+            @if (hayBusqueda)
+            {
+                <a asp-action="Index" asp-route-Estado="@estadoActual" class="fn-v2-link">Limpiar búsqueda</a>
+            }
+        </div>
+    </form>
+
+    <section class="fn-v2-section" aria-labelledby="titulo-colaboradores">
+        <div class="fn-v2-section-head">
+            <h2 id="titulo-colaboradores" class="fn-v2-section-title">
+                @Model.Paginacion.Total @(Model.Paginacion.Total == 1 ? "colaborador" : "colaboradores")
+                @if (hayBusqueda)
+                {
+                    <span class="fn-v2-meta">con la búsqueda «@Model.Q»</span>
+                }
+            </h2>
+        </div>
+
+        @if (!Model.Resultados.Any())
+        {
+            <div class="fn-v2-empty">
+                <p class="fn-v2-empty-title">No se encontraron colaboradores.</p>
+                <p class="fn-v2-empty-text">
+                    @(estadoActual == "Activos" ? "No hay colaboradores activos con ese criterio. Prueba con «Todos»." : "Registra un colaborador para poder asignarlo a las labores.")
+                </p>
+            </div>
+        }
+        else
+        {
+            <div class="fn-v2-table-wrap">
+                <table class="fn-v2-table">
                     <thead>
                         <tr>
-                            <th>Nombre</th>
-                            <th>Identificación</th>
-                            <th>Teléfono</th>
-                            <th>Tarifa jornada</th>
-                            <th>Labores</th>
-                            <th>Horas</th>
-                            <th>Última labor</th>
-                            <th>Estado</th>
-                            <th></th>
+                            <th scope="col">Colaborador</th>
+                            <th scope="col">Identificación</th>
+                            <th scope="col">Teléfono</th>
+                            <th scope="col" class="fn-v2-right">Tarifa por jornada</th>
+                            <th scope="col" class="fn-v2-right">Labores</th>
+                            <th scope="col" class="fn-v2-right">Horas</th>
+                            <th scope="col">Última labor</th>
+                            <th scope="col">Estado</th>
+                            <th scope="col"><span class="visually-hidden">Acciones</span></th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach (var c in Model.Resultados)
                         {
-                            <tr>
+                            <tr class="@(c.Activo ? "" : "fn-v2-row-off")">
                                 <td>
-                                    <a asp-action="Historial" asp-route-id="@c.Id" class="fw-bold text-decoration-none">@c.Nombre</a>
-                                    <div class="small text-muted">@c.Cargo</div>
+                                    <span class="fn-v2-person">
+                                        <span class="fn-v2-avatar" aria-hidden="true">@Iniciales(c.Nombre)</span>
+                                        <span>
+                                            <a asp-action="Historial" asp-route-id="@c.Id" class="fn-v2-name-link">@c.Nombre</a>
+                                            <span class="fn-v2-sub">@c.Cargo</span>
+                                        </span>
+                                    </span>
                                 </td>
-                                <td>@c.Identificacion</td>
-                                <td>@c.Telefono</td>
-                                <td>₡@c.TarifaJornada.ToString("N2")</td>
-                                <td>@c.Labores</td>
-                                <td>@c.Horas.ToString("N2")</td>
-                                <td>@(c.UltimaLabor?.ToString("dd/MM/yyyy") ?? "—")</td>
+                                <td class="fn-v2-num">@c.Identificacion</td>
+                                <td class="fn-v2-num">@c.Telefono</td>
+                                <td class="fn-v2-right fn-v2-num">₡@c.TarifaJornada.ToString("N2")</td>
+                                <td class="fn-v2-right fn-v2-num">@c.Labores</td>
+                                <td class="fn-v2-right fn-v2-num">@c.Horas.ToString("N2")</td>
+                                <td class="fn-v2-num @(c.UltimaLabor is null ? "fn-v2-muted" : "")">@(c.UltimaLabor?.ToString("dd/MM/yyyy") ?? "—")</td>
                                 <td>
-                                    @if (c.Activo)
-                                    {
-                                        <span class="fn-badge fn-badge-success">Activo</span>
-                                    }
-                                    else
-                                    {
-                                        <span class="fn-badge fn-badge-neutral">Inactivo</span>
-                                    }
+                                    <span class="fn-v2-status @(c.Activo ? "fn-v2-status-good" : "fn-v2-status-neutral")">@(c.Activo ? "Activo" : "Inactivo")</span>
                                 </td>
-                                <td class="text-end">
-                                    <div class="d-flex gap-2 justify-content-end">
-                                        <a asp-action="Historial" asp-route-id="@c.Id" class="fn-btn fn-btn-outline">Historial</a>
-                                        <a asp-action="Editar" asp-route-id="@c.Id" class="fn-btn fn-btn-outline">Editar</a>
-                                        <form asp-action="CambiarEstado" method="post">
-                                            <input type="hidden" name="id" value="@c.Id" />
-                                            <button type="submit" class="fn-btn fn-btn-outline">
-                                                @(c.Activo ? "Inactivar" : "Activar")
-                                            </button>
-                                        </form>
-                                    </div>
+                                <td class="fn-v2-right fn-v2-nowrap">
+                                    <a asp-action="Historial" asp-route-id="@c.Id" class="fn-v2-row-action">Historial</a>
+                                    <a asp-action="Editar" asp-route-id="@c.Id" class="fn-v2-row-action">Editar</a>
+                                    <form asp-action="CambiarEstado" method="post" class="fn-v2-inline-form">
+                                        <input type="hidden" name="id" value="@c.Id" />
+                                        <button type="submit" class="fn-v2-row-action @(c.Activo ? "is-danger" : "is-accent")"
+                                                aria-label="@(c.Activo ? "Inactivar" : "Activar") a @c.Nombre">
+                                            @(c.Activo ? "Inactivar" : "Activar")
+                                        </button>
+                                    </form>
                                 </td>
                             </tr>
                         }
                     </tbody>
                 </table>
             </div>
-        </div>
-        <partial name="_Paginacion" model="Model.Paginacion" />
-    }
+            <partial name="_Paginacion" model="Model.Paginacion" />
+        }
+    </section>
 </div>

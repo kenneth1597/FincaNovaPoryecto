@@ -1,82 +1,76 @@
 ﻿@model FincaNovaGestionLotes.Web.Models.PerfilViewModel
 
 @{
-    ViewData["Title"] = "Mi Perfil";
+    ViewData["Title"] = "Mi perfil";
+    var iniciales = string.Concat((Model.NombreCompleto ?? "")
+        .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+        .Take(2)
+        .Select(p => char.ToUpper(p[0])));
 }
 
-<div class="container py-4">
-    <div class="row justify-content-center">
-        <div class="col-md-7">
-            <div class="card shadow-sm border-0">
-                <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center py-3">
-                    <h4 class="mb-0"><i class="bi bi-person-circle me-2"></i>Mi Perfil</h4>
-                    <span class="badge bg-light text-primary fs-6">@Model.RolNombre</span>
+<div class="fn-v2">
+
+    <header class="fn-v2-header fn-v2-profile-head">
+        <span class="fn-v2-avatar fn-v2-avatar-lg" aria-hidden="true">@iniciales</span>
+        <div>
+            <h1 class="fn-v2-title">Mi perfil</h1>
+            <p class="fn-v2-subtitle">@Model.NombreCompleto · <span class="fn-v2-code">@Model.RolNombre</span></p>
+        </div>
+    </header>
+
+    @if (TempData["SuccessMessage"] is string exito)
+    {
+        <p class="fn-v2-flash" role="status">@exito</p>
+    }
+
+    <form asp-action="Perfil" method="post" class="fn-v2-form" novalidate>
+        <div asp-validation-summary="ModelOnly" class="fn-v2-flash is-error" role="alert"></div>
+        <input type="hidden" asp-for="Id" />
+
+        <fieldset class="fn-v2-fieldset">
+            <legend>Información de la cuenta</legend>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label asp-for="NombreCompleto" class="fn-form-label">Nombre completo</label>
+                    <input asp-for="NombreCompleto" class="fn-form-control" autocomplete="name" />
+                    <span asp-validation-for="NombreCompleto" class="text-danger"></span>
                 </div>
-                <div class="card-body p-4">
-
-                    @if (TempData["SuccessMessage"] != null)
-                    {
-                        <div class="alert alert-success alert-dismissible fade show" role="alert">
-                            <i class="bi bi-check-circle-fill me-2"></i>@TempData["SuccessMessage"]
-                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                        </div>
-                    }
-
-                    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
-
-                    <form asp-action="Perfil" method="post">
-                        <input type="hidden" asp-for="Id" />
-
-                        <h5 class="text-secondary mb-3 border-bottom pb-2">Información de la Cuenta</h5>
-                        
-                        <div class="mb-3">
-                            <label asp-for="NombreCompleto" class="form-label fw-bold"></label>
-                            <input asp-for="NombreCompleto" class="form-control" />
-                            <span asp-validation-for="NombreCompleto" class="text-danger small"></span>
-                        </div>
-
-                        <div class="mb-4">
-                            <label asp-for="Email" class="form-label fw-bold"></label>
-                            <input asp-for="Email" class="form-control" />
-                            <span asp-validation-for="Email" class="text-danger small"></span>
-                        </div>
-
-                        <h5 class="text-secondary mb-3 border-bottom pb-2">Cambio de Contraseña (Opcional)</h5>
-                        <p class="text-muted small mb-3">Si deseas cambiar tu contraseña, completa los campos a continuación.</p>
-
-                        <div class="mb-3">
-                            <label asp-for="CurrentPassword" class="form-label fw-bold"></label>
-                            <input asp-for="CurrentPassword" class="form-control" placeholder="Ingresa tu clave actual para autorizar cambios" />
-                            <span asp-validation-for="CurrentPassword" class="text-danger small"></span>
-                        </div>
-
-                        <div class="row g-3 mb-4">
-                            <div class="col-md-6">
-                                <label asp-for="NewPassword" class="form-label fw-bold"></label>
-                                <input asp-for="NewPassword" class="form-control" />
-                                <span asp-validation-for="NewPassword" class="text-danger small"></span>
-                            </div>
-                            <div class="col-md-6">
-                                <label asp-for="ConfirmPassword" class="form-label fw-bold"></label>
-                                <input asp-for="ConfirmPassword" class="form-control" />
-                                <span asp-validation-for="ConfirmPassword" class="text-danger small"></span>
-                            </div>
-                        </div>
-
-                        <div class="d-flex justify-content-end gap-2">
-                            <a asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary">Cancelar</a>
-                            <button type="submit" class="btn btn-primary px-4">
-                                <i class="bi bi-save me-1"></i> Guardar Cambios
-                            </button>
-                        </div>
-                    </form>
-
+                <div class="col-md-6">
+                    <label asp-for="Email" class="fn-form-label">Correo electrónico</label>
+                    <input asp-for="Email" class="fn-form-control" autocomplete="email" />
+                    <span asp-validation-for="Email" class="text-danger"></span>
                 </div>
             </div>
+        </fieldset>
+
+        <fieldset class="fn-v2-fieldset">
+            <legend>Cambiar contraseña <span class="fn-v2-meta">(opcional)</span></legend>
+            <p class="form-text mt-0 mb-3">Para cambiarla, escribe primero tu contraseña actual. Si no quieres cambiarla, deja estos campos vacíos.</p>
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label asp-for="CurrentPassword" class="fn-form-label">Contraseña actual</label>
+                    <input asp-for="CurrentPassword" class="fn-form-control" autocomplete="current-password" />
+                    <span asp-validation-for="CurrentPassword" class="text-danger"></span>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="NewPassword" class="fn-form-label">Nueva contraseña</label>
+                    <input asp-for="NewPassword" class="fn-form-control" autocomplete="new-password" />
+                    <span asp-validation-for="NewPassword" class="text-danger"></span>
+                </div>
+                <div class="col-md-4">
+                    <label asp-for="ConfirmPassword" class="fn-form-label">Confirmar nueva contraseña</label>
+                    <input asp-for="ConfirmPassword" class="fn-form-control" autocomplete="new-password" />
+                    <span asp-validation-for="ConfirmPassword" class="text-danger"></span>
+                </div>
+            </div>
+        </fieldset>
+
+        <div class="fn-v2-form-actions">
+            <button type="submit" class="fn-v2-btn fn-v2-btn-primary">Guardar cambios</button>
+            <a asp-controller="Home" asp-action="Index" class="fn-v2-link">Cancelar</a>
         </div>
-    </div>
+    </form>
 </div>
 
 @section Scripts {
-    <partial name="_ValidationScriptsPartial" />
 }

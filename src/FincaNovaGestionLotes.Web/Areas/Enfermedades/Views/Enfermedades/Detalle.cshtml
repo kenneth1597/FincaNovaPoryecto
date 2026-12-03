@@ -1,133 +1,330 @@
 ﻿@model FincaNovaGestionLotes.Web.Domain.Enfermedades.Enfermedad
 
+@functions {
+    static string ClaseEstado(EstadoEnfermedad e) => e switch
+    {
+        EstadoEnfermedad.Activa => "fn-v2-status-bad",
+        EstadoEnfermedad.EnTratamiento => "fn-v2-status-info",
+        _ => "fn-v2-status-good"
+    };
+
+    static string ClaseSeveridad(string? s) => s switch
+    {
+        "Grave" => "fn-v2-status-bad",
+        "Moderada" => "fn-v2-status-warn",
+        _ => "fn-v2-status-neutral"
+    };
+
+    static string ClaseEfectividad(EfectividadTratamiento e) => e switch
+    {
+        EfectividadTratamiento.SinMejoria => "fn-v2-status-bad",
+        EfectividadTratamiento.MejoriaParcial => "fn-v2-status-warn",
+        _ => "fn-v2-status-good"
+    };
+
+    static string Dias(int n) => n == 1 ? "1 día" : $"{n} días";
+}
+
 @{
     ViewData["Title"] = "Detalle de enfermedad";
+    var esAdmin = Roles.EsAdmin(Context);
+    var cerrada = Model.Estado == EstadoEnfermedad.Cerrada;
+    var tratamientos = Model.Tratamientos
+        .OrderBy(t => t.FechaAplicacion)
+        .ThenBy(t => t.Id)
+        .ToList();
+    var erroresCierre = (TempData["ErroresCierre"] as string)?.Split('|') ?? Array.Empty<string>();
+    var fechaFin = cerrada && Model.FechaCierre is { } fc ? fc.ToLocalTime().Date : DateTime.Today;
+    var dias = Math.Max(0, (fechaFin - Model.FechaDeteccion.Date).Days);
 }
 
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <div>
-        <h1>@Model.Nombre</h1>
+<div class="fn-v2">
 
-        <p class="text-muted mb-0">
-            Lote: @Model.Lote.Codigo — @Model.Lote.Nombre
-        </p>
-    </div>
-
-    <a asp-action="Index"
-       class="btn btn-outline-secondary">
-        Volver
-    </a>
-</div>
-
-<div class="card shadow-sm mb-4">
-    <div class="card-body">
-
-        <dl class="row">
-
-            <dt class="col-sm-3">
-                Fecha de detección
-            </dt>
-
-            <dd class="col-sm-9">
-                @Model.FechaDeteccion.ToString("dd/MM/yyyy")
-            </dd>
-
-            <dt class="col-sm-3">
-                Severidad
-            </dt>
-
-            <dd class="col-sm-9">
-                @Model.Severidad
-            </dd>
-
-            <dt class="col-sm-3">
-                Descripción
-            </dt>
-
-            <dd class="col-sm-9">
-                @Model.Descripcion
-            </dd>
-
-            <dt class="col-sm-3">
-                Observaciones
-            </dt>
-
-            <dd class="col-sm-9">
-                @(Model.Observaciones ?? "Sin observaciones")
-            </dd>
-
-        </dl>
-
-        <a asp-action="Editar"
-           asp-route-id="@Model.Id"
-           class="btn btn-primary">
-            Editar enfermedad
-        </a>
-
-        <a asp-action="CrearTratamiento"
-           asp-route-enfermedadId="@Model.Id"
-           class="btn btn-primary">
-            Crear tratamiento
-        </a>
-
-    </div>
-</div>
-
-<h3>Tratamientos aplicados</h3>
-
-@if (!Model.Tratamientos.Any())
-{
-    <div class="alert alert-info">
-        No existen tratamientos registrados para esta enfermedad.
-    </div>
-}
-else
-{
-    foreach (var tratamiento in Model.Tratamientos)
-    {
-        <div class="card mb-3">
-            <div class="card-body">
-
-                <h5>@tratamiento.Tratamiento</h5>
-
-                <p>
-                    <strong>Fecha:</strong>
-                    @tratamiento.FechaAplicacion.ToString("dd/MM/yyyy")
-                </p>
-
-                <p>
-                    <strong>Responsable:</strong>
-                    @(tratamiento.Responsable ?? "No indicado")
-                </p>
-
-                <p>
-                    <strong>Resultado:</strong>
-                    @(tratamiento.Resultado ?? "No indicado")
-                </p>
-
-                <h6>Productos utilizados</h6>
-
-                @if (!tratamiento.Productos.Any())
+    <header class="fn-v2-header fn-v2-header-split">
+        <div>
+            <a asp-action="Index" class="fn-v2-back">Enfermedades</a>
+            <h1 class="fn-v2-title">@Model.Nombre</h1>
+            <p class="fn-v2-subtitle fn-v2-detail-sub">
+                <span class="fn-v2-code">@Model.Terreno.Codigo</span>
+                <span>@Model.Terreno.Nombre</span>
+                <span class="fn-v2-status @ClaseEstado(Model.Estado)">@Ui.EstadoEnfermedadTexto(Model.Estado)</span>
+                <span>@(cerrada ? $"El caso duró {Dias(dias)}" : $"Abierta hace {Dias(dias)}")</span>
+            </p>
+        </div>
+        @if (!cerrada)
+        {
+            <div class="fn-v2-header-actions">
+                @if (esAdmin)
                 {
-                    <p class="text-muted">
-                        No se registraron productos.
-                    </p>
+                    <a asp-action="Editar" asp-route-id="@Model.Id" class="fn-v2-btn fn-v2-btn-secondary">Editar</a>
+                }
+                <a asp-action="CrearTratamiento" asp-route-enfermedadId="@Model.Id" class="fn-v2-btn fn-v2-btn-primary">Registrar tratamiento</a>
+            </div>
+        }
+    </header>
+
+    @if (TempData["Ok"] is string ok)
+    {
+        <p class="fn-v2-flash" role="status">@ok</p>
+    }
+    @if (TempData["Error"] is string error)
+    {
+        <p class="fn-v2-flash is-error" role="alert">@error</p>
+    }
+
+    <div class="fn-v2-detail">
+        <div class="fn-v2-detail-main">
+
+            @* ---------- Datos del caso ---------- *@
+            <section class="fn-v2-section" aria-labelledby="titulo-caso">
+                <div class="fn-v2-section-head">
+                    <h2 id="titulo-caso" class="fn-v2-section-title">Datos del caso</h2>
+                </div>
+                <dl class="fn-v2-facts fn-v2-facts-3">
+                    <div class="fn-v2-fact">
+                        <dt>Finca o lote</dt>
+                        <dd>@Model.Terreno.Codigo — @Model.Terreno.Nombre</dd>
+                    </div>
+                    <div class="fn-v2-fact">
+                        <dt>Detectada</dt>
+                        <dd class="fn-v2-num">@Model.FechaDeteccion.ToString("dd/MM/yyyy")</dd>
+                    </div>
+                    <div class="fn-v2-fact">
+                        <dt>Severidad</dt>
+                        <dd><span class="fn-v2-status fn-v2-status-lg @ClaseSeveridad(Model.Severidad)">@Model.Severidad</span></dd>
+                    </div>
+                    <div class="fn-v2-fact fn-v2-fact-wide">
+                        <dt>Descripción</dt>
+                        <dd>@Model.Descripcion</dd>
+                    </div>
+                    <div class="fn-v2-fact fn-v2-fact-wide">
+                        <dt>Observaciones</dt>
+                        <dd class="@(string.IsNullOrWhiteSpace(Model.Observaciones) ? "fn-v2-muted" : "")">@(string.IsNullOrWhiteSpace(Model.Observaciones) ? "Sin observaciones" : Model.Observaciones)</dd>
+                    </div>
+                </dl>
+            </section>
+
+            @* ---------- Tratamientos ---------- *@
+            <section class="fn-v2-section" aria-labelledby="titulo-tratamientos">
+                <div class="fn-v2-section-head">
+                    <h2 id="titulo-tratamientos" class="fn-v2-section-title">
+                        Tratamientos aplicados
+                        <span class="fn-v2-meta">@tratamientos.Count @(tratamientos.Count == 1 ? "tratamiento" : "tratamientos")</span>
+                    </h2>
+                </div>
+
+                @if (!tratamientos.Any())
+                {
+                    <div class="fn-v2-empty">
+                        <p class="fn-v2-empty-title">Todavía no hay tratamientos</p>
+                        <p class="fn-v2-empty-text">
+                            @(cerrada ? "El caso se cerró sin tratamientos registrados." : "Registra el primer tratamiento aplicado para dar seguimiento al caso.")
+                        </p>
+                    </div>
                 }
                 else
                 {
-                    <ul>
-                        @foreach (var producto in tratamiento.Productos)
+                    <ol class="fn-v2-trats">
+                        @{ var numero = 0; }
+                        @foreach (var tratamiento in tratamientos)
                         {
-                            <li>
-                                @producto.NombreProducto -
-                                @producto.Cantidad
-                                @producto.Unidad
+                            numero++;
+                            var resolvio = Model.TratamientoEfectivoId == tratamiento.Id;
+                            <li class="fn-v2-trat @(resolvio ? "is-resolved" : "")">
+                                <div class="fn-v2-trat-head">
+                                    <h3 class="fn-v2-trat-title">
+                                        <span class="fn-v2-trat-num">#@numero</span>
+                                        @tratamiento.Tratamiento
+                                    </h3>
+                                    <div class="fn-v2-trat-tags">
+                                        @if (tratamiento.Efectividad is { } efectividad)
+                                        {
+                                            <span class="fn-v2-status @ClaseEfectividad(efectividad)">@Ui.EfectividadTexto(efectividad)</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="fn-v2-status fn-v2-status-neutral">Efectividad sin indicar</span>
+                                        }
+                                        @if (resolvio)
+                                        {
+                                            <span class="fn-v2-tag">Resolvió el caso</span>
+                                        }
+                                    </div>
+                                </div>
+
+                                <dl class="fn-v2-trat-meta">
+                                    <div>
+                                        <dt>Fecha</dt>
+                                        <dd class="fn-v2-num">@tratamiento.FechaAplicacion.ToString("dd/MM/yyyy")</dd>
+                                    </div>
+                                    <div>
+                                        <dt>Responsable</dt>
+                                        <dd class="@(tratamiento.Responsable is null ? "fn-v2-muted" : "")">@(tratamiento.Responsable ?? "No indicado")</dd>
+                                    </div>
+                                    <div class="is-wide">
+                                        <dt>Resultado observado</dt>
+                                        <dd class="@(tratamiento.Resultado is null ? "fn-v2-muted" : "")">@(tratamiento.Resultado ?? "No indicado")</dd>
+                                    </div>
+                                </dl>
+
+                                <div class="fn-v2-trat-products">
+                                    <span class="fn-v2-trat-label">Productos utilizados</span>
+                                    @if (!tratamiento.Productos.Any())
+                                    {
+                                        <p class="fn-v2-muted mb-0">No se registraron productos.</p>
+                                    }
+                                    else
+                                    {
+                                        <ul>
+                                            @foreach (var producto in tratamiento.Productos)
+                                            {
+                                                <li>
+                                                    <span>@producto.NombreProducto</span>
+                                                    <span class="fn-v2-num">@producto.Cantidad @producto.Unidad</span>
+                                                </li>
+                                            }
+                                        </ul>
+                                    }
+                                </div>
                             </li>
                         }
-                    </ul>
+                    </ol>
                 }
+            </section>
 
-            </div>
+            @* ---------- Cierre ---------- *@
+            @if (cerrada)
+            {
+                var efectivo = tratamientos.FirstOrDefault(t => t.Id == Model.TratamientoEfectivoId);
+                <section class="fn-v2-section" aria-labelledby="titulo-cierre">
+                    <div class="fn-v2-section-head">
+                        <h2 id="titulo-cierre" class="fn-v2-section-title">Cierre del caso</h2>
+                    </div>
+                    <dl class="fn-v2-facts fn-v2-facts-3">
+                        <div class="fn-v2-fact">
+                            <dt>Tratamiento que lo resolvió</dt>
+                            <dd class="@(efectivo is null ? "fn-v2-muted" : "")">@(efectivo?.Tratamiento ?? "No indicado")</dd>
+                        </div>
+                        <div class="fn-v2-fact">
+                            <dt>Duración</dt>
+                            <dd>@Dias(dias)</dd>
+                        </div>
+                        <div class="fn-v2-fact">
+                            <dt>Tratamientos</dt>
+                            <dd class="fn-v2-num">@tratamientos.Count</dd>
+                        </div>
+                        <div class="fn-v2-fact fn-v2-fact-wide">
+                            <dt>Comentario</dt>
+                            <dd class="@(string.IsNullOrWhiteSpace(Model.ComentarioCierre) ? "fn-v2-muted" : "")">@(string.IsNullOrWhiteSpace(Model.ComentarioCierre) ? "Sin comentario" : Model.ComentarioCierre)</dd>
+                        </div>
+                    </dl>
+                </section>
+            }
+            else if (esAdmin)
+            {
+                <section class="fn-v2-section" aria-labelledby="titulo-cerrar">
+                    <div class="fn-v2-section-head">
+                        <h2 id="titulo-cerrar" class="fn-v2-section-title">Cerrar enfermedad</h2>
+                    </div>
+
+                    @if (erroresCierre.Any())
+                    {
+                        <div class="fn-v2-flash is-error is-list" role="alert">
+                            <strong>No se cerró la enfermedad:</strong>
+                            <ul>
+                                @foreach (var e in erroresCierre)
+                                {
+                                    <li>@e</li>
+                                }
+                            </ul>
+                        </div>
+                    }
+
+                    @if (!tratamientos.Any())
+                    {
+                        <p class="fn-v2-note">Para cerrar la enfermedad primero registra al menos un tratamiento aplicado.</p>
+                    }
+                    else
+                    {
+                        <form asp-action="Cerrar" asp-route-id="@Model.Id" method="post" class="fn-v2-form">
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label class="form-label" for="Cierre_ResultadoCierre">Resultado final</label>
+                                    <select class="form-select" id="Cierre_ResultadoCierre" name="Cierre.ResultadoCierre">
+                                        <option value="">Selecciona el resultado</option>
+                                        @foreach (ResultadoCierreEnfermedad r in Enum.GetValues<ResultadoCierreEnfermedad>())
+                                        {
+                                            <option value="@r">@Ui.ResultadoCierreTexto(r)</option>
+                                        }
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label" for="Cierre_TratamientoEfectivoId">Tratamiento que resolvió el caso</label>
+                                    <select class="form-select" id="Cierre_TratamientoEfectivoId" name="Cierre.TratamientoEfectivoId">
+                                        <option value="">Ninguno en particular</option>
+                                        @foreach (var t in tratamientos)
+                                        {
+                                            var sugerido = t.Efectividad == EfectividadTratamiento.Efectivo;
+                                            <option value="@t.Id" selected="@sugerido">@t.FechaAplicacion.ToString("dd/MM/yyyy") · @t.Tratamiento</option>
+                                        }
+                                    </select>
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label" for="Cierre_ComentarioCierre">Comentario de cierre</label>
+                                    <textarea class="form-control" id="Cierre_ComentarioCierre" name="Cierre.ComentarioCierre" rows="2" maxlength="500"
+                                              placeholder="Ej. Tras el segundo tratamiento no se observan nuevas lesiones en el lote."></textarea>
+                                </div>
+                            </div>
+                            <div class="form-check fn-v2-confirm">
+                                <input class="form-check-input" type="checkbox" id="Cierre_Confirmo" name="Cierre.Confirmo" value="true" />
+                                <label class="form-check-label" for="Cierre_Confirmo">Verifiqué en campo que la enfermedad está controlada</label>
+                            </div>
+                            <p class="form-text">Al cerrarla ya no se podrán registrar tratamientos ni editarla. Si la enfermedad reaparece, regístrala como un caso nuevo.</p>
+                            <div class="fn-v2-form-actions">
+                                <button type="submit" class="fn-v2-btn fn-v2-btn-secondary">Cerrar enfermedad</button>
+                            </div>
+                        </form>
+                    }
+                </section>
+            }
         </div>
-    }
-}
+
+        @* ---------- Resumen ---------- *@
+        <aside class="fn-v2-detail-aside" aria-labelledby="titulo-resumen">
+            <section class="fn-v2-panel">
+                <h2 class="fn-v2-panel-title" id="titulo-resumen">Resumen del caso</h2>
+                <dl class="fn-v2-summary">
+                    <div>
+                        <dt>Estado</dt>
+                        <dd><span class="fn-v2-status @ClaseEstado(Model.Estado)">@Ui.EstadoEnfermedadTexto(Model.Estado)</span></dd>
+                    </div>
+                    <div>
+                        <dt>@(cerrada ? "Duración" : "Días abierta")</dt>
+                        <dd class="fn-v2-summary-big fn-v2-num">@Dias(dias)</dd>
+                    </div>
+                    <div>
+                        <dt>Tratamientos registrados</dt>
+                        <dd class="fn-v2-num">@tratamientos.Count</dd>
+                    </div>
+                    @if (cerrada)
+                    {
+                        <div>
+                            <dt>Resultado final</dt>
+                            <dd>@(Model.ResultadoCierre is { } r ? Ui.ResultadoCierreTexto(r) : "—")</dd>
+                        </div>
+                        <div>
+                            <dt>Cerrada</dt>
+                            <dd>
+                                @(Model.FechaCierre?.ToLocalTime().ToString("dd/MM/yyyy HH:mm") ?? "—")
+                                @if (Model.CerradaPor is not null)
+                                {
+                                    <small class="fn-v2-summary-ref">por @Model.CerradaPor</small>
+                                }
+                            </dd>
+                        </div>
+                    }
+                </dl>
+            </section>
+        </aside>
+    </div>
+</div>

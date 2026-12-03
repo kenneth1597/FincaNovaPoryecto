@@ -4,28 +4,24 @@
     ViewData["Title"] = "Registrar venta";
 }
 
-<div class="fn-page-header">
-    <div>
-        <h1 class="fn-page-title">Registrar venta de café</h1>
-        <p class="fn-page-subtitle">El total se calcula con la cantidad por el precio unitario.</p>
-    </div>
-    <a asp-action="Index" class="fn-btn fn-btn-outline">Volver</a>
-</div>
+<div class="fn-v2">
 
-<div class="fn-card">
-    <div class="fn-card-body">
-        <form asp-action="Crear" method="post">
-            <partial name="_FormFields" model="Model" />
+    <header class="fn-v2-header">
+        <a asp-action="Index" class="fn-v2-back">Ventas de café</a>
+        <h1 class="fn-v2-title">Registrar venta de café</h1>
+        <p class="fn-v2-subtitle">El total se calcula con la cantidad por el precio unitario.</p>
+    </header>
 
-            <div class="d-flex gap-2 mt-4">
-                <button type="submit" class="fn-btn fn-btn-primary">Registrar venta</button>
-                <a asp-action="Index" class="fn-btn fn-btn-outline">Cancelar</a>
-            </div>
-        </form>
-    </div>
+    <form asp-action="Crear" method="post" novalidate class="fn-v2-form">
+        <partial name="_FormFields" model="Model" />
+
+        <div class="fn-v2-form-actions">
+            <button type="submit" class="fn-v2-btn fn-v2-btn-primary">Registrar venta</button>
+            <a asp-action="Index" class="fn-v2-link">Cancelar</a>
+        </div>
+    </form>
 </div>
 
 @section Scripts {
-    <partial name="_ValidationScriptsPartial" />
     <partial name="_TotalVentaScript" />
 }

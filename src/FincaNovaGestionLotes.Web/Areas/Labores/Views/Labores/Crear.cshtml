@@ -4,26 +4,22 @@
     ViewData["Title"] = "Asignar labor";
 }
 
-<nav class="fn-migas" aria-label="Ruta">
-    <a asp-action="Index">Labores</a>
-    <span>/</span>
-    <span>Nueva labor</span>
-</nav>
+<div class="fn-v2">
 
-<div class="fn-page-header">
-    <div>
-        <h1 class="fn-page-title">@(Model.PuedeElegirColaboradores ? "Asignar labor agrícola" : "Registrar labor agrícola")</h1>
-        <p class="fn-page-subtitle">
+    <header class="fn-v2-header">
+        <a asp-action="Index" class="fn-v2-back">Labores</a>
+        <h1 class="fn-v2-title">@(Model.PuedeElegirColaboradores ? "Asignar labor agrícola" : "Registrar labor agrícola")</h1>
+        <p class="fn-v2-subtitle">
             @(Model.PuedeElegirColaboradores
-                ? "Defina el trabajo y elija quiénes lo realizarán."
-                : "Registre una labor que realizó; después podrá agregar sus horas y terminar su parte.")
+                ? "Define el trabajo y elige quiénes lo realizarán."
+                : "Registra una labor que realizaste; después podrás agregar tus horas y terminar tu parte.")
         </p>
-    </div>
-</div>
+    </header>
 
-<form asp-action="Crear" method="post">
-    <partial name="_FormFields" />
-</form>
+    <form asp-action="Crear" method="post">
+        <partial name="_FormFields" />
+    </form>
+</div>
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />

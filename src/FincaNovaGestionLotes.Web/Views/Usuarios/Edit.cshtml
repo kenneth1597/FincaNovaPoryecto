@@ -1,60 +1,103 @@
 ﻿@model FincaNovaGestionLotes.Web.Models.UsuarioEditViewModel
 
 @{
-    ViewData["Title"] = "Editar Usuario";
+    ViewData["Title"] = "Editar usuario";
+    var usuarioActualId = Context.Session.GetInt32("UsuarioId");
+    var puedeEliminar = Model.Id != usuarioActualId;
 }
 
-<div class="row justify-content-center">
-    <div class="col-md-6">
-        <div class="card shadow-sm border-0">
-            <div class="card-header bg-primary text-white">
-                <h5 class="mb-0">Editar Usuario #@Model.Id</h5>
+<div class="fn-v2">
+
+    <header class="fn-v2-header">
+        <a asp-action="Index" class="fn-v2-back">Usuarios</a>
+        <h1 class="fn-v2-title">Editar usuario</h1>
+        <p class="fn-v2-subtitle">@Model.Nombre · @Model.Email</p>
+    </header>
+
+    <form asp-action="Edit" method="post" class="fn-v2-form fn-v2-form-narrow">
+        <input type="hidden" asp-for="Id" />
+        <div asp-validation-summary="ModelOnly" class="fn-v2-flash is-error" role="alert"></div>
+
+        <fieldset class="fn-v2-fieldset">
+            <legend>Datos de la persona</legend>
+            <div class="row g-3">
+                <div class="col-12">
+                    <label asp-for="Nombre" class="form-label">Nombre completo</label>
+                    <input asp-for="Nombre" class="form-control" autocomplete="name" />
+                    <span asp-validation-for="Nombre" class="text-danger"></span>
+                </div>
+
+                <div class="col-12">
+                    <label asp-for="Email" class="form-label">Correo electrónico</label>
+                    <input asp-for="Email" class="form-control" autocomplete="email" />
+                    <span asp-validation-for="Email" class="text-danger"></span>
+                </div>
             </div>
-            <div class="card-body p-4">
-                <form asp-action="Edit" method="post">
-                    <input type="hidden" asp-for="Id" />
-                    <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+        </fieldset>
 
-                    <div class="mb-3">
-                        <label asp-for="Nombre" class="form-label">Nombre Completo</label>
-                        <input asp-for="Nombre" class="form-control" />
-                        <span asp-validation-for="Nombre" class="text-danger"></span>
-                    </div>
+        <fieldset class="fn-v2-fieldset">
+            <legend>Acceso</legend>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label asp-for="Rol" class="form-label">Rol del usuario</label>
+                    <select asp-for="Rol" class="form-select">
+                        @foreach (var rol in Roles.Todos)
+                        {
+                            <option value="@rol">@rol</option>
+                        }
+                    </select>
+                    <span asp-validation-for="Rol" class="text-danger"></span>
+                </div>
 
-                    <div class="mb-3">
-                        <label asp-for="Email" class="form-label">Correo Electrónico</label>
-                        <input asp-for="Email" class="form-control" />
-                        <span asp-validation-for="Email" class="text-danger"></span>
-                    </div>
+                <div class="col-md-6">
+                    <label asp-for="NewPassword" class="form-label">Nueva contraseña</label>
+                    <input asp-for="NewPassword" type="password" class="form-control" autocomplete="new-password" aria-describedby="ayudaClave" />
+                    <div class="form-text" id="ayudaClave">Déjala en blanco para no cambiarla.</div>
+                    <span asp-validation-for="NewPassword" class="text-danger"></span>
+                </div>
 
-                    <div class="mb-3">
-                        <label asp-for="Rol" class="form-label">Rol del Usuario</label>
-                        <select asp-for="Rol" class="form-select">
-                            <option value="Trabajador">Trabajador</option>
-                            <option value="Operador">Operador</option>
-                            <option value="Dueño">Dueño</option>
-                            <option value="Administrador">Administrador</option>
-                        </select>
-                        <span asp-validation-for="Rol" class="text-danger"></span>
+                <div class="col-12">
+                    <div class="form-check form-switch fn-v2-toggle">
+                        <input asp-for="Activo" class="form-check-input" type="checkbox" role="switch" id="checkActivo" />
+                        <label asp-for="Activo" class="form-check-label" for="checkActivo">Usuario activo</label>
                     </div>
+                </div>
+            </div>
+        </fieldset>
 
-                    <div class="mb-3">
-                        <label asp-for="NewPassword" class="form-label">Nueva Contraseña (dejar en blanco para no cambiar)</label>
-                        <input asp-for="NewPassword" type="password" class="form-control" />
-                        <span asp-validation-for="NewPassword" class="text-danger"></span>
-                    </div>
+        <div class="fn-v2-form-actions">
+            <button type="submit" class="fn-v2-btn fn-v2-btn-primary">Guardar cambios</button>
+            <a asp-action="Index" class="fn-v2-link">Cancelar</a>
+            @if (puedeEliminar)
+            {
+                <button type="button" class="fn-v2-row-action is-danger fn-v2-push-right" data-bs-toggle="modal" data-bs-target="#deleteEditModal">
+                    Eliminar usuario
+                </button>
+            }
+        </div>
+    </form>
 
-                    <div class="form-check mb-4">
-                        <input asp-for="Activo" class="form-check-input" type="checkbox" />
-                        <label asp-for="Activo" class="form-check-label">Usuario Activo</label>
-                    </div>
-
-                    <div class="d-flex justify-content-between">
-                        <a asp-action="Index" class="btn btn-secondary">Cancelar</a>
-                        <button type="submit" class="btn btn-primary">Guardar Cambios</button>
-                    </div>
-                </form>
+    @if (puedeEliminar)
+    {
+        <div class="modal fade fn-v2-modal" id="deleteEditModal" tabindex="-1" aria-labelledby="deleteEditModalLabel" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <form asp-action="Delete" asp-route-id="@Model.Id" method="post">
+                        <div class="modal-header">
+                            <h2 class="modal-title" id="deleteEditModalLabel">¿Eliminar a @Model.Nombre?</h2>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                        </div>
+                        <div class="modal-body">
+                            <p>Se borrará al usuario <strong>@Model.Nombre</strong> de forma permanente.</p>
+                            <p class="fn-v2-muted">Si tiene registros asociados, el sistema protegerá la información y te pedirá desactivarlo en su lugar.</p>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="fn-v2-btn fn-v2-btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                            <button type="submit" class="fn-v2-btn fn-v2-btn-danger">Eliminar definitivamente</button>
+                        </div>
+                    </form>
+                </div>
             </div>
         </div>
-    </div>
+    }
 </div>

@@ -4,129 +4,193 @@
     ViewData["Title"] = "Registrar tratamiento";
 }
 
-<h1>Registrar tratamiento</h1>
+<div class="fn-v2">
 
-<p class="text-muted">
-    Registre el tratamiento aplicado y los productos utilizados.
-</p>
+    <header class="fn-v2-header">
+        <a asp-action="Detalle" asp-route-id="@Model.EnfermedadId" class="fn-v2-back">Detalle de la enfermedad</a>
+        <h1 class="fn-v2-title">Registrar tratamiento</h1>
+        <p class="fn-v2-subtitle">Registra el tratamiento aplicado y los productos utilizados.</p>
+    </header>
 
-<div class="card shadow-sm">
-    <div class="card-body">
+    <form asp-action="CrearTratamiento" method="post" class="fn-v2-form">
+        <input type="hidden" asp-for="EnfermedadId" />
+        <div asp-validation-summary="ModelOnly" class="fn-v2-flash is-error" role="alert"></div>
 
-        <form asp-action="CrearTratamiento"
-              method="post">
+        <fieldset class="fn-v2-fieldset">
+            <legend>Tratamiento</legend>
+            <div class="row g-3">
+                <div class="col-12">
+                    <label asp-for="Tratamiento" class="form-label"></label>
+                    <textarea asp-for="Tratamiento" class="form-control" rows="2"
+                              placeholder="Ej. Aplicación de fungicida cúprico en todo el lote."></textarea>
+                    <span asp-validation-for="Tratamiento" class="text-danger"></span>
+                </div>
 
-            <input type="hidden"
-                   asp-for="EnfermedadId" />
+                <div class="col-md-4">
+                    <label asp-for="FechaAplicacion" class="form-label"></label>
+                    <input asp-for="FechaAplicacion" type="date" class="form-control" />
+                    <span asp-validation-for="FechaAplicacion" class="text-danger"></span>
+                </div>
 
-            <div asp-validation-summary="ModelOnly"
-                 class="text-danger mb-3"></div>
-
-            <div class="mb-3">
-                <label asp-for="Tratamiento"
-                       class="form-label"></label>
-
-                <textarea asp-for="Tratamiento"
-                          class="form-control"
-                          rows="3"></textarea>
-
-                <span asp-validation-for="Tratamiento"
-                      class="text-danger"></span>
+                <div class="col-md-8">
+                    <label asp-for="Responsable" class="form-label"></label>
+                    <input asp-for="Responsable" class="form-control" placeholder="Quién lo aplicó" />
+                    <span asp-validation-for="Responsable" class="text-danger"></span>
+                </div>
             </div>
+        </fieldset>
 
-            <div class="mb-3">
-                <label asp-for="FechaAplicacion"
-                       class="form-label"></label>
+        <fieldset class="fn-v2-fieldset">
+            <legend>Resultado</legend>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label asp-for="Efectividad" class="form-label"></label>
+                    <select asp-for="Efectividad" class="form-select">
+                        <option value="">¿Cómo respondió la enfermedad?</option>
+                        @foreach (EfectividadTratamiento e in Enum.GetValues<EfectividadTratamiento>())
+                        {
+                            <option value="@e">@Ui.EfectividadTexto(e)</option>
+                        }
+                    </select>
+                    <span asp-validation-for="Efectividad" class="text-danger"></span>
+                </div>
 
-                <input asp-for="FechaAplicacion"
-                       type="date"
-                       class="form-control" />
+                <div class="col-12">
+                    <label asp-for="Resultado" class="form-label"></label>
+                    <textarea asp-for="Resultado" class="form-control" rows="2"
+                              placeholder="Ej. A la semana se redujeron las manchas nuevas."></textarea>
+                    <span asp-validation-for="Resultado" class="text-danger"></span>
+                </div>
 
-                <span asp-validation-for="FechaAplicacion"
-                      class="text-danger"></span>
+                <div class="col-12">
+                    <label asp-for="Observaciones" class="form-label"></label>
+                    <textarea asp-for="Observaciones" class="form-control" rows="2"></textarea>
+                    <span asp-validation-for="Observaciones" class="text-danger"></span>
+                </div>
             </div>
+        </fieldset>
 
-            <div class="mb-3">
-                <label asp-for="Responsable"
-                       class="form-label"></label>
-
-                <input asp-for="Responsable"
-                       class="form-control" />
-            </div>
-
-            <div class="mb-3">
-                <label asp-for="Resultado"
-                       class="form-label"></label>
-
-                <textarea asp-for="Resultado"
-                          class="form-control"
-                          rows="3"></textarea>
-            </div>
-
-            <div class="mb-3">
-                <label asp-for="Observaciones"
-                       class="form-label"></label>
-
-                <textarea asp-for="Observaciones"
-                          class="form-control"
-                          rows="3"></textarea>
-            </div>
-
-            <hr />
-
-            <h4>Productos utilizados</h4>
-
-            <p class="text-muted">
-                Registre los productos utilizados durante el tratamiento.
+        <fieldset class="fn-v2-fieldset">
+            <legend>Productos utilizados</legend>
+            <p class="form-text fn-v2-fieldset-intro">
+                Si el producto está en el inventario, selecciónalo y la cantidad se rebajará automáticamente de las existencias.
             </p>
 
-            <div id="productos">
+            <span asp-validation-for="Productos" class="text-danger"></span>
 
-                @for (int i = 0; i < Model.Productos.Count; i++)
-                {
-                    <div class="row g-2 mb-2 producto">
-
-                        <div class="col-md-5">
-                            <input asp-for="Productos[i].NombreProducto"
-                                   class="form-control"
-                                   placeholder="Nombre del producto" />
-                        </div>
-
-                        <div class="col-md-3">
-                            <input asp-for="Productos[i].Cantidad"
-                                   class="form-control"
-                                   type="number"
-                                   step="0.01"
-                                   placeholder="Cantidad" />
-                        </div>
-
-                        <div class="col-md-3">
-                            <input asp-for="Productos[i].Unidad"
-                                   class="form-control"
-                                   placeholder="Unidad" />
-                        </div>
-
-                    </div>
-                }
-
+            <div class="fn-v2-productos-head" aria-hidden="true">
+                <span>Producto del inventario</span>
+                <span>Nombre</span>
+                <span>Cantidad</span>
+                <span>Unidad</span>
+                <span></span>
             </div>
 
-            <button type="submit"
-                    class="btn btn-success mt-3">
-                Registrar tratamiento
-            </button>
+            <div id="productos">
+                @for (int i = 0; i < Model.Productos.Count; i++)
+                {
+                    var p = Model.Productos[i];
+                    <div class="fn-v2-producto producto">
+                        <div>
+                            <select name="Productos[@i].InsumoId" class="form-select insumo" aria-label="Producto del inventario">
+                                <option value="">Otro producto (no está en el inventario)</option>
+                                @foreach (var ins in Model.Insumos)
+                                {
+                                    <option value="@ins.Id" data-unidad="@ins.Unidad"
+                                            selected="@(p.InsumoId == ins.Id)">
+                                        @ins.Nombre — hay @Ui.CantidadConUnidad(ins.StockActual, ins.Unidad)
+                                    </option>
+                                }
+                            </select>
+                            <span class="text-danger small">@Html.ValidationMessage($"Productos[{i}].InsumoId")</span>
+                        </div>
 
-            <a asp-action="Detalle"
-               asp-route-id="@Model.EnfermedadId"
-               class="btn btn-outline-secondary mt-3">
-                Cancelar
-            </a>
+                        <div>
+                            <input name="Productos[@i].NombreProducto" value="@p.NombreProducto"
+                                   class="form-control nombre" aria-label="Nombre del producto"
+                                   placeholder="Nombre del producto" />
+                            <span class="text-danger small">@Html.ValidationMessage($"Productos[{i}].NombreProducto")</span>
+                        </div>
 
-        </form>
+                        <div>
+                            <input name="Productos[@i].Cantidad" value="@(p.Cantidad == 0 ? "" : p.Cantidad.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))"
+                                   class="form-control" type="number" step="0.01" min="0.01"
+                                   aria-label="Cantidad" placeholder="0,00" />
+                            <span class="text-danger small">@Html.ValidationMessage($"Productos[{i}].Cantidad")</span>
+                        </div>
 
-    </div>
+                        <div>
+                            <input name="Productos[@i].Unidad" value="@p.Unidad"
+                                   class="form-control unidad" aria-label="Unidad"
+                                   placeholder="Ej. kg" />
+                            <span class="text-danger small">@Html.ValidationMessage($"Productos[{i}].Unidad")</span>
+                        </div>
+
+                        <div>
+                            <button type="button" class="fn-v2-row-action is-danger quitar" aria-label="Quitar este producto">Quitar</button>
+                        </div>
+                    </div>
+                }
+            </div>
+
+            <button type="button" class="fn-v2-btn fn-v2-btn-secondary fn-v2-btn-sm" id="agregarProducto">Agregar otro producto</button>
+        </fieldset>
+
+        <div class="fn-v2-form-actions">
+            <button type="submit" class="fn-v2-btn fn-v2-btn-primary">Registrar tratamiento</button>
+            <a asp-action="Detalle" asp-route-id="@Model.EnfermedadId" class="fn-v2-link">Cancelar</a>
+        </div>
+    </form>
 </div>
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            const contenedor = document.getElementById('productos');
+
+            // Con un insumo del inventario, el nombre y la unidad salen del insumo.
+            function sincronizar(fila) {
+                const opcion = fila.querySelector('.insumo').selectedOptions[0];
+                const delInventario = !!opcion.value;
+                const nombre = fila.querySelector('.nombre');
+                const unidad = fila.querySelector('.unidad');
+                nombre.readOnly = unidad.readOnly = delInventario;
+                if (delInventario) {
+                    nombre.value = opcion.textContent.split(' — ')[0].trim();
+                    unidad.value = opcion.dataset.unidad;
+                }
+            }
+
+            // Los nombres de campo deben quedar Productos[0], Productos[1]... sin huecos.
+            function renumerar() {
+                contenedor.querySelectorAll('.producto').forEach((fila, i) =>
+                    fila.querySelectorAll('[name]').forEach(el =>
+                        el.name = el.name.replace(/Productos\[\d+\]/, `Productos[${i}]`)));
+            }
+
+            contenedor.addEventListener('change', e => {
+                if (e.target.classList.contains('insumo')) sincronizar(e.target.closest('.producto'));
+            });
+
+            contenedor.addEventListener('click', e => {
+                if (!e.target.classList.contains('quitar')) return;
+                if (contenedor.querySelectorAll('.producto').length === 1) return;
+                e.target.closest('.producto').remove();
+                renumerar();
+            });
+
+            document.getElementById('agregarProducto').addEventListener('click', () => {
+                const nueva = contenedor.querySelector('.producto').cloneNode(true);
+                nueva.querySelectorAll('input').forEach(el => { el.value = ''; el.readOnly = false; });
+                nueva.querySelector('.insumo').value = '';
+                nueva.querySelectorAll('.text-danger').forEach(el => el.textContent = '');
+                contenedor.appendChild(nueva);
+                renumerar();
+                nueva.querySelector('.insumo').focus();
+            });
+
+            contenedor.querySelectorAll('.producto').forEach(sincronizar);
+        })();
+    </script>
 }

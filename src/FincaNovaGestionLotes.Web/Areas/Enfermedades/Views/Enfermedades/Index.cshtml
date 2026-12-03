@@ -2,375 +2,195 @@
 
 @{
     ViewData["Title"] = "Historial de enfermedades";
+    var desde = Model.Desde?.ToString("yyyy-MM-dd");
+    var hasta = Model.Hasta?.ToString("yyyy-MM-dd");
+    var hayFiltros = Model.TerrenoId != null || !string.IsNullOrEmpty(Model.Nombre) || !string.IsNullOrEmpty(Model.Severidad)
+                     || !string.IsNullOrEmpty(Model.Estado) || Model.Desde != null || Model.Hasta != null;
+    var esAdmin = Roles.EsAdmin(Context);
 }
 
-<div class="fn-page-header">
-
-    <div>
-
-        <h1 class="fn-page-title">
-
-            <span class="fn-page-title-icon">
-                <svg viewBox="0 0 24 24">
-                    <rect x="6" y="4" width="12" height="16" rx="2" />
-                    <path d="M9 4V2h6v2" />
-                    <path d="M12 8v8M8 12h8" />
-                </svg>
-            </span>
-
-            Historial de enfermedades
-
-        </h1>
-
-        <p class="fn-page-subtitle">
-            Consulta cronológica de enfermedades registradas en los lotes.
-        </p>
-
-    </div>
-
-    <div class="fn-actions">
-
-        <a asp-action="Alertas"
-           class="fn-btn fn-btn-outline">
-            Alertas por recurrencia
-        </a>
-
-        <a asp-action="Crear"
-           class="fn-btn fn-btn-primary">
-            + Registrar enfermedad
-        </a>
-
-    </div>
-
-</div>
-
-
-<!-- FILTROS -->
-
-<div class="fn-card">
-
-    <div class="fn-card-header">
-
-        <h2 class="fn-card-title fn-filter-title">
-
-            <span class="fn-filter-icon">
-                <svg viewBox="0 0 24 24">
-                    <path d="M4 5h16l-6 7v5l-4 2v-7L4 5Z" />
-                </svg>
-            </span>
-
-            Filtros de búsqueda
-
-        </h2>
-
-    </div>
-
-    <div class="fn-card-body">
-
-        <form method="get"
-              asp-action="Index">
-
-            <div class="row g-3">
-
-                <div class="col-md-4">
-
-                    <label class="fn-form-label">
-                        Lote
-                    </label>
-
-                    <select name="LoteId"
-                            class="fn-form-select">
-
-                        <option value="">
-                            Todos los lotes
-                        </option>
-
-                        @foreach (var lote in Model.Lotes)
-                        {
-                            <option value="@lote.Id"
-                                    selected="@(Model.LoteId == lote.Id)">
-                                @lote.Texto
-                            </option>
-                        }
-
-                    </select>
-
-                </div>
-
-
-                <div class="col-md-4">
-
-                    <label class="fn-form-label">
-                        Enfermedad
-                    </label>
-
-                    <input type="text"
-                           name="Nombre"
-                           value="@Model.Nombre"
-                           class="fn-form-control"
-                           placeholder="Buscar enfermedad..." />
-
-                </div>
-
-
-                <div class="col-md-4">
-
-                    <label class="fn-form-label">
-                        Severidad
-                    </label>
-
-                    <select name="Severidad"
-                            class="fn-form-select">
-
-                        <option value="">
-                            Todas
-                        </option>
-
-                        <option value="Leve"
-                                selected="@(Model.Severidad == "Leve")">
-                            Leve
-                        </option>
-
-                        <option value="Moderada"
-                                selected="@(Model.Severidad == "Moderada")">
-                            Moderada
-                        </option>
-
-                        <option value="Grave"
-                                selected="@(Model.Severidad == "Grave")">
-                            Grave
-                        </option>
-
-                    </select>
-
-                </div>
-
-
-                <div class="col-md-4">
-
-                    <label class="fn-form-label">
-                        Fecha desde
-                    </label>
-
-                    <input type="date"
-                           name="Desde"
-                           value="@(Model.Desde?.ToString("yyyy-MM-dd"))"
-                           class="fn-form-control" />
-
-                </div>
-
-
-                <div class="col-md-4">
-
-                    <label class="fn-form-label">
-                        Fecha hasta
-                    </label>
-
-                    <input type="date"
-                           name="Hasta"
-                           value="@(Model.Hasta?.ToString("yyyy-MM-dd"))"
-                           class="fn-form-control" />
-
-                </div>
-
-
-                <div class="col-md-4 d-flex align-items-end gap-2">
-
-                    <button type="submit"
-                            class="fn-btn fn-btn-primary">
-                        Filtrar
-                    </button>
-
-                    <a asp-action="Index"
-                       class="fn-btn fn-btn-outline">
-                        Limpiar
-                    </a>
-
-                </div>
-
-            </div>
-
-        </form>
-
-    </div>
-
-</div>
-
-
-<!-- RESULTADOS -->
-
-<div class="fn-card">
-
-    <div class="fn-card-header d-flex justify-content-between align-items-center">
-
-        <h2 class="fn-card-title">
-            Registros
-        </h2>
-
-        <span class="fn-count">
-            @Model.Resultados.Count registro(s)
-        </span>
-
-    </div>
-
-
-    @if (!Model.Resultados.Any())
+@functions {
+    static string ClaseSeveridad(string? s) => s switch
     {
-        <div class="fn-empty">
+        "Grave" => "fn-v2-status-bad",
+        "Moderada" => "fn-v2-status-warn",
+        _ => "fn-v2-status-neutral"
+    };
 
-            <div class="fn-empty-title">
-                No existen registros de enfermedades con los filtros seleccionados.
-            </div>
+    static string ClaseEstado(EstadoEnfermedad e) => e switch
+    {
+        EstadoEnfermedad.Activa => "fn-v2-status-bad",
+        EstadoEnfermedad.EnTratamiento => "fn-v2-status-info",
+        _ => "fn-v2-status-good"
+    };
+}
 
-            <div class="fn-empty-text">
-                Intenta modificar los filtros o registrar una nueva enfermedad.
-            </div>
+<div class="fn-v2">
 
+    <header class="fn-v2-header fn-v2-header-split">
+        <div>
+            <h1 class="fn-v2-title">Historial de enfermedades</h1>
+            <p class="fn-v2-subtitle">Consulta cronológica de las enfermedades registradas en los lotes.</p>
         </div>
-    }
-    else
+        <div class="fn-v2-header-actions">
+            @if (esAdmin)
+            {
+                <a asp-action="Alertas" class="fn-v2-btn fn-v2-btn-secondary">Alertas por recurrencia</a>
+            }
+            <a asp-action="Crear" class="fn-v2-btn fn-v2-btn-primary">
+                <svg class="fn-v2-btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                Registrar enfermedad
+            </a>
+        </div>
+    </header>
+
+    @if (TempData["Ok"] is string ok)
     {
+        <p class="fn-v2-flash" role="status">@ok</p>
+    }
+    @if (TempData["Error"] is string error)
+    {
+        <p class="fn-v2-flash is-error" role="alert">@error</p>
+    }
 
-        <div class="fn-card-body">
+    <nav class="fn-v2-chips" aria-label="Filtrar por estado del caso">
+        @foreach (var (valor, texto, clase) in new[] { ("", "Todos los casos", ""), ("Abiertas", "Abiertas", "fn-v2-status-bad"), ("Cerradas", "Cerradas", "fn-v2-status-good") })
+        {
+            var activo = (Model.Estado ?? "") == valor;
+            <a class="fn-v2-chip @(activo ? "is-active" : "")" aria-current="@(activo ? "true" : null)"
+               asp-action="Index" asp-route-Estado="@(valor == "" ? null : valor)" asp-route-TerrenoId="@Model.TerrenoId"
+               asp-route-Nombre="@Model.Nombre" asp-route-Severidad="@Model.Severidad" asp-route-Desde="@desde" asp-route-Hasta="@hasta">
+                @if (!string.IsNullOrEmpty(clase))
+                {
+                    <span class="fn-v2-chip-dot @clase" aria-hidden="true"></span>
+                }
+                @texto
+            </a>
+        }
+    </nav>
 
-            <div class="fn-table-wrapper">
+    <form method="get" asp-action="Index" class="fn-v2-toolbar" aria-label="Filtros">
+        @if (!string.IsNullOrEmpty(Model.Estado))
+        {
+            <input type="hidden" name="Estado" value="@Model.Estado" />
+        }
+        <div class="fn-v2-field fn-v2-field-wide">
+            <label for="filtroLote" class="fn-v2-label">Finca o lote</label>
+            <select id="filtroLote" name="TerrenoId" class="fn-v2-control">
+                <option value="">Todas las fincas y lotes</option>
+                @foreach (var lote in Model.Terrenos)
+                {
+                    <option value="@lote.Id" selected="@(Model.TerrenoId == lote.Id)">@lote.Texto</option>
+                }
+            </select>
+        </div>
+        <div class="fn-v2-field">
+            <label for="filtroNombre" class="fn-v2-label">Enfermedad</label>
+            <select id="filtroNombre" name="Nombre" class="fn-v2-control">
+                <option value="">Todas</option>
+                @foreach (var nombre in CatalogoEnfermedades.Nombres)
+                {
+                    <option value="@nombre" selected="@(Model.Nombre == nombre)">@nombre</option>
+                }
+            </select>
+        </div>
+        <div class="fn-v2-field">
+            <label for="filtroSeveridad" class="fn-v2-label">Severidad</label>
+            <select id="filtroSeveridad" name="Severidad" class="fn-v2-control">
+                <option value="">Todas</option>
+                <option value="Leve" selected="@(Model.Severidad == "Leve")">Leve</option>
+                <option value="Moderada" selected="@(Model.Severidad == "Moderada")">Moderada</option>
+                <option value="Grave" selected="@(Model.Severidad == "Grave")">Grave</option>
+            </select>
+        </div>
+        <div class="fn-v2-field">
+            <label for="filtroDesde" class="fn-v2-label">Desde</label>
+            <input id="filtroDesde" type="date" name="Desde" value="@desde" class="fn-v2-control" />
+        </div>
+        <div class="fn-v2-field">
+            <label for="filtroHasta" class="fn-v2-label">Hasta</label>
+            <input id="filtroHasta" type="date" name="Hasta" value="@hasta" class="fn-v2-control" />
+        </div>
+        <div class="fn-v2-toolbar-actions">
+            <button type="submit" class="fn-v2-btn fn-v2-btn-secondary">Filtrar</button>
+            @if (hayFiltros)
+            {
+                <a asp-action="Index" class="fn-v2-link">Limpiar filtros</a>
+            }
+        </div>
+    </form>
 
-                <table class="fn-table">
+    <section class="fn-v2-section" aria-labelledby="titulo-enfermedades">
+        <div class="fn-v2-section-head">
+            <h2 id="titulo-enfermedades" class="fn-v2-section-title">
+                @Model.Paginacion.Total @(Model.Paginacion.Total == 1 ? "registro" : "registros")
+                @if (hayFiltros)
+                {
+                    <span class="fn-v2-meta">con los filtros elegidos</span>
+                }
+            </h2>
+        </div>
 
+        @if (!Model.Resultados.Any())
+        {
+            <div class="fn-v2-empty">
+                <p class="fn-v2-empty-title">No hay enfermedades registradas con estos filtros.</p>
+                <p class="fn-v2-empty-text">Cambia los filtros o registra una nueva enfermedad.</p>
+            </div>
+        }
+        else
+        {
+            <div class="fn-v2-table-wrap">
+                <table class="fn-v2-table">
                     <thead>
-
                         <tr>
-                            <th>Fecha</th>
-                            <th>Lote</th>
-                            <th>Enfermedad</th>
-                            <th>Severidad</th>
-                            <th>Estado</th>
-                            <th>Descripción</th>
-                            <th>Acciones</th>
+                            <th scope="col">Fecha</th>
+                            <th scope="col">Finca o lote</th>
+                            <th scope="col">Enfermedad</th>
+                            <th scope="col">Severidad</th>
+                            <th scope="col">Estado</th>
+                            <th scope="col">Descripción</th>
+                            <th scope="col"><span class="visually-hidden">Acciones</span></th>
                         </tr>
-
                     </thead>
-
                     <tbody>
-
                         @foreach (var enfermedad in Model.Resultados)
                         {
                             <tr>
-
+                                <td class="fn-v2-num fn-v2-muted">@enfermedad.FechaDeteccion.ToString("dd/MM/yyyy")</td>
+                                <td class="fn-v2-strong">@enfermedad.TerrenoCodigo</td>
                                 <td>
-                                    @enfermedad.FechaDeteccion.ToString("dd/MM/yyyy")
-                                </td>
-
-                                <td>
-                                    <strong>
-                                        @enfermedad.LoteCodigo
-                                    </strong>
-                                </td>
-
-                                <td>
-                                    @enfermedad.Nombre
-
+                                    <span class="fn-v2-strong">@enfermedad.Nombre</span>
                                     @if (enfermedad.EsRecurrencia)
                                     {
-                                        <div class="mt-1">
-                                            <span class="fn-badge fn-badge-warning">
-                                                Recurrente
-                                            </span>
-                                        </div>
+                                        <span class="fn-v2-tag is-warn">Recurrente</span>
                                     }
                                 </td>
-
+                                <td><span class="fn-v2-status @ClaseSeveridad(enfermedad.Severidad)">@enfermedad.Severidad</span></td>
                                 <td>
-
-                                    @if (enfermedad.Severidad == "Grave")
+                                    <span class="fn-v2-status @ClaseEstado(enfermedad.Estado)">@Ui.EstadoEnfermedadTexto(enfermedad.Estado)</span>
+                                    @if (enfermedad.EsRecurrencia)
                                     {
-                                        <span class="fn-badge fn-badge-danger">
-                                            Grave
-                                        </span>
+                                        <span class="fn-v2-sub">Alerta @(enfermedad.Atendida ? "atendida" : "pendiente")</span>
                                     }
-                                    else if (enfermedad.Severidad == "Moderada")
-                                    {
-                                        <span class="fn-badge fn-badge-warning">
-                                            Moderada
-                                        </span>
-                                    }
-                                    else
-                                    {
-                                        <span class="fn-badge fn-badge-success">
-                                            Leve
-                                        </span>
-                                    }
-
                                 </td>
-
-                                <td>
-
-                                    @if (enfermedad.Atendida)
+                                <td class="fn-v2-muted fn-v2-clamp" title="@enfermedad.Descripcion">@(enfermedad.Descripcion ?? "Sin descripción")</td>
+                                <td class="fn-v2-right fn-v2-nowrap">
+                                    <a asp-action="Detalle" asp-route-id="@enfermedad.Id" class="fn-v2-row-action">Ver</a>
+                                    @if (!enfermedad.Atendida && esAdmin)
                                     {
-                                        <span class="fn-badge fn-badge-success">
-                                            Atendida
-                                        </span>
+                                        <form asp-action="MarcarAtendida" method="post" class="fn-v2-inline-form">
+                                            <input type="hidden" name="id" value="@enfermedad.Id" />
+                                            <button type="submit" class="fn-v2-row-action is-accent" aria-label="Marcar como atendida: @enfermedad.Nombre en @enfermedad.TerrenoCodigo">Atender</button>
+                                        </form>
                                     }
-                                    else
-                                    {
-                                        <span class="fn-badge fn-badge-danger">
-                                            Pendiente
-                                        </span>
-                                    }
-
                                 </td>
-
-                                <td>
-                                    <span class="text-muted">
-                                        @(enfermedad.Descripcion ?? "Sin descripción")
-                                    </span>
-                                </td>
-
-                                <td>
-
-                                    <div class="fn-actions">
-
-                                        <a asp-action="Detalle"
-                                           asp-route-id="@enfermedad.Id"
-                                           class="fn-action-link">
-                                            Ver
-                                        </a>
-
-
-
-                                        @if (!enfermedad.Atendida)
-                                        {
-                                            <form asp-action="MarcarAtendida"
-                                                  method="post"
-                                                  class="d-inline">
-
-                                                <input type="hidden"
-                                                       name="id"
-                                                       value="@enfermedad.Id" />
-
-                                                <button type="submit"
-                                                        class="btn btn-link p-0 fn-action-link">
-                                                    Atender
-                                                </button>
-
-                                            </form>
-                                        }
-
-                                    </div>
-
-                                </td>
-
                             </tr>
                         }
-
                     </tbody>
-
                 </table>
-
             </div>
-
-        </div>
-
-    }
-
+            <partial name="_Paginacion" model="Model.Paginacion" />
+        }
+    </section>
 </div>

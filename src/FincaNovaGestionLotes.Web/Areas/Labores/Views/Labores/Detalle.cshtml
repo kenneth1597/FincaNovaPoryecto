@@ -1,242 +1,266 @@
 @model LaborDetalleViewModel
 
+@functions {
+    static string ClaseLabor(EstadoLabor e) => e switch
+    {
+        EstadoLabor.EnProceso => "fn-v2-status-info",
+        EstadoLabor.EnRevision => "fn-v2-status-warn",
+        EstadoLabor.Finalizada => "fn-v2-status-good",
+        _ => "fn-v2-status-neutral"
+    };
+}
+
 @{
     ViewData["Title"] = $"Labor {Model.NombreLabor} — {Model.TerrenoCodigo}";
     var errorCierre = ViewData.ModelState["Cierre"]?.Errors.FirstOrDefault()?.ErrorMessage;
     var total = Model.Colaboradores.Count;
     var porcentaje = total == 0 ? 0 : Model.PartesTerminadas * 100 / total;
+    var hayMontos = Model.Colaboradores.Any(c => Model.PuedeVerMonto(c.Id));
+    var hayAccionesFila = Model.EsAdmin && Model.Abierta;
 }
 
-<nav class="fn-migas" aria-label="Ruta">
-    <a asp-action="Index">Labores</a>
-    <span>/</span>
-    <span>@Model.NombreLabor · @Model.TerrenoCodigo</span>
-</nav>
+<div class="fn-v2">
 
-<div class="fn-page-header">
-    <div>
-        <h1 class="fn-page-title">
-            @Model.NombreLabor · @Model.TerrenoCodigo
-            <span class="fn-badge @Ui.EstadoLaborBadge(Model.Estado)">@Ui.EstadoLaborTexto(Model.Estado)</span>
-        </h1>
-        <p class="fn-page-subtitle">@Model.TerrenoNombre · @Model.Fecha.ToString("dd/MM/yyyy")</p>
-    </div>
-    <div class="d-flex gap-2 flex-wrap">
-        <a asp-action="Index" class="fn-btn fn-btn-outline">Volver a la bitácora</a>
+    <header class="fn-v2-header fn-v2-header-split">
+        <div>
+            <a asp-action="Index" class="fn-v2-back">Labores</a>
+            <h1 class="fn-v2-title">@Model.NombreLabor</h1>
+            <p class="fn-v2-subtitle fn-v2-detail-sub">
+                <span class="fn-v2-code">@Model.TerrenoCodigo</span>
+                <span>@Model.TerrenoNombre</span>
+                <span class="fn-v2-num">@Model.Fecha.ToString("dd/MM/yyyy")</span>
+                <span class="fn-v2-status @ClaseLabor(Model.Estado)">@Ui.EstadoLaborTexto(Model.Estado)</span>
+            </p>
+        </div>
         @if (Model.EsAdmin)
         {
-            <a asp-area="Terrenos" asp-controller="Terrenos" asp-action="Detalle" asp-route-id="@Model.TerrenoId" class="fn-btn fn-btn-outline">Ver lote</a>
-            @if (Model.Abierta)
-            {
-                <a asp-action="Editar" asp-route-id="@Model.Id" class="fn-btn fn-btn-outline">Editar</a>
-            }
-        }
-    </div>
-</div>
-
-@if (TempData["Ok"] is string ok)
-{
-    <div class="alert alert-success border-0 shadow-sm">@ok</div>
-}
-@if (TempData["Error"] is string error)
-{
-    <div class="alert alert-danger border-0 shadow-sm">@error</div>
-}
-
-@if (Model.Estado == EstadoLabor.EnRevision)
-{
-    <div class="alert alert-warning border-0 shadow-sm">
-        <strong>En revisión.</strong>
-        Todos los colaboradores terminaron su parte el @Model.FechaEnvioRevision?.ToLocalTime().ToString("dd/MM/yyyy HH:mm").
-        @(Model.EsAdmin
-            ? "Verifique en campo que el trabajo se realizó y apruebe o devuelva la labor."
-            : "El administrador o el dueño deben verificarla para cerrarla.")
-    </div>
-}
-else if (Model.Abierta && Model.MotivoDevolucion is not null)
-{
-    <div class="alert alert-danger border-0 shadow-sm">
-        <strong>Labor devuelta</strong> por @(Model.DevueltaPor ?? "el administrador")
-        el @Model.FechaDevolucion?.ToLocalTime().ToString("dd/MM/yyyy"):
-        @Model.MotivoDevolucion
-    </div>
-}
-
-<div class="row g-4">
-    <div class="col-xl-8">
-
-        @* ---------- Datos de la labor ---------- *@
-        <div class="fn-card">
-            <div class="fn-card-header">
-                <h2 class="fn-card-title fn-titulo-icono">
-                    <svg viewBox="0 0 24 24"><rect x="6" y="4" width="12" height="17" rx="2" /><path d="M9 4h6v3H9z" /><path d="M9 12h6M9 16h4" /></svg>
-                    Datos de la labor
-                </h2>
+            <div class="fn-v2-header-actions">
+                <a asp-area="Terrenos" asp-controller="Terrenos" asp-action="Detalle" asp-route-id="@Model.TerrenoId" class="fn-v2-link">Ver lote</a>
+                @if (Model.Abierta)
+                {
+                    <a asp-action="Editar" asp-route-id="@Model.Id" class="fn-v2-btn fn-v2-btn-secondary">Editar</a>
+                }
             </div>
-            <div class="fn-card-body">
-                <div class="fn-datos">
-                    <div class="fn-dato">
-                        <svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z" /><circle cx="12" cy="9.5" r="2.5" /></svg>
-                        <div>
-                            <span>Lugar</span>
-                            <strong>@Model.TerrenoCodigo — @Model.TerrenoNombre</strong>
+        }
+    </header>
+
+    @if (TempData["Ok"] is string ok)
+    {
+        <p class="fn-v2-flash" role="status">@ok</p>
+    }
+    @if (TempData["Error"] is string error)
+    {
+        <p class="fn-v2-flash is-error" role="alert">@error</p>
+    }
+
+    @if (Model.Estado == EstadoLabor.EnRevision)
+    {
+        <p class="fn-v2-note fn-v2-note-warn fn-v2-labor-aviso">
+            <strong>En revisión.</strong>
+            Todos los colaboradores terminaron su parte@(Model.FechaEnvioRevision is { } envio ? $" el {envio.ToLocalTime():dd/MM/yyyy HH:mm}" : "").
+            @(Model.EsAdmin
+                ? "Verifica en campo que el trabajo se realizó y aprueba o devuelve la labor."
+                : "El administrador o el dueño deben verificarla para cerrarla.")
+        </p>
+    }
+    else if (Model.Abierta && Model.MotivoDevolucion is not null)
+    {
+        <p class="fn-v2-note fn-v2-note-bad fn-v2-labor-aviso">
+            <strong>Labor devuelta</strong> por @(Model.DevueltaPor ?? "el administrador")@(Model.FechaDevolucion is { } dev ? $" el {dev.ToLocalTime():dd/MM/yyyy}" : ""):
+            @Model.MotivoDevolucion
+        </p>
+    }
+
+    <div class="fn-v2-detail">
+        <div class="fn-v2-detail-main">
+
+            @* ---------- Datos de la labor ---------- *@
+            <section class="fn-v2-section" aria-labelledby="titulo-datos">
+                <div class="fn-v2-section-head">
+                    <h2 id="titulo-datos" class="fn-v2-section-title">Datos de la labor</h2>
+                </div>
+                <dl class="fn-v2-facts fn-v2-facts-3">
+                    <div class="fn-v2-fact">
+                        <dt>Lugar</dt>
+                        <dd>
+                            @Model.TerrenoCodigo — @Model.TerrenoNombre
                             @if (Model.FincaPadre is not null)
                             {
-                                <small>Finca @Model.FincaPadre</small>
+                                <span class="fn-v2-sub">Finca @Model.FincaPadre</span>
                             }
                             @if (!string.IsNullOrWhiteSpace(Model.Ubicacion))
                             {
-                                <small class="fn-resumen-ref">📍 @Model.Ubicacion</small>
+                                <span class="fn-v2-sub">@Model.Ubicacion</span>
                             }
-                        </div>
+                        </dd>
                     </div>
-                    <div class="fn-dato">
-                        <svg viewBox="0 0 24 24"><path d="M12 21v-9" /><path d="M12 12C12 8 9.5 5.5 5 5.5c0 4.2 2.8 6.5 7 6.5Z" /><path d="M12 14c0-3.2 2.4-5.5 7-5.5 0 3.6-2.6 5.5-7 5.5Z" /></svg>
-                        <div><span>Tipo de labor</span><strong>@Model.NombreLabor</strong></div>
+                    <div class="fn-v2-fact">
+                        <dt>Fecha</dt>
+                        <dd class="fn-v2-num">@Model.Fecha.ToString("dd/MM/yyyy")</dd>
                     </div>
-                    <div class="fn-dato">
-                        <svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M8 3v4M16 3v4M4 10h16" /></svg>
-                        <div><span>Fecha</span><strong>@Model.Fecha.ToString("dd/MM/yyyy")</strong></div>
+                    <div class="fn-v2-fact">
+                        <dt>Registrada por</dt>
+                        <dd class="@(Model.RegistradoPor is null ? "fn-v2-muted" : "")">@(Model.RegistradoPor ?? "—")</dd>
                     </div>
-                    <div class="fn-dato">
-                        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8" /></svg>
-                        <div><span>Registrada por</span><strong>@(Model.RegistradoPor ?? "—")</strong></div>
+                    <div class="fn-v2-fact fn-v2-fact-wide">
+                        <dt>Instrucciones</dt>
+                        <dd class="@(string.IsNullOrWhiteSpace(Model.Observaciones) ? "fn-v2-muted" : "")">@(string.IsNullOrWhiteSpace(Model.Observaciones) ? "Sin instrucciones" : Model.Observaciones)</dd>
                     </div>
-                </div>
-
-                <div class="fn-instrucciones">
-                    <span>Instrucciones</span>
-                    <p>@Model.Observaciones</p>
-                </div>
-
-                @if (Model.Estado == EstadoLabor.Finalizada)
-                {
-                    <div class="fn-instrucciones fn-instrucciones-ok">
-                        <span>Aprobada y cerrada el @Model.FechaCierre?.ToLocalTime().ToString("dd/MM/yyyy HH:mm") por @(Model.CerradaPor ?? "—")</span>
-                        <p>@Model.ComentarioCierre</p>
-                    </div>
-                }
-            </div>
-        </div>
-
-        @* ---------- Colaboradores ---------- *@
-        <div class="fn-card">
-            <div class="fn-card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <h2 class="fn-card-title fn-titulo-icono">
-                    <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3" /><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6" /><circle cx="17" cy="9" r="2.5" /><path d="M15.5 14.2c2.9.4 5.5 2.8 5.5 5.8" /></svg>
-                    Colaboradores asignados
-                </h2>
-                <span class="fn-count">@Model.PartesTerminadas de @total terminaron</span>
-            </div>
-            <div class="fn-card-body">
-                <div class="row row-cols-1 row-cols-md-2 g-3">
-                    @foreach (var c in Model.Colaboradores)
+                    @if (Model.Estado == EstadoLabor.Finalizada)
                     {
-                        <div class="col">
-                            <div class="fn-colab @(c.ParteTerminada ? "fn-colab-lista" : "") @(c.Id == Model.MiColaboradorId ? "fn-colab-yo" : "")">
-                                <div class="fn-colab-cabecera">
-                                    <span class="fn-avatar @Ui.ColorAvatar(c.Id)">@Ui.Iniciales(c.Nombre)</span>
-                                    <span class="fn-colaborador-texto">
-                                        <strong>
-                                            @c.Nombre
-                                            @if (c.Id == Model.MiColaboradorId)
-                                            {
-                                                <span class="fn-badge fn-badge-success ms-1">Tú</span>
-                                            }
-                                        </strong>
-                                        <span>@c.Cargo</span>
-                                    </span>
-                                </div>
-
-                                <div class="fn-colab-cifras">
-                                    <div><strong>@c.Horas.ToString("0.##")</strong><span>horas</span></div>
-                                    <div><strong>@c.Jornadas.ToString("0.##")</strong><span>jornadas</span></div>
-                                    <div><strong>@c.Dias</strong><span>días</span></div>
-                                    @if (Model.PuedeVerMonto(c.Id))
-                                    {
-                                        <div><strong>₡@c.Costo.ToString("N0")</strong><span>monto</span></div>
-                                    }
-                                </div>
-
-                                <div class="fn-colab-estado">
-                                    @if (c.ParteTerminada)
-                                    {
-                                        <span class="fn-badge fn-badge-success" title="@c.ComentarioParte">✓ Parte terminada</span>
-                                        <small>
-                                            @c.FechaParteTerminada?.ToLocalTime().ToString("dd/MM HH:mm")
-                                            @if (c.ParteTerminadaPor is not null && c.ParteTerminadaPor != c.Nombre)
-                                            {
-                                                <text>· marcada por @c.ParteTerminadaPor</text>
-                                            }
-                                        </small>
-                                    }
-                                    else if (Model.Abierta)
-                                    {
-                                        <span class="fn-badge fn-badge-warning">Pendiente</span>
-                                        @if (c.Horas <= 0)
-                                        {
-                                            <small>sin horas registradas</small>
-                                        }
-                                    }
-
-                                    @if (Model.EsAdmin && Model.Abierta && c.Id != Model.MiColaboradorId)
-                                    {
-                                        @if (!c.ParteTerminada && c.Horas > 0)
-                                        {
-                                            <form asp-action="TerminarParte" asp-route-id="@Model.Id" method="post" class="ms-auto">
-                                                <input type="hidden" name="TerminarParte.ColaboradorId" value="@c.Id" />
-                                                <button type="submit" class="btn btn-link btn-sm p-0"
-                                                        title="Para colaboradores sin usuario en el sistema">Marcar como terminada</button>
-                                            </form>
-                                        }
-                                        else if (c.ParteTerminada)
-                                        {
-                                            <form asp-action="ReabrirParte" asp-route-id="@Model.Id" method="post" class="ms-auto">
-                                                <input type="hidden" name="colaboradorId" value="@c.Id" />
-                                                <button type="submit" class="btn btn-link btn-sm p-0">Reabrir</button>
-                                            </form>
-                                        }
-                                    }
-                                </div>
-                            </div>
+                        <div class="fn-v2-fact fn-v2-fact-wide fn-v2-fact-ok">
+                            <dt>
+                                Aprobada y cerrada@(Model.FechaCierre is { } cierre ? $" el {cierre.ToLocalTime():dd/MM/yyyy HH:mm}" : "")@(Model.CerradaPor is not null ? $" por {Model.CerradaPor}" : "")
+                            </dt>
+                            <dd class="@(string.IsNullOrWhiteSpace(Model.ComentarioCierre) ? "fn-v2-muted" : "")">@(string.IsNullOrWhiteSpace(Model.ComentarioCierre) ? "Sin comentario" : Model.ComentarioCierre)</dd>
                         </div>
                     }
-                </div>
-            </div>
-        </div>
+                </dl>
+            </section>
 
-        @* ---------- Registrar avance ---------- *@
-        @if (Model.PuedeActualizar)
-        {
-            var puedoRegistrarHoras = Model.EsAdmin
-                ? Model.Colaboradores.Any(c => !c.ParteTerminada)
-                : Model.MiParte is { ParteTerminada: false };
-            <div class="fn-card">
-                <div class="fn-card-header">
-                    <h2 class="fn-card-title fn-titulo-icono">
-                        <svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2" /><path d="M9 2h6" /></svg>
-                        Registrar avance
+            @* ---------- Colaboradores ---------- *@
+            <section class="fn-v2-section" aria-labelledby="titulo-colaboradores">
+                <div class="fn-v2-section-head">
+                    <h2 id="titulo-colaboradores" class="fn-v2-section-title">
+                        Colaboradores asignados
+                        <span class="fn-v2-meta">@Model.PartesTerminadas de @total terminaron su parte</span>
                     </h2>
                 </div>
-                <div class="fn-card-body">
+                <div class="fn-v2-table-wrap">
+                    <table class="fn-v2-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Colaborador</th>
+                                <th scope="col" class="fn-v2-right">Horas</th>
+                                <th scope="col" class="fn-v2-right">Jornadas</th>
+                                <th scope="col" class="fn-v2-right">Días</th>
+                                @if (hayMontos)
+                                {
+                                    <th scope="col" class="fn-v2-right">Monto</th>
+                                }
+                                <th scope="col">Su parte</th>
+                                @if (hayAccionesFila)
+                                {
+                                    <th scope="col" class="fn-v2-right"><span class="visually-hidden">Acciones</span></th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var c in Model.Colaboradores)
+                            {
+                                <tr>
+                                    <td>
+                                        <span class="fn-v2-person">
+                                            <span class="fn-v2-avatar" aria-hidden="true">@Ui.Iniciales(c.Nombre)</span>
+                                            <span>
+                                                <span class="fn-v2-strong">@c.Nombre</span>
+                                                @if (c.Id == Model.MiColaboradorId)
+                                                {
+                                                    <span class="fn-v2-tag">Tú</span>
+                                                }
+                                                <span class="fn-v2-sub">@c.Cargo</span>
+                                            </span>
+                                        </span>
+                                    </td>
+                                    <td class="fn-v2-right fn-v2-num">@c.Horas.ToString("0.##")</td>
+                                    <td class="fn-v2-right fn-v2-num">@c.Jornadas.ToString("0.##")</td>
+                                    <td class="fn-v2-right fn-v2-num">@c.Dias</td>
+                                    @if (hayMontos)
+                                    {
+                                        <td class="fn-v2-right fn-v2-num">
+                                            @if (Model.PuedeVerMonto(c.Id))
+                                            {
+                                                <text>₡@c.Costo.ToString("N0")</text>
+                                            }
+                                            else
+                                            {
+                                                <span class="fn-v2-muted">—</span>
+                                            }
+                                        </td>
+                                    }
+                                    <td>
+                                        @if (c.ParteTerminada)
+                                        {
+                                            <span class="fn-v2-status fn-v2-status-good" title="@c.ComentarioParte">Terminada</span>
+                                            <span class="fn-v2-sub">
+                                                @c.FechaParteTerminada?.ToLocalTime().ToString("dd/MM HH:mm")
+                                                @if (c.ParteTerminadaPor is not null && c.ParteTerminadaPor != c.Nombre)
+                                                {
+                                                    <text>· marcada por @c.ParteTerminadaPor</text>
+                                                }
+                                            </span>
+                                        }
+                                        else if (Model.Abierta)
+                                        {
+                                            <span class="fn-v2-status fn-v2-status-warn">Pendiente</span>
+                                            @if (c.Horas <= 0)
+                                            {
+                                                <span class="fn-v2-sub">Sin horas registradas</span>
+                                            }
+                                        }
+                                        else
+                                        {
+                                            <span class="fn-v2-status fn-v2-status-neutral">Sin terminar</span>
+                                        }
+                                    </td>
+                                    @if (hayAccionesFila)
+                                    {
+                                        <td class="fn-v2-right fn-v2-nowrap">
+                                            @if (c.Id != Model.MiColaboradorId)
+                                            {
+                                                @if (!c.ParteTerminada && c.Horas > 0)
+                                                {
+                                                    <form asp-action="TerminarParte" asp-route-id="@Model.Id" method="post" class="fn-v2-inline-form">
+                                                        <input type="hidden" name="TerminarParte.ColaboradorId" value="@c.Id" />
+                                                        <button type="submit" class="fn-v2-row-action is-accent"
+                                                                title="Para colaboradores sin usuario en el sistema">Marcar como terminada</button>
+                                                    </form>
+                                                }
+                                                else if (c.ParteTerminada)
+                                                {
+                                                    <form asp-action="ReabrirParte" asp-route-id="@Model.Id" method="post" class="fn-v2-inline-form">
+                                                        <input type="hidden" name="colaboradorId" value="@c.Id" />
+                                                        <button type="submit" class="fn-v2-row-action">Reabrir</button>
+                                                    </form>
+                                                }
+                                            }
+                                        </td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            @* ---------- Registrar avance ---------- *@
+            @if (Model.PuedeActualizar)
+            {
+                var puedoRegistrarHoras = Model.EsAdmin
+                    ? Model.Colaboradores.Any(c => !c.ParteTerminada)
+                    : Model.MiParte is { ParteTerminada: false };
+                <section class="fn-v2-section" aria-labelledby="titulo-avance">
+                    <div class="fn-v2-section-head">
+                        <h2 id="titulo-avance" class="fn-v2-section-title">Registrar avance</h2>
+                    </div>
                     @if (!puedoRegistrarHoras)
                     {
-                        <p class="text-muted mb-0">
+                        <p class="fn-v2-note">
                             @(Model.EsAdmin
                                 ? "Todos los colaboradores terminaron su parte."
-                                : "Ya marcó su parte como terminada. Si necesita agregar horas, reábrala.")
+                                : "Ya marcaste tu parte como terminada. Si necesitas agregar horas, reábrela.")
                         </p>
                     }
                     else
                     {
-                        <form asp-action="RegistrarAvance" asp-route-id="@Model.Id" method="post">
+                        <form asp-action="RegistrarAvance" asp-route-id="@Model.Id" method="post" class="fn-v2-form">
                             <div class="row g-3">
                                 @if (Model.EsAdmin)
                                 {
                                     <div class="col-md-12">
-                                        <label asp-for="NuevoAvance.ColaboradorId" class="fn-form-label"></label>
-                                        <select asp-for="NuevoAvance.ColaboradorId" class="fn-form-select">
-                                            <option value="">-- Seleccione --</option>
+                                        <label asp-for="NuevoAvance.ColaboradorId" class="form-label"></label>
+                                        <select asp-for="NuevoAvance.ColaboradorId" class="form-select">
+                                            <option value="">Selecciona el colaborador</option>
                                             @foreach (var c in Model.Colaboradores.Where(c => !c.ParteTerminada))
                                             {
                                                 <option value="@c.Id">@c.Nombre</option>
@@ -250,217 +274,218 @@ else if (Model.Abierta && Model.MotivoDevolucion is not null)
                                     <span asp-validation-for="NuevoAvance.ColaboradorId" class="text-danger"></span>
                                 }
                                 <div class="col-md-4">
-                                    <label asp-for="NuevoAvance.Fecha" class="fn-form-label"></label>
-                                    <input asp-for="NuevoAvance.Fecha" type="date" max="@DateTime.Today.ToString("yyyy-MM-dd")" class="fn-form-control" />
+                                    <label asp-for="NuevoAvance.Fecha" class="form-label"></label>
+                                    <input asp-for="NuevoAvance.Fecha" type="date" max="@DateTime.Today.ToString("yyyy-MM-dd")" class="form-control" />
                                     <span asp-validation-for="NuevoAvance.Fecha" class="text-danger"></span>
                                 </div>
                                 <div class="col-md-4">
-                                    <label asp-for="NuevoAvance.Modo" class="fn-form-label"></label>
-                                    <select asp-for="NuevoAvance.Modo" class="fn-form-select" id="modoAvance">
+                                    <label asp-for="NuevoAvance.Modo" class="form-label"></label>
+                                    <select asp-for="NuevoAvance.Modo" class="form-select" id="modoAvance">
                                         <option value="@ModoRegistroAvance.JornadaCompleta">Jornada completa (@Model.HorasPorJornada.ToString("0.##") h)</option>
                                         <option value="@ModoRegistroAvance.PorHoras">Por horas</option>
                                     </select>
                                     <span asp-validation-for="NuevoAvance.Modo" class="text-danger"></span>
                                 </div>
                                 <div class="col-md-4" id="bloqueHoras">
-                                    <label asp-for="NuevoAvance.Horas" class="fn-form-label"></label>
-                                    <input asp-for="NuevoAvance.Horas" type="number" step="0.25" min="0.25" max="24" class="fn-form-control" />
+                                    <label asp-for="NuevoAvance.Horas" class="form-label"></label>
+                                    <input asp-for="NuevoAvance.Horas" type="number" step="0.25" min="0.25" max="24" class="form-control"
+                                           data-msg-min="Registra al menos 0,25 horas."
+                                           data-msg-max="Una jornada no puede pasar de 24 horas."
+                                           data-msg-number="Escribe las horas con números." />
                                     <span asp-validation-for="NuevoAvance.Horas" class="text-danger"></span>
                                 </div>
                                 <div class="col-12">
-                                    <div class="form-text">
-                                        Jornada completa = 6:00 a. m. a 12:00 m. d. Registre un avance por cada día trabajado; las horas, jornadas y el monto se suman solos.
+                                    <div class="form-text mt-0">
+                                        Jornada completa = 6:00 a. m. a 12:00 m. d. Registra un avance por cada día trabajado; las horas, jornadas y el monto se suman solos.
                                     </div>
                                 </div>
                                 <div class="col-12">
-                                    <label asp-for="NuevoAvance.Comentario" class="fn-form-label"></label>
-                                    <textarea asp-for="NuevoAvance.Comentario" class="fn-form-control" rows="2"
+                                    <label asp-for="NuevoAvance.Comentario" class="form-label"></label>
+                                    <textarea asp-for="NuevoAvance.Comentario" class="form-control" rows="2"
                                               placeholder="Ej. Se podaron las calles 1 a 5."></textarea>
                                     <span asp-validation-for="NuevoAvance.Comentario" class="text-danger"></span>
                                 </div>
                             </div>
-                            <button type="submit" class="fn-btn fn-btn-primary fn-btn-grande mt-3">
-                                <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
-                                Registrar avance
-                            </button>
+                            <div class="fn-v2-form-actions">
+                                <button type="submit" class="fn-v2-btn fn-v2-btn-primary">Registrar avance</button>
+                            </div>
                         </form>
                     }
-                </div>
-            </div>
-        }
+                </section>
+            }
 
-        @* ---------- Revisión del administrador ---------- *@
-        @if (Model.Estado == EstadoLabor.EnRevision && Model.EsAdmin)
-        {
-            <div class="fn-card fn-card-revision">
-                <div class="fn-card-header">
-                    <h2 class="fn-card-title fn-titulo-icono">
-                        <svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6l7-3Z" /><path d="M9 12l2 2 4-4" /></svg>
-                        Revisión
-                    </h2>
-                </div>
-                <div class="fn-card-body">
-                    <div class="row g-4">
-                        <div class="col-lg-7">
-                            <h3 class="fn-subtitulo">Aprobar y cerrar</h3>
+            @* ---------- Revisión del administrador ---------- *@
+            @if (Model.Estado == EstadoLabor.EnRevision && Model.EsAdmin)
+            {
+                <section class="fn-v2-section" aria-labelledby="titulo-revision">
+                    <div class="fn-v2-section-head">
+                        <h2 id="titulo-revision" class="fn-v2-section-title">Revisión</h2>
+                    </div>
+                    <div class="fn-v2-review">
+                        <form asp-action="Aprobar" asp-route-id="@Model.Id" method="post" class="fn-v2-form fn-v2-review-main">
+                            <h3 class="fn-v2-review-title">Aprobar y cerrar</h3>
                             @if (errorCierre is not null)
                             {
-                                <div class="alert alert-danger py-2">@errorCierre</div>
+                                <p class="fn-v2-flash is-error" role="alert">@errorCierre</p>
                             }
-                            <form asp-action="Aprobar" asp-route-id="@Model.Id" method="post">
-                                <label asp-for="Cierre.ComentarioCierre" class="fn-form-label"></label>
-                                <textarea asp-for="Cierre.ComentarioCierre" class="fn-form-control" rows="2"
-                                          placeholder="Ej. Revisé el lote: la poda quedó completa."></textarea>
-                                <span asp-validation-for="Cierre.ComentarioCierre" class="text-danger"></span>
+                            <label asp-for="Cierre.ComentarioCierre" class="form-label"></label>
+                            <textarea asp-for="Cierre.ComentarioCierre" class="form-control" rows="2"
+                                      placeholder="Ej. Revisé el lote: la poda quedó completa."></textarea>
+                            <span asp-validation-for="Cierre.ComentarioCierre" class="text-danger"></span>
 
-                                <div class="form-check mt-3">
-                                    <input asp-for="Cierre.Confirmo" class="form-check-input" />
-                                    <label asp-for="Cierre.Confirmo" class="form-check-label"></label>
-                                </div>
-                                <span asp-validation-for="Cierre.Confirmo" class="text-danger"></span>
+                            <div class="form-check fn-v2-confirm">
+                                <input asp-for="Cierre.Confirmo" class="form-check-input" />
+                                <label asp-for="Cierre.Confirmo" class="form-check-label"></label>
+                            </div>
+                            <span asp-validation-for="Cierre.Confirmo" class="text-danger"></span>
 
-                                <div class="small text-muted mt-2">Al aprobarla, la labor queda finalizada y ya no admite cambios.</div>
-                                <button type="submit" class="fn-btn fn-btn-primary mt-3">
-                                    <svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
-                                    Aprobar y cerrar labor
-                                </button>
-                            </form>
-                        </div>
-                        <div class="col-lg-5 fn-revision-devolver">
-                            <h3 class="fn-subtitulo">Devolver</h3>
-                            <form asp-action="Devolver" asp-route-id="@Model.Id" method="post">
-                                <label asp-for="Devolucion.Motivo" class="fn-form-label"></label>
-                                <textarea asp-for="Devolucion.Motivo" class="fn-form-control" rows="2"
-                                          placeholder="Ej. Faltan las calles 8 a 10 por podar."></textarea>
-                                <span asp-validation-for="Devolucion.Motivo" class="text-danger"></span>
-                                <div class="small text-muted mt-2">
-                                    La labor vuelve a «En proceso» y cada colaborador debe terminar su parte de nuevo.
-                                </div>
-                                <button type="submit" class="fn-btn fn-btn-outline mt-3">Devolver a los colaboradores</button>
-                            </form>
-                        </div>
+                            <p class="form-text">Al aprobarla, la labor queda finalizada y ya no admite cambios.</p>
+                            <div class="fn-v2-form-actions">
+                                <button type="submit" class="fn-v2-btn fn-v2-btn-primary">Aprobar y cerrar labor</button>
+                            </div>
+                        </form>
+
+                        <form asp-action="Devolver" asp-route-id="@Model.Id" method="post" class="fn-v2-form fn-v2-review-side">
+                            <h3 class="fn-v2-review-title">Devolver</h3>
+                            <label asp-for="Devolucion.Motivo" class="form-label"></label>
+                            <textarea asp-for="Devolucion.Motivo" class="form-control" rows="2"
+                                      placeholder="Ej. Faltan las calles 8 a 10 por podar."></textarea>
+                            <span asp-validation-for="Devolucion.Motivo" class="text-danger"></span>
+                            <p class="form-text">La labor vuelve a «En proceso» y cada colaborador debe terminar su parte de nuevo.</p>
+                            <div class="fn-v2-form-actions">
+                                <button type="submit" class="fn-v2-btn fn-v2-btn-secondary">Devolver a los colaboradores</button>
+                            </div>
+                        </form>
                     </div>
-                </div>
-            </div>
-        }
+                </section>
+            }
 
-        @* ---------- Insumos ---------- *@
-        <div class="fn-card">
-            <div class="fn-card-header d-flex justify-content-between align-items-center">
-                <h2 class="fn-card-title fn-titulo-icono">
-                    <svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4-9-4Z" /><path d="M3 7v10l9 4 9-4V7" /><path d="M12 11v10" /></svg>
-                    Insumos utilizados
-                </h2>
-                <span class="fn-count">@Model.Insumos.Count insumo(s)</span>
-            </div>
-            <div class="fn-card-body">
+            @* ---------- Insumos ---------- *@
+            <section class="fn-v2-section" aria-labelledby="titulo-insumos">
+                <div class="fn-v2-section-head">
+                    <h2 id="titulo-insumos" class="fn-v2-section-title">
+                        Insumos utilizados
+                        <span class="fn-v2-meta">@Model.Insumos.Count @(Model.Insumos.Count == 1 ? "insumo" : "insumos")</span>
+                    </h2>
+                </div>
                 @if (Model.Insumos.Any())
                 {
-                    <div class="fn-table-wrapper mb-3">
-                        <table class="fn-table">
+                    <div class="fn-v2-table-wrap">
+                        <table class="fn-v2-table">
                             <thead>
                                 <tr>
-                                    <th>Insumo</th>
-                                    <th class="text-end">Cantidad utilizada</th>
+                                    <th scope="col">Insumo</th>
+                                    <th scope="col" class="fn-v2-right">Cantidad utilizada</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @foreach (var i in Model.Insumos)
                                 {
                                     <tr>
-                                        <td>@i.Insumo</td>
-                                        <td class="text-end">@Ui.CantidadConUnidad(i.Cantidad, i.Unidad)</td>
+                                        <td class="fn-v2-strong">@i.Insumo</td>
+                                        <td class="fn-v2-right fn-v2-num">@Ui.CantidadConUnidad(i.Cantidad, i.Unidad)</td>
                                     </tr>
                                 }
                             </tbody>
                         </table>
                     </div>
                 }
-                else
+                else if (!Model.PuedeActualizar)
                 {
-                    <p class="text-muted">No se han registrado insumos en esta labor.</p>
+                    <p class="fn-v2-note">No se registraron insumos en esta labor.</p>
                 }
 
                 @if (Model.PuedeActualizar)
                 {
                     @if (!Model.InsumosDisponibles.Any())
                     {
-                        <div class="small text-muted">No hay insumos activos en el inventario.</div>
+                        <p class="fn-v2-note">No hay insumos activos en el inventario.</p>
                     }
                     else
                     {
-                        <form asp-action="RegistrarInsumo" asp-route-id="@Model.Id" method="post">
+                        <form asp-action="RegistrarInsumo" asp-route-id="@Model.Id" method="post" class="fn-v2-form fn-v2-insumo-form">
+                            @if (!Model.Insumos.Any())
+                            {
+                                <p class="fn-v2-insumo-vacio">Todavía no se registran insumos. Si usaste alguno, anótalo aquí.</p>
+                            }
                             <div class="row g-3 align-items-end">
                                 <div class="col-md-6">
-                                    <label asp-for="NuevoInsumo.InsumoId" class="fn-form-label"></label>
-                                    <select asp-for="NuevoInsumo.InsumoId" class="fn-form-select">
-                                        <option value="">-- Seleccione el insumo --</option>
+                                    <label asp-for="NuevoInsumo.InsumoId" class="form-label"></label>
+                                    <select asp-for="NuevoInsumo.InsumoId" class="form-select">
+                                        <option value="">Selecciona el insumo</option>
                                         @foreach (var op in Model.InsumosDisponibles)
                                         {
                                             <option value="@op.Id">@op.Texto</option>
                                         }
                                     </select>
-                                    <span asp-validation-for="NuevoInsumo.InsumoId" class="text-danger"></span>
                                 </div>
                                 <div class="col-md-3">
-                                    <label asp-for="NuevoInsumo.Cantidad" class="fn-form-label"></label>
-                                    <input asp-for="NuevoInsumo.Cantidad" type="number" step="0.01" min="0.01" class="fn-form-control" />
+                                    <label asp-for="NuevoInsumo.Cantidad" class="form-label"></label>
+                                    <input asp-for="NuevoInsumo.Cantidad" type="number" step="0.01" min="0.01" class="form-control"
+                                           data-msg-min="La cantidad debe ser mayor a cero."
+                                           data-msg-number="Escribe la cantidad con números." />
                                 </div>
                                 <div class="col-md-3">
-                                    <button type="submit" class="fn-btn fn-btn-primary w-100">Registrar uso</button>
+                                    <button type="submit" class="fn-v2-btn fn-v2-btn-secondary w-100">Registrar uso</button>
                                 </div>
                                 <div class="col-12">
+                                    <span asp-validation-for="NuevoInsumo.InsumoId" class="text-danger"></span>
                                     <span asp-validation-for="NuevoInsumo.Cantidad" class="text-danger"></span>
-                                    <div class="form-text">La cantidad se rebaja automáticamente del inventario.</div>
+                                    <div class="form-text mt-0">La cantidad se rebaja automáticamente del inventario.</div>
                                 </div>
                             </div>
                         </form>
                     }
                 }
-            </div>
-        </div>
+            </section>
 
-        @* ---------- Historial ---------- *@
-        <div class="fn-card">
-            <div class="fn-card-header d-flex justify-content-between align-items-center">
-                <h2 class="fn-card-title fn-titulo-icono">
-                    <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 2.8-6.5" /><path d="M3 4v5h5" /><path d="M12 8v4l3 2" /></svg>
-                    Historial de avances
-                </h2>
-                <span class="fn-count">@Model.Avances.Count avance(s)</span>
-            </div>
-            @if (!Model.Avances.Any())
-            {
-                <div class="fn-empty">
-                    <div class="fn-empty-title">Todavía no hay avances registrados.</div>
-                    <div class="fn-empty-text">Los colaboradores asignados registran aquí sus horas y comentarios.</div>
+            @* ---------- Historial ---------- *@
+            <section class="fn-v2-section" aria-labelledby="titulo-historial">
+                <div class="fn-v2-section-head">
+                    <h2 id="titulo-historial" class="fn-v2-section-title">
+                        Historial de avances
+                        <span class="fn-v2-meta">@Model.Avances.Count @(Model.Avances.Count == 1 ? "avance" : "avances")</span>
+                    </h2>
                 </div>
-            }
-            else
-            {
-                <div class="fn-card-body">
-                    <div class="fn-table-wrapper">
-                        <table class="fn-table">
+                @if (!Model.Avances.Any())
+                {
+                    <div class="fn-v2-empty">
+                        <p class="fn-v2-empty-title">Todavía no hay avances registrados</p>
+                        <p class="fn-v2-empty-text">Los colaboradores asignados registran aquí sus horas y comentarios.</p>
+                    </div>
+                }
+                else
+                {
+                    <div class="fn-v2-table-wrap">
+                        <table class="fn-v2-table">
                             <thead>
-                                <tr><th>Fecha</th><th>Colaborador</th><th>Horas</th><th>Jornadas</th><th>Monto</th><th>Comentario</th><th>Registrado por</th></tr>
+                                <tr>
+                                    <th scope="col">Fecha</th>
+                                    <th scope="col">Colaborador</th>
+                                    <th scope="col" class="fn-v2-right">Horas</th>
+                                    <th scope="col" class="fn-v2-right">Jornadas</th>
+                                    <th scope="col" class="fn-v2-right">Monto</th>
+                                    <th scope="col">Comentario</th>
+                                    <th scope="col">Registrado por</th>
+                                </tr>
                             </thead>
                             <tbody>
                                 @foreach (var a in Model.Avances)
                                 {
                                     <tr>
-                                        <td class="text-nowrap">@a.Fecha.ToString("dd/MM/yyyy")</td>
-                                        <td>@a.Colaborador</td>
-                                        <td>@a.Horas.ToString("N2")</td>
-                                        <td>@a.Jornadas.ToString("N2")</td>
-                                        <td>
+                                        <td class="fn-v2-nowrap fn-v2-num">@a.Fecha.ToString("dd/MM/yyyy")</td>
+                                        <td class="fn-v2-strong">@a.Colaborador</td>
+                                        <td class="fn-v2-right fn-v2-num">@a.Horas.ToString("N2")</td>
+                                        <td class="fn-v2-right fn-v2-num">@a.Jornadas.ToString("N2")</td>
+                                        <td class="fn-v2-right fn-v2-num fn-v2-nowrap">
                                             @if (Model.PuedeVerMonto(a.ColaboradorId))
                                             {
-                                                <span>₡@a.Costo.ToString("N2")</span>
-                                                <div class="small text-muted">₡@a.TarifaJornada.ToString("N0") / jornada</div>
+                                                <text>₡@a.Costo.ToString("N2")</text>
+                                                <span class="fn-v2-sub">₡@a.TarifaJornada.ToString("N0") / jornada</span>
                                             }
                                             else
                                             {
-                                                <span class="text-muted">—</span>
+                                                <span class="fn-v2-muted">—</span>
                                             }
                                         </td>
                                         <td>@a.Comentario</td>
@@ -470,123 +495,111 @@ else if (Model.Abierta && Model.MotivoDevolucion is not null)
                             </tbody>
                         </table>
                     </div>
-                </div>
-            }
+                }
+            </section>
         </div>
-    </div>
 
-    @* ---------- Columna derecha ---------- *@
-    <div class="col-xl-4">
-        <div class="fn-resumen">
+        @* ---------- Columna derecha ---------- *@
+        <aside class="fn-v2-detail-aside fn-v2-stack" aria-label="Resumen de la labor">
 
             @if (Model.PuedeActualizar && Model.MiParte is { } miParte)
             {
-                <div class="fn-card fn-card-miparte">
-                    <div class="fn-card-header">
-                        <h2 class="fn-card-title fn-titulo-icono">
-                            <svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
-                            Mi parte
-                        </h2>
-                    </div>
-                    <div class="fn-card-body">
-                        @if (miParte.ParteTerminada)
-                        {
-                            <p>
-                                <span class="fn-badge fn-badge-success">✓ Terminada</span>
-                                el @miParte.FechaParteTerminada?.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
-                                con @miParte.Horas.ToString("N2") h.
+                <section class="fn-v2-panel fn-v2-panel-mine" aria-labelledby="titulo-miparte">
+                    <h2 class="fn-v2-panel-title" id="titulo-miparte">Mi parte</h2>
+                    @if (miParte.ParteTerminada)
+                    {
+                        <p class="fn-v2-panel-text">
+                            <span class="fn-v2-status fn-v2-status-good">Terminada</span>
+                            el @miParte.FechaParteTerminada?.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                            con @miParte.Horas.ToString("N2") h.
+                        </p>
+                        <p class="fn-v2-panel-text fn-v2-muted">
+                            @{ var faltan = total - Model.PartesTerminadas; }
+                            @(faltan == 1 ? "Falta 1 compañero por terminar." : $"Faltan {faltan} compañeros por terminar.")
+                            Cuando todos terminen, la labor pasa a revisión del administrador.
+                        </p>
+                        <form asp-action="ReabrirParte" asp-route-id="@Model.Id" method="post">
+                            <button type="submit" class="fn-v2-btn fn-v2-btn-secondary w-100">Reabrir mi parte</button>
+                        </form>
+                    }
+                    else if (miParte.Horas <= 0)
+                    {
+                        <p class="fn-v2-panel-text fn-v2-muted mb-0">
+                            Registra primero tus horas trabajadas en <strong>Registrar avance</strong>;
+                            después podrás marcar tu parte como terminada.
+                        </p>
+                    }
+                    else
+                    {
+                        <form asp-action="TerminarParte" asp-route-id="@Model.Id" method="post" class="fn-v2-panel-form">
+                            <p class="fn-v2-panel-text">
+                                Llevas <strong>@miParte.Horas.ToString("N2") h</strong> registradas.
+                                Al terminar tu parte ya no podrás agregar horas, salvo que la reabras.
                             </p>
-                            <p class="small text-muted">
-                                Faltan @(total - Model.PartesTerminadas) compañero(s) por terminar.
-                                Cuando todos terminen, la labor pasa a revisión del administrador.
-                            </p>
-                            <form asp-action="ReabrirParte" asp-route-id="@Model.Id" method="post">
-                                <button type="submit" class="fn-btn fn-btn-outline w-100">Reabrir mi parte</button>
-                            </form>
-                        }
-                        else if (miParte.Horas <= 0)
-                        {
-                            <p class="mb-0">
-                                Registre primero sus horas trabajadas en <strong>Registrar avance</strong>;
-                                después podrá marcar su parte como terminada.
-                            </p>
-                        }
-                        else
-                        {
-                            <form asp-action="TerminarParte" asp-route-id="@Model.Id" method="post">
-                                <p>
-                                    Lleva <strong>@miParte.Horas.ToString("N2") h</strong> registradas.
-                                    Al terminar su parte ya no podrá agregar horas, salvo que la reabra.
-                                </p>
-                                <label asp-for="TerminarParte.Comentario" class="fn-form-label"></label>
-                                <textarea asp-for="TerminarParte.Comentario" class="fn-form-control" rows="2"
-                                          placeholder="Ej. Terminé las calles 1 a 10."></textarea>
-                                <span asp-validation-for="TerminarParte.Comentario" class="text-danger"></span>
-                                <button type="submit" class="fn-btn fn-btn-primary fn-btn-grande w-100 mt-3">
-                                    <svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
-                                    Terminé mi parte
-                                </button>
-                            </form>
-                        }
-                    </div>
-                </div>
+                            <label asp-for="TerminarParte.Comentario" class="fn-v2-label"></label>
+                            <textarea asp-for="TerminarParte.Comentario" class="fn-v2-control fn-v2-textarea" rows="2"
+                                      placeholder="Ej. Terminé las calles 1 a 10."></textarea>
+                            <span asp-validation-for="TerminarParte.Comentario" class="text-danger"></span>
+                            <button type="submit" class="fn-v2-btn fn-v2-btn-primary w-100 mt-3">Terminé mi parte</button>
+                        </form>
+                    }
+                </section>
             }
 
-            <div class="fn-card">
-                <div class="fn-card-header">
-                    <h2 class="fn-card-title">Resumen</h2>
-                </div>
-                <div class="fn-card-body">
-                    <div class="fn-resumen-item">
-                        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
-                        <div><span>Estado</span><strong><span class="fn-badge @Ui.EstadoLaborBadge(Model.Estado)">@Ui.EstadoLaborTexto(Model.Estado)</span></strong></div>
+            <section class="fn-v2-panel" aria-labelledby="titulo-resumen">
+                <h2 class="fn-v2-panel-title" id="titulo-resumen">Resumen</h2>
+                <dl class="fn-v2-summary">
+                    <div>
+                        <dt>Estado</dt>
+                        <dd><span class="fn-v2-status @ClaseLabor(Model.Estado)">@Ui.EstadoLaborTexto(Model.Estado)</span></dd>
                     </div>
-                    <div class="fn-resumen-item">
-                        <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3" /><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6" /><circle cx="17" cy="9" r="2.5" /><path d="M15.5 14.2c2.9.4 5.5 2.8 5.5 5.8" /></svg>
-                        <div class="w-100">
-                            <span>Partes terminadas</span>
-                            <strong>@Model.PartesTerminadas de @total</strong>
-                            <div class="fn-progreso" role="progressbar" aria-valuenow="@porcentaje" aria-valuemin="0" aria-valuemax="100">
-                                <div style="width: @porcentaje%"></div>
+                    <div>
+                        <dt>Partes terminadas</dt>
+                        <dd>
+                            <span class="fn-v2-num">@Model.PartesTerminadas de @total</span>
+                            <div class="fn-v2-area-bar fn-v2-summary-bar" role="progressbar" aria-label="Partes terminadas"
+                                 aria-valuenow="@porcentaje" aria-valuemin="0" aria-valuemax="100">
+                                <span style="width: @porcentaje%"></span>
                             </div>
-                        </div>
+                        </dd>
                     </div>
-                    <div class="fn-resumen-item">
-                        <svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2" /><path d="M9 2h6" /></svg>
-                        <div>
-                            <span>Horas acumuladas</span>
-                            <strong>@Model.HorasTotales.ToString("N2") h</strong>
-                            <small class="fn-resumen-ref">@Model.TotalJornadas.ToString("N2") jornada(s) de @Model.HorasPorJornada.ToString("0.##") h</small>
-                        </div>
+                    <div>
+                        <dt>Horas acumuladas</dt>
+                        <dd>
+                            <span class="fn-v2-num">@Model.HorasTotales.ToString("N2") h</span>
+                            <small class="fn-v2-summary-ref">@Model.TotalJornadas.ToString("N2") @(Model.TotalJornadas == 1 ? "jornada" : "jornadas") de @Model.HorasPorJornada.ToString("0.##") h</small>
+                        </dd>
                     </div>
                     @if (Model.EsAdmin)
                     {
-                        <div class="fn-resumen-item">
-                            <svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /></svg>
-                            <div><span>Costo operativo</span><strong>₡@Model.CostoTotal.ToString("N2")</strong></div>
+                        <div>
+                            <dt>Costo operativo</dt>
+                            <dd class="fn-v2-summary-big fn-v2-num">₡@Model.CostoTotal.ToString("N2")</dd>
                         </div>
                     }
                     else if (Model.MiParte is { } mia)
                     {
-                        <div class="fn-resumen-item">
-                            <svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /></svg>
-                            <div><span>Mi monto</span><strong>₡@mia.Costo.ToString("N2")</strong></div>
+                        <div>
+                            <dt>Mi monto</dt>
+                            <dd class="fn-v2-summary-big fn-v2-num">₡@mia.Costo.ToString("N2")</dd>
                         </div>
                     }
-                    <div class="fn-resumen-nota">
-                        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8v.5" /></svg>
-                        @if (Model.EsAdmin && Model.MiParte is null)
-                        {
-                            <span>Cuando todos terminen, la labor pasa a revisión y aquí podrá aprobarla o devolverla. Si un colaborador no tiene usuario, puede marcar su parte desde su tarjeta.</span>
-                        }
-                        else
-                        {
-                            <span>Cada colaborador registra sus horas y marca su parte como terminada; luego el administrador la revisa.</span>
-                        }
-                    </div>
-                </div>
-            </div>
-        </div>
+                </dl>
+                @if (Model.Estado != EstadoLabor.Finalizada)
+                {
+                <p class="fn-v2-summary-note">
+                    @if (Model.EsAdmin && Model.MiParte is null)
+                    {
+                        <text>Cuando todos terminen, la labor pasa a revisión y aquí podrás aprobarla o devolverla. Si un colaborador no tiene usuario, puedes marcar su parte desde la tabla de colaboradores.</text>
+                    }
+                    else
+                    {
+                        <text>Cada colaborador registra sus horas y marca su parte como terminada; luego el administrador la revisa.</text>
+                    }
+                </p>
+                }
+            </section>
+        </aside>
     </div>
 </div>
 

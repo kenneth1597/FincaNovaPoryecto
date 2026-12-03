@@ -3,178 +3,173 @@
     ViewData["Title"] = "Fincas y lotes";
     var hayFiltrosActivos = !string.IsNullOrWhiteSpace(Model.Q) || !string.IsNullOrWhiteSpace(Model.Ubicacion)
                             || Model.Tipo != null || Model.Estado != null;
+    var totalEstados = Model.Conteos.Values.Sum();
 }
 
-<div class="fn-page-header">
-    <div>
-        <h1 class="fn-page-title">
-            <span class="fn-page-title-icon">
-                <svg viewBox="0 0 24 24">
-                    <path d="M12 21v-9" />
-                    <path d="M12 12C12 8 9.5 5.5 5 5.5c0 4.2 2.8 6.5 7 6.5Z" />
-                    <path d="M12 14c0-3.2 2.4-5.5 7-5.5 0 3.6-2.6 5.5-7 5.5Z" />
-                    <path d="M7 21h10" />
-                </svg>
-            </span>
-            Fincas y lotes
-        </h1>
-        <p class="fn-page-subtitle">Cada finca se divide en lotes; la suma del área de los lotes nunca supera la de su finca.</p>
-    </div>
-    <div class="d-flex gap-2 flex-wrap">
-        <a asp-action="Crear" asp-route-tipo="Finca" class="fn-btn fn-btn-primary">+ Nueva finca</a>
-        <a asp-action="Crear" asp-route-tipo="Lote" class="fn-btn fn-btn-outline">+ Nuevo lote</a>
-    </div>
-</div>
-
-@if (TempData["Ok"] is string ok)
-{
-    <div class="alert alert-success border-0 shadow-sm">@ok</div>
-}
-@if (TempData["Error"] is string error)
-{
-    <div class="alert alert-danger border-0 shadow-sm">@error</div>
-}
-
-<div class="row row-cols-2 row-cols-md-4 g-2 mb-4">
-    @foreach (EstadoTerreno estado in Enum.GetValues<EstadoTerreno>())
+@functions {
+    // Estado del terreno como texto con punto de color (sin depender solo del color).
+    static string ClaseEstado(EstadoTerreno e) => e switch
     {
-        var count = Model.Conteos.TryGetValue(estado, out var c) ? c : 0;
-        var activo = Model.Estado == estado;
-        <div class="col">
-            <a class="text-decoration-none" asp-action="Index" asp-route-estado="@estado" asp-route-q="@Model.Q"
-               asp-route-ubicacion="@Model.Ubicacion" asp-route-tipo="@Model.Tipo">
-                <div class="card text-center border-@Ui.EstadoTerrenoColor(estado) @(activo ? "border-3" : "")">
-                    <div class="card-body py-2">
-                        <div class="fs-4 fw-bold text-@Ui.EstadoTerrenoColor(estado)">@count</div>
-                        <div class="small text-muted">@Ui.EstadoTerrenoTexto(estado)</div>
-                    </div>
-                </div>
+        EstadoTerreno.Activo => "fn-v2-status-good",
+        EstadoTerreno.EnProduccion => "fn-v2-status-info",
+        EstadoTerreno.EnDescanso => "fn-v2-status-warn",
+        _ => "fn-v2-status-neutral"
+    };
+}
+
+<div class="fn-v2">
+
+    <header class="fn-v2-header fn-v2-header-split">
+        <div>
+            <h1 class="fn-v2-title">Fincas y lotes</h1>
+            <p class="fn-v2-subtitle">Cada finca se divide en lotes; la suma del área de los lotes nunca supera la de su finca.</p>
+        </div>
+        <div class="fn-v2-header-actions">
+            <a asp-action="Crear" asp-route-tipo="Lote" class="fn-v2-btn fn-v2-btn-secondary">Nuevo lote</a>
+            <a asp-action="Crear" asp-route-tipo="Finca" class="fn-v2-btn fn-v2-btn-primary">
+                <svg class="fn-v2-btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                Nueva finca
             </a>
         </div>
-    }
-</div>
+    </header>
 
-<div class="fn-card">
-    <div class="fn-card-body">
-        <form method="get" asp-action="Index">
-            <div class="row g-3 align-items-end">
-                <div class="col-md-3">
-                    <label class="fn-form-label">Buscar</label>
-                    <input type="text" name="Q" value="@Model.Q" class="fn-form-control" placeholder="Código o nombre..." />
-                </div>
-                <div class="col-md-3">
-                    <label class="fn-form-label">Ubicación</label>
-                    <input type="text" name="Ubicacion" value="@Model.Ubicacion" class="fn-form-control" placeholder="Ej. Poás, La abuela..." />
-                </div>
-                <div class="col-md-2">
-                    <label class="fn-form-label">Tipo</label>
-                    <select name="Tipo" class="fn-form-select">
-                        <option value="">Fincas y lotes</option>
-                        @foreach (TipoTerreno t in Enum.GetValues<TipoTerreno>())
-                        {
-                            <option value="@t" selected="@(Model.Tipo == t)">@(t == TipoTerreno.Finca ? "Solo fincas" : "Solo lotes")</option>
-                        }
-                    </select>
-                </div>
-                <div class="col-md-2">
-                    <label class="fn-form-label">Estado</label>
-                    <select name="Estado" class="fn-form-select">
-                        <option value="">Todos</option>
-                        @foreach (EstadoTerreno e in Enum.GetValues<EstadoTerreno>())
-                        {
-                            <option value="@e" selected="@(Model.Estado == e)">@Ui.EstadoTerrenoTexto(e)</option>
-                        }
-                    </select>
-                </div>
-                <div class="col-md-2 d-flex gap-2">
-                    <button type="submit" class="fn-btn fn-btn-primary flex-fill">Filtrar</button>
-                    @if (hayFiltrosActivos)
-                    {
-                        <a asp-action="Index" class="fn-btn fn-btn-outline" title="Quitar filtros">✕</a>
-                    }
-                </div>
-            </div>
-        </form>
-    </div>
-</div>
-
-<div class="fn-card">
-    <div class="fn-card-header d-flex justify-content-between align-items-center">
-        <h2 class="fn-card-title">Fincas y lotes registrados</h2>
-        <span class="fn-count">@Model.Paginacion.Total registro(s)</span>
-    </div>
-
-    @if (!Model.Resultados.Any())
+    @if (TempData["Ok"] is string ok)
     {
-        <div class="fn-empty">
-            <div class="fn-empty-title">
-                @(hayFiltrosActivos ? "No hay fincas ni lotes que coincidan con los filtros." : "Todavía no hay fincas registradas.")
-            </div>
-            <div class="fn-empty-text">Registra una finca y luego divídela en lotes.</div>
+        <p class="fn-v2-flash" role="status">@ok</p>
+    }
+    @if (TempData["Error"] is string error)
+    {
+        <p class="fn-v2-flash is-error" role="alert">@error</p>
+    }
+
+    @* Estados como pestañas de filtro, con su conteo *@
+    <nav class="fn-v2-chips" aria-label="Filtrar por estado">
+        <a class="fn-v2-chip @(Model.Estado is null ? "is-active" : "")" aria-current="@(Model.Estado is null ? "true" : null)"
+           asp-action="Index" asp-route-q="@Model.Q" asp-route-ubicacion="@Model.Ubicacion" asp-route-tipo="@Model.Tipo">
+            Todos <span class="fn-v2-chip-count fn-v2-num">@totalEstados</span>
+        </a>
+        @foreach (EstadoTerreno estado in Enum.GetValues<EstadoTerreno>())
+        {
+            var count = Model.Conteos.TryGetValue(estado, out var c) ? c : 0;
+            var activo = Model.Estado == estado;
+            <a class="fn-v2-chip @(activo ? "is-active" : "")" aria-current="@(activo ? "true" : null)"
+               asp-action="Index" asp-route-estado="@estado" asp-route-q="@Model.Q" asp-route-ubicacion="@Model.Ubicacion" asp-route-tipo="@Model.Tipo">
+                <span class="fn-v2-chip-dot @ClaseEstado(estado)" aria-hidden="true"></span>
+                @Ui.EstadoTerrenoTexto(estado) <span class="fn-v2-chip-count fn-v2-num">@count</span>
+            </a>
+        }
+    </nav>
+
+    <form method="get" asp-action="Index" class="fn-v2-toolbar" aria-label="Filtros">
+        @if (Model.Estado is not null)
+        {
+            <input type="hidden" name="Estado" value="@Model.Estado" />
+        }
+        <div class="fn-v2-field fn-v2-field-wide">
+            <label for="filtroQ" class="fn-v2-label">Buscar</label>
+            <input id="filtroQ" type="text" name="Q" value="@Model.Q" class="fn-v2-control" placeholder="Código o nombre" />
         </div>
-    }
-    else
-    {
-        <div class="fn-card-body">
-            <div class="fn-table-wrapper">
-                <table class="fn-table">
+        <div class="fn-v2-field">
+            <label for="filtroUbicacion" class="fn-v2-label">Ubicación</label>
+            <input id="filtroUbicacion" type="text" name="Ubicacion" value="@Model.Ubicacion" class="fn-v2-control" placeholder="Ej. Poás, La abuela" />
+        </div>
+        <div class="fn-v2-field">
+            <label for="filtroTipo" class="fn-v2-label">Tipo</label>
+            <select id="filtroTipo" name="Tipo" class="fn-v2-control">
+                <option value="">Fincas y lotes</option>
+                @foreach (TipoTerreno t in Enum.GetValues<TipoTerreno>())
+                {
+                    <option value="@t" selected="@(Model.Tipo == t)">@(t == TipoTerreno.Finca ? "Solo fincas" : "Solo lotes")</option>
+                }
+            </select>
+        </div>
+        <div class="fn-v2-toolbar-actions">
+            <button type="submit" class="fn-v2-btn fn-v2-btn-secondary">Filtrar</button>
+            @if (hayFiltrosActivos)
+            {
+                <a asp-action="Index" class="fn-v2-link">Limpiar filtros</a>
+            }
+        </div>
+    </form>
+
+    <section class="fn-v2-section" aria-labelledby="titulo-terrenos">
+        <div class="fn-v2-section-head">
+            <h2 id="titulo-terrenos" class="fn-v2-section-title">
+                @Model.Paginacion.Total @(Model.Paginacion.Total == 1 ? "registro" : "registros")
+                @if (hayFiltrosActivos)
+                {
+                    <span class="fn-v2-meta">con los filtros elegidos</span>
+                }
+            </h2>
+        </div>
+
+        @if (!Model.Resultados.Any())
+        {
+            <div class="fn-v2-empty">
+                <p class="fn-v2-empty-title">
+                    @(hayFiltrosActivos ? "No hay fincas ni lotes que coincidan con los filtros." : "Todavía no hay fincas registradas.")
+                </p>
+                <p class="fn-v2-empty-text">Registra una finca y luego divídela en lotes.</p>
+            </div>
+        }
+        else
+        {
+            <div class="fn-v2-table-wrap">
+                <table class="fn-v2-table">
                     <thead>
                         <tr>
-                            <th>Código</th>
-                            <th>Nombre</th>
-                            <th>Tipo</th>
-                            <th>Ubicación</th>
-                            <th>Área (ha)</th>
-                            <th>Estado</th>
-                            <th></th>
+                            <th scope="col">Código</th>
+                            <th scope="col">Nombre</th>
+                            <th scope="col">Tipo</th>
+                            <th scope="col">Ubicación</th>
+                            <th scope="col" class="fn-v2-right">Área (ha)</th>
+                            <th scope="col">Estado</th>
+                            <th scope="col"><span class="visually-hidden">Acciones</span></th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach (var t in Model.Resultados)
                         {
-                            <tr>
-                                <td>
-                                    @if (t.Tipo == TipoTerreno.Lote)
+                            var esLote = t.Tipo == TipoTerreno.Lote;
+                            <tr class="@(esLote ? "fn-v2-row-child" : "")">
+                                <td class="fn-v2-strong">
+                                    @if (esLote)
                                     {
-                                        <span class="text-muted me-1">↳</span>
+                                        <span class="fn-v2-indent" aria-hidden="true">↳</span>
                                     }
-                                    <strong>@t.Codigo</strong>
+                                    @t.Codigo
                                 </td>
                                 <td>
-                                    @t.Nombre
-                                    @if (t.Tipo == TipoTerreno.Lote && t.FincaPadre is not null)
+                                    <span class="fn-v2-strong">@t.Nombre</span>
+                                    @if (esLote && t.FincaPadre is not null)
                                     {
-                                        <div class="small text-muted">Finca: @t.FincaPadre</div>
+                                        <span class="fn-v2-sub">Finca: @t.FincaPadre</span>
                                     }
-                                    else if (t.Tipo == TipoTerreno.Finca)
+                                    else if (!esLote)
                                     {
-                                        <div class="small text-muted">@t.Lotes lote(s)</div>
+                                        <span class="fn-v2-sub">@t.Lotes @(t.Lotes == 1 ? "lote" : "lotes")</span>
                                     }
                                 </td>
-                                <td>
-                                    <span class="fn-badge @(t.Tipo == TipoTerreno.Finca ? "fn-badge-info" : "fn-badge-neutral")">@Ui.TipoTerrenoTexto(t.Tipo)</span>
-                                </td>
-                                <td>@(t.Ubicacion ?? "—")</td>
-                                <td>
+                                <td class="fn-v2-muted">@Ui.TipoTerrenoTexto(t.Tipo)</td>
+                                <td class="@(t.Ubicacion is null ? "fn-v2-muted" : "")">@(t.Ubicacion ?? "—")</td>
+                                <td class="fn-v2-right fn-v2-num">
                                     @t.AreaHectareas.ToString("N2")
-                                    @if (t.Tipo == TipoTerreno.Finca)
+                                    @if (!esLote)
                                     {
-                                        <div class="small text-muted">@t.AreaAsignada.ToString("N2") asignadas</div>
+                                        <span class="fn-v2-sub">@t.AreaAsignada.ToString("N2") asignadas</span>
                                     }
                                 </td>
-                                <td><span class="badge bg-@Ui.EstadoTerrenoColor(t.Estado)">@Ui.EstadoTerrenoTexto(t.Estado)</span></td>
-                                <td class="text-end">
-                                    <div class="d-flex gap-2 justify-content-end">
-                                        <a asp-action="Detalle" asp-route-id="@t.Id" class="fn-btn fn-btn-outline">Ver</a>
-                                        <a asp-action="Editar" asp-route-id="@t.Id" class="fn-btn fn-btn-outline">Editar</a>
-                                    </div>
+                                <td><span class="fn-v2-status @ClaseEstado(t.Estado)">@Ui.EstadoTerrenoTexto(t.Estado)</span></td>
+                                <td class="fn-v2-right fn-v2-nowrap">
+                                    <a asp-action="Detalle" asp-route-id="@t.Id" class="fn-v2-row-action" aria-label="Ver @t.Codigo">Ver</a>
+                                    <a asp-action="Editar" asp-route-id="@t.Id" class="fn-v2-row-action" aria-label="Editar @t.Codigo">Editar</a>
                                 </td>
                             </tr>
                         }
                     </tbody>
                 </table>
             </div>
-        </div>
-        <partial name="_Paginacion" model="Model.Paginacion" />
-    }
+            <partial name="_Paginacion" model="Model.Paginacion" />
+        }
+    </section>
 </div>
