@@ -2,6 +2,7 @@ using System.Globalization;
 using FincaNovaGestionLotes.Web.Areas.Finanzas.Models;
 using FincaNovaGestionLotes.Web.Data;
 using FincaNovaGestionLotes.Web.Filters;
+using FincaNovaGestionLotes.Web.Services.Reportes;
 using FincaNovaGestionLotes.Web.ViewSupport;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -14,15 +15,50 @@ namespace FincaNovaGestionLotes.Web.Areas.Finanzas.Controllers;
 public class ReporteFinancieroController : Controller
 {
     private readonly AppDbContext _db;
+    private readonly ReporteFinancieroExportService _export;
 
-    public ReporteFinancieroController(AppDbContext db)
+    public ReporteFinancieroController(AppDbContext db, ReporteFinancieroExportService export)
     {
         _db = db;
+        _export = export;
     }
 
     // HU-62: reporte consolidado de ingresos, egresos y balance, por período productivo y por mes.
     [HttpGet]
     public async Task<IActionResult> Index(ReporteFinancieroViewModel filtro)
+    {
+        await ConstruirAsync(filtro);
+        return View(filtro);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> ExportarPdf(ReporteFinancieroViewModel filtro)
+    {
+        await ConstruirAsync(filtro);
+        var bytes = _export.GenerarPdf(filtro, TextoPeriodo(filtro));
+        return File(bytes, "application/pdf",
+            $"reporte_financiero_{DateTime.Now:yyyyMMdd_HHmm}.pdf");
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> ExportarExcel(ReporteFinancieroViewModel filtro)
+    {
+        await ConstruirAsync(filtro);
+        var bytes = _export.GenerarExcel(filtro, TextoPeriodo(filtro));
+        return File(bytes,
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            $"reporte_financiero_{DateTime.Now:yyyyMMdd_HHmm}.xlsx");
+    }
+
+    private static string TextoPeriodo(ReporteFinancieroViewModel filtro)
+    {
+        if (!filtro.PeriodoProductivoId.HasValue) return "Todos los períodos";
+        var nombre = filtro.Periodos
+            .FirstOrDefault(p => p.Value == filtro.PeriodoProductivoId.Value.ToString())?.Text;
+        return $"Período: {nombre ?? filtro.PeriodoProductivoId.Value.ToString()}";
+    }
+
+    private async Task ConstruirAsync(ReporteFinancieroViewModel filtro)
     {
         var ventas = _db.Ventas.AsNoTracking().AsQueryable();
         var gastos = _db.Gastos.AsNoTracking().AsQueryable();
@@ -110,7 +146,5 @@ public class ReporteFinancieroController : Controller
             .OrderByDescending(p => p.Id)
             .Select(p => new SelectListItem { Value = p.Id.ToString(), Text = p.Nombre })
             .ToListAsync();
-
-        return View(filtro);
     }
 }
