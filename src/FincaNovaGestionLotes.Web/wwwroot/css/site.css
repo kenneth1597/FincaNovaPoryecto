@@ -6647,3 +6647,171 @@ button.fn-v2-row-action {
 .fn-v2-table-wrap {
     position: relative;
 }
+
+/* =========================================================
+   AJUSTES DE LECTURA: MENÚ MÁS GRANDE Y FORMULARIOS CENTRADOS
+   ========================================================= */
+/* Columna de módulos (izquierda) */
+.fn-rail-label {
+    font-size: 13px;
+}
+
+/* Barra de páginas del módulo (arriba) */
+.fn-modbar-title {
+    font-size: 17px;
+}
+
+.fn-tab {
+    font-size: 16px;
+}
+
+/* Menú del celular */
+@media (max-width: 991px) {
+    .fn-rail-label {
+        font-size: 13.5px;
+    }
+
+    .fn-rail-page {
+        font-size: 16px;
+    }
+}
+
+/* Páginas de crear/editar: encabezado y formulario en una columna centrada */
+.fn-v2:has(> form.fn-v2-form) {
+    max-width: 920px;
+    margin-inline: auto;
+}
+
+.fn-v2:has(> form.fn-v2-form-narrow) {
+    max-width: 640px;
+}
+
+/* =========================================================
+   RENDIMIENTO POR LOTE
+   ========================================================= */
+.fn-v2 {
+    --v2-yield-1: #D4572A; /* cereza */
+    --v2-yield-2: #DB8B1F; /* pergamino / secado */
+    --v2-yield-3: #6E3B1C; /* procesado */
+}
+
+.fn-v2-yield-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 14px;
+    color: var(--v2-muted);
+}
+
+    .fn-v2-yield-legend li {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+.fn-v2-yield-key {
+    width: 14px;
+    height: 14px;
+    border-radius: 3px;
+}
+
+.fn-v2-yield {
+    margin: 0;
+    padding: 4px 24px;
+    list-style: none;
+    background: var(--v2-surface);
+    border: 1px solid var(--v2-line);
+    border-radius: var(--v2-radius);
+}
+
+.fn-v2-yield-row {
+    display: grid;
+    grid-template-columns: minmax(140px, 200px) minmax(0, 1fr) 150px;
+    align-items: center;
+    gap: 20px;
+    padding: 16px 0;
+}
+
+    .fn-v2-yield-row + .fn-v2-yield-row {
+        border-top: 1px solid var(--v2-line-soft);
+    }
+
+.fn-v2-yield-bars {
+    display: grid;
+    gap: 6px;
+}
+
+.fn-v2-yield-bar {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr) 128px;
+    align-items: center;
+    gap: 12px;
+}
+
+.fn-v2-yield-label {
+    font-size: 14px;
+    color: var(--v2-muted);
+}
+
+.fn-v2-yield-track {
+    display: block;
+    height: 12px;
+    border-radius: 4px;
+    background: var(--v2-bar-track);
+    overflow: hidden;
+}
+
+.fn-v2-yield-fill {
+    display: block;
+    height: 100%;
+    border-radius: 4px;
+}
+
+.fn-v2-yield-value {
+    text-align: right;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--v2-ink);
+}
+
+.is-recolectado { background: var(--v2-yield-1); }
+.is-secado { background: var(--v2-yield-2); }
+.is-procesado { background: var(--v2-yield-3); }
+
+.fn-v2-yield-pct {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+}
+
+.fn-v2-yield-pct-value {
+    color: var(--v2-ink);
+    font-size: 28px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+}
+
+@media (max-width: 760px) {
+    .fn-v2-yield {
+        padding: 4px 16px;
+    }
+
+    .fn-v2-yield-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 12px;
+    }
+
+    .fn-v2-yield-bars {
+        grid-column: 1 / -1;
+        grid-row: 2;
+    }
+
+    .fn-v2-yield-bar {
+        grid-template-columns: 84px minmax(0, 1fr) 112px;
+        gap: 8px;
+    }
+}
