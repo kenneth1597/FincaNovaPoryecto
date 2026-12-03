@@ -2,79 +2,102 @@
 
 @{
     ViewData["Title"] = "Recolecciones";
+    var totalCajuelas = Model.Sum(r => r.Cajuelas);
+    var totalKg = Model.Sum(r => r.PesoEstimadoKg);
 }
 
-<div class="fn-page-header">
-    <div>
-        <h1 class="fn-page-title">Control de recolecciones</h1>
-        <p class="fn-page-subtitle">
-            Producción diaria en cajuelas por colaborador y lote, con el peso estimado en kilogramos.
-        </p>
-    </div>
-    <div class="d-flex flex-wrap gap-2">
-        <a asp-action="ConsultaPeriodo" class="fn-btn fn-btn-outline">Total por período</a>
-        <a asp-action="CalcularPagos" class="fn-btn fn-btn-outline">Calcular pago a trabajadores</a>
-        <a asp-action="Crear" class="fn-btn fn-btn-primary">+ Registrar recolección</a>
-    </div>
-</div>
-
-@if (TempData["Ok"] is string ok)
-{
-    <div class="alert alert-success border-0 shadow-sm">@ok</div>
+@functions {
+    static string Iniciales(string? nombre) => string.Concat((nombre ?? "")
+        .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+        .Take(2)
+        .Select(p => char.ToUpper(p[0])));
 }
 
-<div class="fn-card">
-    <div class="fn-card-header d-flex justify-content-between align-items-center">
-        <h2 class="fn-card-title">Historial de recolecciones</h2>
-        <span class="fn-count">@Model.Count() registro(s)</span>
-    </div>
+<div class="fn-v2">
 
-    @if (!Model.Any())
-    {
-        <div class="fn-empty">
-            <div class="fn-empty-title">No hay recolecciones registradas.</div>
-            <div class="fn-empty-text">Registra la primera recolección para empezar a llevar la producción diaria.</div>
+    <header class="fn-v2-header fn-v2-header-split">
+        <div>
+            <h1 class="fn-v2-title">Control de recolecciones</h1>
+            <p class="fn-v2-subtitle">Producción diaria en cajuelas por colaborador y lote, con el peso estimado en kilogramos.</p>
         </div>
-    }
-    else
+        <div class="fn-v2-header-actions">
+            <a asp-action="ConsultaPeriodo" class="fn-v2-btn fn-v2-btn-secondary">Total por período</a>
+            <a asp-action="CalcularPagos" class="fn-v2-btn fn-v2-btn-secondary">Calcular pago a trabajadores</a>
+            <a asp-action="Crear" class="fn-v2-btn fn-v2-btn-primary">
+                <svg class="fn-v2-btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                Registrar recolección
+            </a>
+        </div>
+    </header>
+
+    @if (TempData["Ok"] is string ok)
     {
-        <div class="fn-card-body">
-            <div class="fn-table-wrapper">
-                <table class="fn-table">
+        <p class="fn-v2-flash" role="status">@ok</p>
+    }
+
+    <section class="fn-v2-section" aria-labelledby="titulo-recolecciones">
+        <div class="fn-v2-section-head">
+            <h2 id="titulo-recolecciones" class="fn-v2-section-title">
+                @Model.Count() @(Model.Count() == 1 ? "recolección" : "recolecciones")
+            </h2>
+            @if (Model.Any())
+            {
+                <span class="fn-v2-total">
+                    <span class="fn-v2-meta">En total</span>
+                    <strong class="fn-v2-num">@totalCajuelas.ToString("N2") cajuelas</strong>
+                    <span class="fn-v2-meta">· @totalKg.ToString("N0") kg estimados</span>
+                </span>
+            }
+        </div>
+
+        @if (!Model.Any())
+        {
+            <div class="fn-v2-empty">
+                <p class="fn-v2-empty-title">No hay recolecciones registradas.</p>
+                <p class="fn-v2-empty-text">Registra la primera recolección para empezar a llevar la producción diaria.</p>
+            </div>
+        }
+        else
+        {
+            <div class="fn-v2-table-wrap">
+                <table class="fn-v2-table">
                     <thead>
                         <tr>
-                            <th>Fecha</th>
-                            <th>Colaborador</th>
-                            <th>Lote</th>
-                            <th>Período</th>
-                            <th class="text-end">Cajuelas</th>
-                            <th class="text-end">Peso estimado</th>
-                            <th>Registrado por</th>
-                            <th></th>
+                            <th scope="col">Fecha</th>
+                            <th scope="col">Colaborador</th>
+                            <th scope="col">Lote</th>
+                            <th scope="col">Período</th>
+                            <th scope="col" class="fn-v2-right">Cajuelas</th>
+                            <th scope="col" class="fn-v2-right">Peso estimado</th>
+                            <th scope="col">Registrado por</th>
+                            <th scope="col"><span class="visually-hidden">Acciones</span></th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach (var item in Model)
                         {
                             <tr>
-                                <td>@item.Fecha.ToString("dd/MM/yyyy")</td>
-                                <td class="fw-bold">@item.Colaborador?.Nombre</td>
+                                <td class="fn-v2-num fn-v2-muted">@item.Fecha.ToString("dd/MM/yyyy")</td>
+                                <td>
+                                    <span class="fn-v2-person">
+                                        <span class="fn-v2-avatar" aria-hidden="true">@Iniciales(item.Colaborador?.Nombre)</span>
+                                        <span class="fn-v2-strong">@item.Colaborador?.Nombre</span>
+                                    </span>
+                                </td>
                                 <td>@item.Terreno?.Nombre</td>
-                                <td>@item.PeriodoProductivo?.Nombre</td>
-                                <td class="text-end">@item.Cajuelas.ToString("N2")</td>
-                                <td class="text-end fw-bold">@item.PesoEstimadoKg.ToString("N2") kg</td>
-                                <td>@(item.RegistradoPor ?? "—")</td>
-                                <td class="text-end">
-                                    <div class="d-flex gap-2 justify-content-end">
-                                        <a asp-action="Editar" asp-route-id="@item.Id" class="fn-btn fn-btn-outline">Editar</a>
-                                        <a asp-action="Eliminar" asp-route-id="@item.Id" class="fn-btn fn-btn-outline">Eliminar</a>
-                                    </div>
+                                <td class="fn-v2-muted">@item.PeriodoProductivo?.Nombre</td>
+                                <td class="fn-v2-right fn-v2-num fn-v2-strong">@item.Cajuelas.ToString("N2")</td>
+                                <td class="fn-v2-right fn-v2-num">@item.PesoEstimadoKg.ToString("N2") kg</td>
+                                <td class="@(item.RegistradoPor is null ? "fn-v2-muted" : "")">@(item.RegistradoPor ?? "—")</td>
+                                <td class="fn-v2-right fn-v2-nowrap">
+                                    <a asp-action="Editar" asp-route-id="@item.Id" class="fn-v2-row-action">Editar</a>
+                                    <a asp-action="Eliminar" asp-route-id="@item.Id" class="fn-v2-row-action is-danger">Eliminar</a>
                                 </td>
                             </tr>
                         }
                     </tbody>
                 </table>
             </div>
-        </div>
-    }
+        }
+    </section>
 </div>

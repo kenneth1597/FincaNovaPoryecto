@@ -4,172 +4,170 @@
     ViewData["Title"] = "Inventario de insumos";
 }
 
-<div class="fn-page-header">
-    <div>
-        <h1 class="fn-page-title">
-            <span class="fn-page-title-icon">
-                <svg viewBox="0 0 24 24">
-                    <path d="M3 7l9-4 9 4-9 4-9-4Z" />
-                    <path d="M3 7v10l9 4 9-4V7" />
-                    <path d="M12 11v10" />
-                </svg>
-            </span>
-            Inventario de insumos
-        </h1>
-        <p class="fn-page-subtitle">
-            Existencias actuales de fertilizantes, químicos y herramientas antes de programar una labor.
-        </p>
-    </div>
+<div class="fn-v2">
 
-    @if (Model.EsAdmin)
-    {
-        <a asp-action="Ingreso" class="fn-btn fn-btn-primary">+ Registrar ingreso</a>
-    }
-</div>
-
-@if (TempData["Ok"] is string ok)
-{
-    <div class="alert alert-success border-0 shadow-sm">@ok</div>
-}
-@if (TempData["Error"] is string error)
-{
-    <div class="alert alert-danger border-0 shadow-sm">@error</div>
-}
-
-@if (Model.AlertasActivas > 0)
-{
-    <div class="alert alert-danger border-0 shadow-sm d-flex justify-content-between align-items-center">
-        <span>
-            <strong>⚠ @Model.AlertasActivas insumo(s)</strong> están en el stock mínimo o por debajo.
-        </span>
+    <header class="fn-v2-header fn-v2-header-split">
+        <div>
+            <h1 class="fn-v2-title">Inventario de insumos</h1>
+            <p class="fn-v2-subtitle">Existencias actuales de fertilizantes, químicos y herramientas antes de programar una labor.</p>
+        </div>
         @if (Model.EsAdmin)
         {
-            <a asp-action="Alertas" class="fn-btn fn-btn-outline">Ver alertas</a>
+            <a asp-action="Ingreso" class="fn-v2-btn fn-v2-btn-primary">
+                <svg class="fn-v2-btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                Registrar ingreso
+            </a>
         }
-    </div>
-}
+    </header>
 
-<div class="fn-card">
-    <div class="fn-card-body">
-        <form method="get" asp-action="Index" id="filtroInsumos">
-            <div class="row g-3 align-items-end">
-                <div class="col-md-5">
-                    <label class="fn-form-label" for="buscarInsumo">Buscar</label>
-                    <input type="search" id="buscarInsumo" name="Q" value="@Model.Q" class="fn-form-control"
-                           placeholder="Escribe parte del nombre, ej. Phon..." autocomplete="off" />
-                </div>
-                <div class="col-md-3">
-                    <label class="fn-form-label">Tipo</label>
-                    <select name="CategoriaId" class="fn-form-select">
-                        <option value="">Todos los tipos</option>
-                        @foreach (var c in Model.Categorias)
-                        {
-                            <option value="@c.Id" selected="@(Model.CategoriaId == c.Id)">@c.Texto</option>
-                        }
-                    </select>
-                </div>
-                <div class="col-md-2">
-                    <label class="fn-form-label">Estado</label>
-                    <select name="Estado" class="fn-form-select">
-                        <option value="Activos" selected="@(Model.Estado == "Activos")">Activos</option>
-                        <option value="Inactivos" selected="@(Model.Estado == "Inactivos")">Inactivos</option>
-                        <option value="Todos" selected="@(Model.Estado == "Todos")">Todos</option>
-                    </select>
-                </div>
-                <div class="col-md-2">
-                    <div class="form-check mb-2">
-                        <input class="form-check-input" type="checkbox" name="SoloBajoMinimo" value="true"
-                               id="soloBajoMinimo" checked="@Model.SoloBajoMinimo" />
-                        <label class="form-check-label" for="soloBajoMinimo">Solo bajo mínimo</label>
-                    </div>
-                </div>
-            </div>
-        </form>
-    </div>
-</div>
+    @if (TempData["Ok"] is string ok)
+    {
+        <p class="fn-v2-flash" role="status">@ok</p>
+    }
+    @if (TempData["Error"] is string error)
+    {
+        <p class="fn-v2-flash is-error" role="alert">@error</p>
+    }
 
-<div id="resultadosInsumos">
-    <div class="fn-card">
-        <div class="fn-card-header d-flex justify-content-between align-items-center">
-            <h2 class="fn-card-title">Existencias</h2>
-            <span class="fn-count">@Model.Paginacion.Total insumo(s)</span>
+    @if (Model.AlertasActivas > 0)
+    {
+        <p class="fn-v2-note fn-v2-note-bad" role="alert">
+            <span><strong>@Model.AlertasActivas @(Model.AlertasActivas == 1 ? "insumo está" : "insumos están")</strong> en el stock mínimo o por debajo.</span>
+            @if (Model.EsAdmin)
+            {
+                <a asp-action="Alertas" class="fn-v2-link">Ver alertas</a>
+            }
+        </p>
+    }
+
+    @* Los identificadores de este formulario y de los resultados los usa el filtrado en vivo (HU-23). *@
+    <form method="get" asp-action="Index" id="filtroInsumos" class="fn-v2-toolbar" aria-label="Filtros">
+        <div class="fn-v2-field fn-v2-field-wide">
+            <label class="fn-v2-label" for="buscarInsumo">Buscar</label>
+            <input type="search" id="buscarInsumo" name="Q" value="@Model.Q" class="fn-v2-control"
+                   placeholder="Escribe parte del nombre, ej. Phon" autocomplete="off" />
         </div>
+        <div class="fn-v2-field">
+            <label class="fn-v2-label" for="filtroCategoria">Tipo</label>
+            <select id="filtroCategoria" name="CategoriaId" class="fn-v2-control">
+                <option value="">Todos los tipos</option>
+                @foreach (var c in Model.Categorias)
+                {
+                    <option value="@c.Id" selected="@(Model.CategoriaId == c.Id)">@c.Texto</option>
+                }
+            </select>
+        </div>
+        <div class="fn-v2-field">
+            <label class="fn-v2-label" for="filtroEstado">Estado</label>
+            <select id="filtroEstado" name="Estado" class="fn-v2-control">
+                <option value="Activos" selected="@(Model.Estado == "Activos")">Activos</option>
+                <option value="Inactivos" selected="@(Model.Estado == "Inactivos")">Inactivos</option>
+                <option value="Todos" selected="@(Model.Estado == "Todos")">Todos</option>
+            </select>
+        </div>
+        <label class="fn-v2-check fn-v2-check-inline">
+            <input type="checkbox" name="SoloBajoMinimo" value="true" id="soloBajoMinimo" checked="@Model.SoloBajoMinimo" />
+            Solo bajo mínimo
+        </label>
+    </form>
 
-        @if (!Model.Resultados.Any())
-        {
-            <div class="fn-empty">
-                <div class="fn-empty-title">No se encontraron insumos.</div>
-                <div class="fn-empty-text">
-                    @(string.IsNullOrWhiteSpace(Model.Q)
-                        ? "Registra el primer ingreso para empezar a controlar las existencias."
-                        : $"Ningún insumo coincide con «{Model.Q}».")
-                </div>
+    <div id="resultadosInsumos">
+        <section class="fn-v2-section" aria-labelledby="titulo-existencias">
+            <div class="fn-v2-section-head">
+                <h2 id="titulo-existencias" class="fn-v2-section-title">
+                    Existencias
+                    <span class="fn-v2-meta">@Model.Paginacion.Total @(Model.Paginacion.Total == 1 ? "insumo" : "insumos")</span>
+                </h2>
             </div>
-        }
-        else
-        {
-            <div class="fn-card-body">
-                <div class="fn-table-wrapper">
-                    <table class="fn-table">
+
+            @if (!Model.Resultados.Any())
+            {
+                <div class="fn-v2-empty">
+                    <p class="fn-v2-empty-title">No se encontraron insumos.</p>
+                    <p class="fn-v2-empty-text">
+                        @(string.IsNullOrWhiteSpace(Model.Q)
+                            ? "Registra el primer ingreso para empezar a controlar las existencias."
+                            : $"Ningún insumo coincide con «{Model.Q}».")
+                    </p>
+                </div>
+            }
+            else
+            {
+                <div class="fn-v2-table-wrap">
+                    <table class="fn-v2-table">
                         <thead>
                             <tr>
-                                <th>Insumo</th>
-                                <th>Tipo</th>
-                                <th class="text-end">Existencias</th>
-                                <th class="text-end">Mínimo</th>
-                                <th>Próximo vencimiento</th>
-                                <th>Estado</th>
-                                <th></th>
+                                <th scope="col">Insumo</th>
+                                <th scope="col">Tipo</th>
+                                <th scope="col" class="fn-v2-right">Existencias</th>
+                                <th scope="col">Nivel</th>
+                                <th scope="col" class="fn-v2-right">Mínimo</th>
+                                <th scope="col">Próximo vencimiento</th>
+                                <th scope="col">Estado</th>
+                                <th scope="col"><span class="visually-hidden">Acciones</span></th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach (var i in Model.Resultados)
                             {
+                                // Medidor: existencias contra el doble del mínimo (lleno = el doble o más).
+                                var tope = i.StockMinimo > 0 ? i.StockMinimo * 2 : 0m;
+                                var nivel = tope > 0 ? Math.Min(100, i.StockActual / tope * 100) : 0m;
                                 <tr class="@(i.BajoMinimo ? "fn-fila-alerta" : "")">
                                     <td>
-                                        <a asp-action="Detalle" asp-route-id="@i.Id" class="fw-bold text-decoration-none">@i.Nombre</a>
+                                        <a asp-action="Detalle" asp-route-id="@i.Id" class="fn-v2-name-link">@i.Nombre</a>
                                         @if (i.BajoMinimo)
                                         {
-                                            <div class="small fn-texto-alerta" title="El stock está en el mínimo o por debajo">
-                                                ⚠ Alerta: Stock por debajo del mínimo crítico
-                                            </div>
+                                            <span class="fn-v2-sub fn-v2-alert-text" title="El stock está en el mínimo o por debajo">Alerta: stock por debajo del mínimo crítico</span>
                                         }
                                     </td>
-                                    <td>@i.Categoria</td>
-                                    <td class="text-end fw-bold">@Ui.CantidadConUnidad(i.StockActual, i.Unidad)</td>
-                                    <td class="text-end">@(i.StockMinimo > 0 ? Ui.CantidadConUnidad(i.StockMinimo, i.Unidad) : "—")</td>
-                                    <td>@(i.ProximoVencimiento?.ToString("dd/MM/yyyy") ?? "—")</td>
+                                    <td class="fn-v2-muted">@i.Categoria</td>
+                                    <td class="fn-v2-right fn-v2-num fn-v2-strong">@Ui.CantidadConUnidad(i.StockActual, i.Unidad)</td>
                                     <td>
-                                        @if (!i.Activo)
+                                        @if (tope > 0)
                                         {
-                                            <span class="fn-badge fn-badge-neutral">Inactivo</span>
-                                        }
-                                        else if (i.BajoMinimo)
-                                        {
-                                            <span class="fn-badge fn-badge-danger">Bajo mínimo</span>
+                                            <span class="fn-v2-meter @(i.BajoMinimo ? "is-low" : "")" role="img"
+                                                  aria-label="Existencias al @nivel.ToString("0")% del doble del mínimo">
+                                                <span style="width: @nivel.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%"></span>
+                                                <i class="fn-v2-meter-min" aria-hidden="true"></i>
+                                            </span>
                                         }
                                         else
                                         {
-                                            <span class="fn-badge fn-badge-success">Disponible</span>
+                                            <span class="fn-v2-muted">Sin mínimo</span>
                                         }
                                     </td>
-                                    <td class="text-end">
-                                        <div class="d-flex gap-2 justify-content-end">
-                                            <a asp-action="Detalle" asp-route-id="@i.Id" class="fn-btn fn-btn-outline">Movimientos</a>
-                                            @if (Model.EsAdmin && i.Activo)
-                                            {
-                                                <a asp-action="Ingreso" asp-route-insumoId="@i.Id" class="fn-btn fn-btn-outline">Ingreso</a>
-                                            }
-                                        </div>
+                                    <td class="fn-v2-right fn-v2-num fn-v2-muted">@(i.StockMinimo > 0 ? Ui.CantidadConUnidad(i.StockMinimo, i.Unidad) : "—")</td>
+                                    <td class="fn-v2-num @(i.ProximoVencimiento is null ? "fn-v2-muted" : "")">@(i.ProximoVencimiento?.ToString("dd/MM/yyyy") ?? "—")</td>
+                                    <td>
+                                        @if (!i.Activo)
+                                        {
+                                            <span class="fn-v2-status fn-v2-status-neutral">Inactivo</span>
+                                        }
+                                        else if (i.BajoMinimo)
+                                        {
+                                            <span class="fn-v2-status fn-v2-status-bad">Bajo mínimo</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="fn-v2-status fn-v2-status-good">Disponible</span>
+                                        }
+                                    </td>
+                                    <td class="fn-v2-right fn-v2-nowrap">
+                                        <a asp-action="Detalle" asp-route-id="@i.Id" class="fn-v2-row-action">Movimientos</a>
+                                        @if (Model.EsAdmin && i.Activo)
+                                        {
+                                            <a asp-action="Ingreso" asp-route-insumoId="@i.Id" class="fn-v2-row-action @(i.BajoMinimo ? "is-accent" : "")">Ingreso</a>
+                                        }
                                     </td>
                                 </tr>
                             }
                         </tbody>
                     </table>
                 </div>
-            </div>
-            <partial name="_Paginacion" model="Model.Paginacion" />
-        }
+                <partial name="_Paginacion" model="Model.Paginacion" />
+            }
+        </section>
     </div>
 </div>
 
