@@ -2,292 +2,144 @@
 
 @{
     ViewData["Title"] = "Bitácora";
+    var paginacion = (PaginaInfo)ViewBag.Paginacion;
+    var cr = new System.Globalization.CultureInfo("es-CR");
+    var hayFiltros = !string.IsNullOrEmpty(ViewBag.Entidad as string) || !string.IsNullOrEmpty(ViewBag.Usuario as string)
+                     || !string.IsNullOrEmpty(ViewBag.Desde as string) || !string.IsNullOrEmpty(ViewBag.Hasta as string);
+    DateTime? diaAnterior = null;
 }
 
-<div class="fn-page-header">
-
-    <div>
-
-        <h1 class="fn-page-title">
-
-            <span class="fn-page-title-icon">
-                <svg viewBox="0 0 24 24">
-                    <rect x="5" y="3" width="14" height="18" rx="2" />
-                    <path d="M9 8h6M9 12h6M9 16h4" />
-                </svg>
-            </span>
-
-            Bitácora del sistema
-
-        </h1>
-
-        <p class="fn-page-subtitle">
-            Historial de acciones realizadas dentro del sistema.
-        </p>
-
-    </div>
-
-</div>
-
-
-<!-- FILTROS -->
-
-<div class="fn-card">
-
-    <div class="fn-card-header">
-
-        <h2 class="fn-card-title fn-filter-title">
-
-            <span class="fn-filter-icon">
-                <svg viewBox="0 0 24 24">
-                    <path d="M4 5h16l-6 7v5l-4 2v-7L4 5Z" />
-                </svg>
-            </span>
-
-            Filtros de búsqueda
-
-        </h2>
-
-    </div>
-
-    <div class="fn-card-body">
-
-        <form method="get"
-              asp-action="Index">
-
-            <div class="row g-3">
-
-                <div class="col-md-3">
-
-                    <label class="fn-form-label">
-                        Entidad
-                    </label>
-
-                    <input type="text"
-                           name="entidad"
-                           value="@ViewBag.Entidad"
-                           class="fn-form-control"
-                           placeholder="Ej. Lote" />
-
-                </div>
-
-
-                <div class="col-md-3">
-
-                    <label class="fn-form-label">
-                        Usuario
-                    </label>
-
-                    <input type="text"
-                           name="usuario"
-                           value="@ViewBag.Usuario"
-                           class="fn-form-control"
-                           placeholder="Buscar usuario" />
-
-                </div>
-
-
-                <div class="col-md-2">
-
-                    <label class="fn-form-label">
-                        Desde
-                    </label>
-
-                    <input type="date"
-                           name="desde"
-                           value="@ViewBag.Desde"
-                           class="fn-form-control" />
-
-                </div>
-
-
-                <div class="col-md-2">
-
-                    <label class="fn-form-label">
-                        Hasta
-                    </label>
-
-                    <input type="date"
-                           name="hasta"
-                           value="@ViewBag.Hasta"
-                           class="fn-form-control" />
-
-                </div>
-
-
-                <div class="col-md-2 d-flex align-items-end gap-2">
-
-                    <button type="submit"
-                            class="fn-btn fn-btn-primary">
-                        Filtrar
-                    </button>
-
-                    <a asp-action="Index"
-                       class="fn-btn fn-btn-outline">
-                        Limpiar
-                    </a>
-
-                </div>
-
-            </div>
-
-        </form>
-
-    </div>
-
-</div>
-
-
-<!-- REGISTROS -->
-
-<div class="fn-card">
-
-    <div class="fn-card-header d-flex justify-content-between align-items-center">
-
-        <h2 class="fn-card-title">
-            Actividad registrada
-        </h2>
-
-        <span class="fn-count">
-            @Model.Count() registro(s)
-        </span>
-
-    </div>
-
-
-    @if (!Model.Any())
+@functions {
+    static (string Texto, string Clase) Accion(AccionAuditoria a) => a switch
     {
-        <div class="fn-empty">
+        AccionAuditoria.Crear => ("Creó", "fn-v2-status-good"),
+        AccionAuditoria.Modificar => ("Modificó", "fn-v2-status-info"),
+        AccionAuditoria.Inactivar => ("Inactivó", "fn-v2-status-warn"),
+        AccionAuditoria.Eliminar => ("Eliminó", "fn-v2-status-bad"),
+        _ => (a.ToString(), "fn-v2-status-neutral")
+    };
 
-            <div class="fn-empty-title">
-                No existen registros en la bitácora.
-            </div>
-
-            <div class="fn-empty-text">
-                Las acciones realizadas aparecerán aquí.
-            </div>
-
-        </div>
+    static string Dia(DateTime fecha, System.Globalization.CultureInfo cr)
+    {
+        if (fecha.Date == DateTime.Today) return "Hoy";
+        if (fecha.Date == DateTime.Today.AddDays(-1)) return "Ayer";
+        var texto = fecha.ToString("dddd d 'de' MMMM 'de' yyyy", cr);
+        return char.ToUpper(texto[0]) + texto[1..];
     }
-    else
-    {
+}
 
-        <div class="fn-card-body">
+<div class="fn-v2">
 
-            <div class="fn-table-wrapper">
+    <header class="fn-v2-header">
+        <h1 class="fn-v2-title">Bitácora del sistema</h1>
+        <p class="fn-v2-subtitle">Historial de las acciones críticas: quién hizo qué, desde dónde y cuándo. Es de solo lectura: los registros no se pueden editar ni borrar.</p>
+    </header>
 
-                <table class="fn-table">
+    <form method="get" asp-action="Index" class="fn-v2-toolbar" aria-label="Filtros">
+        <div class="fn-v2-field">
+            <label for="filtroEntidad" class="fn-v2-label">Entidad</label>
+            <input id="filtroEntidad" type="text" name="entidad" value="@ViewBag.Entidad" class="fn-v2-control" placeholder="Ej. Usuario, Gasto, Terreno" />
+        </div>
+        <div class="fn-v2-field">
+            <label for="filtroUsuario" class="fn-v2-label">Usuario</label>
+            <input id="filtroUsuario" type="text" name="usuario" value="@ViewBag.Usuario" class="fn-v2-control" placeholder="Nombre del usuario" />
+        </div>
+        <div class="fn-v2-field">
+            <label for="filtroDesde" class="fn-v2-label">Desde</label>
+            <input id="filtroDesde" type="date" name="desde" value="@ViewBag.Desde" class="fn-v2-control" />
+        </div>
+        <div class="fn-v2-field">
+            <label for="filtroHasta" class="fn-v2-label">Hasta</label>
+            <input id="filtroHasta" type="date" name="hasta" value="@ViewBag.Hasta" class="fn-v2-control" />
+        </div>
+        <div class="fn-v2-toolbar-actions">
+            <button type="submit" class="fn-v2-btn fn-v2-btn-secondary">Filtrar</button>
+            @if (hayFiltros)
+            {
+                <a asp-action="Index" class="fn-v2-link">Limpiar filtros</a>
+            }
+        </div>
+    </form>
 
+    <section class="fn-v2-section" aria-labelledby="titulo-actividad">
+        <div class="fn-v2-section-head">
+            <h2 id="titulo-actividad" class="fn-v2-section-title">
+                Actividad registrada
+                <span class="fn-v2-meta">@paginacion.Total @(paginacion.Total == 1 ? "registro" : "registros")</span>
+            </h2>
+        </div>
+
+        @if (!Model.Any())
+        {
+            <div class="fn-v2-empty">
+                <p class="fn-v2-empty-title">No hay registros en la bitácora.</p>
+                <p class="fn-v2-empty-text">Las acciones que se hagan en el sistema aparecerán aquí.</p>
+            </div>
+        }
+        else
+        {
+            <div class="fn-v2-table-wrap">
+                <table class="fn-v2-table fn-tabla-bitacora">
                     <thead>
-
                         <tr>
-                            <th>Fecha</th>
-                            <th>Usuario</th>
-                            <th>Acción</th>
-                            <th>Entidad</th>
-                            <th>ID</th>
-                            <th>Descripción</th>
+                            <th scope="col">Hora</th>
+                            <th scope="col">Usuario</th>
+                            <th scope="col">Acción</th>
+                            <th scope="col">Registro</th>
+                            <th scope="col">Descripción</th>
                         </tr>
-
                     </thead>
-
                     <tbody>
-
                         @foreach (var registro in Model)
                         {
+                            var local = registro.FechaHora.ToLocalTime();
+                            if (diaAnterior != local.Date)
+                            {
+                                diaAnterior = local.Date;
+                                <tr class="fn-v2-group">
+                                    <th scope="colgroup" colspan="5">@Dia(local, cr)</th>
+                                </tr>
+                            }
+                            var accion = Accion(registro.Accion);
                             <tr>
-
+                                <td class="fn-v2-num fn-v2-muted">@local.ToString("HH:mm:ss")</td>
                                 <td>
-                                    @registro.FechaHora.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                                    <span class="@(string.IsNullOrWhiteSpace(registro.Usuario) ? "fn-v2-muted" : "fn-v2-strong")">@(string.IsNullOrWhiteSpace(registro.Usuario) ? "Sistema" : registro.Usuario)</span>
+                                    <div class="fn-bitacora-meta">@(registro.UsuarioId is int uid ? $"ID {uid} · " : "")IP @(registro.DireccionIp ?? "—")</div>
                                 </td>
-
+                                <td><span class="fn-v2-status @accion.Clase">@accion.Texto</span></td>
                                 <td>
-
-                                    @if (string.IsNullOrWhiteSpace(registro.Usuario))
+                                    <span class="fn-v2-strong">@registro.Entidad</span>
+                                    @if (!string.IsNullOrEmpty(registro.EntidadId))
                                     {
-                                        <span class="text-muted">
-                                            Sistema
-                                        </span>
+                                        <span class="fn-v2-muted fn-v2-num"> #@registro.EntidadId</span>
                                     }
-                                    else
+                                    <div class="fn-bitacora-meta">@(registro.Modulo ?? "—")</div>
+                                </td>
+                                <td>
+                                    <div class="fn-v2-clamp" title="@registro.Descripcion">@registro.Descripcion</div>
+                                    @if (!string.IsNullOrEmpty(registro.ValorAnterior) || !string.IsNullOrEmpty(registro.ValorNuevo))
                                     {
-                                        @registro.Usuario
+                                        <dl class="fn-bitacora-cambio">
+                                            @if (!string.IsNullOrEmpty(registro.ValorAnterior))
+                                            {
+                                                <dt>Antes</dt>
+                                                <dd>@registro.ValorAnterior</dd>
+                                            }
+                                            @if (!string.IsNullOrEmpty(registro.ValorNuevo))
+                                            {
+                                                <dt>Después</dt>
+                                                <dd>@registro.ValorNuevo</dd>
+                                            }
+                                        </dl>
                                     }
-
                                 </td>
-
-                                <td>
-
-                                    @switch (registro.Accion)
-                                    {
-                                        case AccionAuditoria.Crear:
-
-                                            <span class="fn-badge fn-badge-success">
-                                                Crear
-                                            </span>
-
-                                            break;
-
-                                        case AccionAuditoria.Modificar:
-
-                                            <span class="fn-badge fn-badge-info">
-                                                Modificar
-                                            </span>
-
-                                            break;
-
-                                        case AccionAuditoria.Inactivar:
-
-                                            <span class="fn-badge fn-badge-warning">
-                                                Inactivar
-                                            </span>
-
-                                            break;
-
-                                        case AccionAuditoria.Eliminar:
-
-                                            <span class="fn-badge fn-badge-danger">
-                                                Eliminar
-                                            </span>
-
-                                            break;
-
-                                        default:
-
-                                            <span class="fn-badge fn-badge-neutral">
-                                                @registro.Accion
-                                            </span>
-
-                                            break;
-                                    }
-
-                                </td>
-
-                                <td>
-                                    <strong>
-                                        @registro.Entidad
-                                    </strong>
-                                </td>
-
-                                <td>
-                                    @registro.EntidadId
-                                </td>
-
-                                <td>
-                                    @registro.Descripcion
-                                </td>
-
                             </tr>
                         }
-
                     </tbody>
-
                 </table>
-
             </div>
-
-        </div>
-
-    }
-
+            <partial name="_Paginacion" model="paginacion" />
+        }
+    </section>
 </div>

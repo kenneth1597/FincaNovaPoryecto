@@ -31,6 +31,15 @@ public class Recoleccion : AuditableEntity
     /// <summary>Columna calculada en la base: Cajuelas * KgPorCajuela (HU-13).</summary>
     public decimal PesoEstimadoKg { get; private set; }
 
+    /// <summary>Precio pagado por cajuela en esta recolección; puede variar dentro del mismo período.
+    /// Los registros anteriores a este campo quedan en 0 hasta que se les asigne la tarifa.</summary>
+    [Display(Name = "Precio por cajuela")]
+    [Range(0, 1000000, ErrorMessage = "El precio por cajuela no puede pasar de ₡1 000 000.")]
+    public decimal TarifaCajuela { get; set; }
+
+    /// <summary>Columna calculada en la base: Cajuelas * TarifaCajuela.</summary>
+    public decimal MontoPago { get; private set; }
+
     [StringLength(500)]
     public string? Observaciones { get; set; }
 

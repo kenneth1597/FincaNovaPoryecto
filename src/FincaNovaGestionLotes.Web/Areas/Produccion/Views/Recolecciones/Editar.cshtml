@@ -4,31 +4,28 @@
     ViewData["Title"] = "Editar recolección";
 }
 
-<div class="fn-page-header">
-    <div>
-        <h1 class="fn-page-title">Editar recolección diaria</h1>
-        <p class="fn-page-subtitle">Corrige los datos de la recolección registrada.</p>
-    </div>
-    <a asp-action="Index" class="fn-btn fn-btn-outline">Volver</a>
-</div>
+<div class="fn-v2">
 
-<div class="fn-card">
-    <div class="fn-card-body">
-        <form asp-action="Editar" asp-route-id="@Model.Id" method="post">
-            <input type="hidden" asp-for="Id" />
-            <input type="hidden" asp-for="KgPorCajuela" />
-            <input type="hidden" asp-for="RegistradoPor" />
-            <input type="hidden" asp-for="FechaCreacion" />
-            <input type="hidden" asp-for="CreadoPor" />
+    <header class="fn-v2-header">
+        <a asp-action="Index" class="fn-v2-back">Control de recolecciones</a>
+        <h1 class="fn-v2-title">Editar recolección diaria</h1>
+        <p class="fn-v2-subtitle">Corrige los datos de la recolección registrada.</p>
+    </header>
 
-            <partial name="_FormFields" model="Model" />
+    <form asp-action="Editar" asp-route-id="@Model.Id" method="post" class="fn-v2-form">
+        <input type="hidden" asp-for="Id" />
+        <input type="hidden" asp-for="KgPorCajuela" />
+        <input type="hidden" asp-for="RegistradoPor" />
+        <input type="hidden" asp-for="FechaCreacion" />
+        <input type="hidden" asp-for="CreadoPor" />
 
-            <div class="d-flex gap-2 mt-4">
-                <button type="submit" class="fn-btn fn-btn-primary">Guardar cambios</button>
-                <a asp-action="Index" class="fn-btn fn-btn-outline">Cancelar</a>
-            </div>
-        </form>
-    </div>
+        <partial name="_FormFields" model="Model" />
+
+        <div class="fn-v2-form-actions">
+            <button type="submit" class="fn-v2-btn fn-v2-btn-primary">Guardar cambios</button>
+            <a asp-action="Index" class="fn-v2-link">Cancelar</a>
+        </div>
+    </form>
 </div>
 
 @section Scripts {

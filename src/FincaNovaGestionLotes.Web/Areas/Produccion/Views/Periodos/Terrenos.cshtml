@@ -4,69 +4,27 @@
     ViewData["Title"] = "Fincas y lotes del período";
 }
 
-<div class="fn-page-header">
+<div class="fn-v2">
 
-    <div>
-
-        <h1 class="fn-page-title">
-            @Model.Nombre
-        </h1>
-
-        <p class="fn-page-subtitle">
-            Del @Model.FechaInicio.ToString("dd/MM/yyyy")
+    <header class="fn-v2-header">
+        <a asp-action="Index" class="fn-v2-back">Períodos productivos</a>
+        <h1 class="fn-v2-title">@Model.Nombre</h1>
+        <p class="fn-v2-subtitle">
+            Del <span class="fn-v2-num">@Model.FechaInicio.ToString("dd/MM/yyyy")</span>
             @(Model.FechaFin.HasValue ? $"al {Model.FechaFin.Value:dd/MM/yyyy}" : "· en curso").
-            Marca las fincas y lotes que participan en este período.
+            Elige las fincas y lotes que participan en este período.
         </p>
+    </header>
 
-    </div>
+    <form asp-action="Terrenos" method="post" class="fn-v2-form">
+        <input type="hidden" asp-for="PeriodoId" />
+        <div asp-validation-summary="ModelOnly" class="fn-v2-flash is-error" role="alert"></div>
 
-    <div>
+        <partial name="_TerrenosSeleccion" model="(Model.Terrenos, Model.TerrenoIds)" />
 
-        <a asp-action="Index"
-           class="fn-btn fn-btn-outline">
-            Volver
-        </a>
-
-    </div>
-
-</div>
-
-
-<div class="fn-card">
-
-    <div class="fn-card-body">
-
-        <form asp-action="Terrenos"
-              method="post">
-
-            <input type="hidden" asp-for="PeriodoId" />
-
-            <div asp-validation-summary="ModelOnly"
-                 class="text-danger mb-3">
-            </div>
-
-
-            <div class="mb-3">
-                <partial name="_TerrenosSeleccion" model="(Model.Terrenos, Model.TerrenoIds)" />
-            </div>
-
-
-            <div class="d-flex gap-2">
-
-                <button type="submit"
-                        class="fn-btn fn-btn-primary">
-                    Guardar asignación
-                </button>
-
-                <a asp-action="Index"
-                   class="fn-btn fn-btn-outline">
-                    Cancelar
-                </a>
-
-            </div>
-
-        </form>
-
-    </div>
-
+        <div class="fn-v2-form-actions">
+            <button type="submit" class="fn-v2-btn fn-v2-btn-primary">Guardar asignación</button>
+            <a asp-action="Index" class="fn-v2-link">Cancelar</a>
+        </div>
+    </form>
 </div>

@@ -1,7 +1,10 @@
-﻿using FincaNovaGestionLotes.Web.Data;
+﻿using FincaNovaGestionLotes.Web.Areas.Produccion.Models;
+using FincaNovaGestionLotes.Web.Data;
 using FincaNovaGestionLotes.Web.Domain.Produccion;
 using FincaNovaGestionLotes.Web.Filters;
 using FincaNovaGestionLotes.Web.ViewSupport;
+using FincaNovaGestionLotes.Web.Domain;
+using FincaNovaGestionLotes.Web.Services.Auditoria;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
@@ -13,11 +16,17 @@ namespace FincaNovaGestionLotes.Web.Areas.Produccion.Controllers;
 public class RecoleccionesController : Controller
 {
     private readonly AppDbContext _context;
+    private readonly IAuditService _audit;
 
-    public RecoleccionesController(AppDbContext context)
+    public RecoleccionesController(AppDbContext context, IAuditService audit)
     {
         _context = context;
+        _audit = audit;
     }
+
+    // Datos de la recolección para el antes/después de la bitácora.
+    private static string Resumen(Recoleccion r) =>
+        $"Fecha: {r.Fecha:dd/MM/yyyy}; Colaborador: {r.ColaboradorId}; Terreno: {r.TerrenoId}; Período: {r.PeriodoProductivoId}; Cajuelas: {r.Cajuelas:N2}; Precio por cajuela: ₡{r.TarifaCajuela:N2}";
 
     // GET: Produccion/Recolecciones
     public async Task<IActionResult> Index()
@@ -36,7 +45,13 @@ public class RecoleccionesController : Controller
     public async Task<IActionResult> Crear()
     {
         await CargarListasAsync();
-        return View(new Recoleccion { Fecha = DateTime.Today });
+        // Se propone el último precio usado; el usuario lo cambia si ese día se paga distinto.
+        var ultimaTarifa = await _context.Recolecciones.AsNoTracking()
+            .Where(r => r.TarifaCajuela > 0)
+            .OrderByDescending(r => r.Fecha).ThenByDescending(r => r.Id)
+            .Select(r => r.TarifaCajuela)
+            .FirstOrDefaultAsync();
+        return View(new Recoleccion { Fecha = DateTime.Today, TarifaCajuela = ultimaTarifa });
     }
 
     [HttpPost]
@@ -48,6 +63,7 @@ public class RecoleccionesController : Controller
         ModelState.Remove(nameof(Recoleccion.PeriodoProductivo));
         ModelState.Remove(nameof(Recoleccion.PeriodoTerreno));
         ValidarFecha(recoleccion);
+        ValidarTarifa(recoleccion);
 
         if (ModelState.IsValid)
         {
@@ -61,7 +77,10 @@ public class RecoleccionesController : Controller
                 _context.Add(recoleccion);
                 await _context.SaveChangesAsync();
 
-                TempData["Ok"] = "Recolección diaria registrada correctamente.";
+                await _audit.RegistrarAsync(AccionAuditoria.Crear, nameof(Recoleccion), recoleccion.Id.ToString(),
+                    $"Registro de recolección de {recoleccion.Cajuelas:N2} cajuelas", valorNuevo: Resumen(recoleccion));
+
+                TempData["Ok"] = $"Recolección guardada: {await DetalleAsync(recoleccion)}.";
                 return RedirectToAction(nameof(Index));
             }
             catch (DbUpdateException)
@@ -108,6 +127,7 @@ public class RecoleccionesController : Controller
         ModelState.Remove(nameof(Recoleccion.PeriodoProductivo));
         ModelState.Remove(nameof(Recoleccion.PeriodoTerreno));
         ValidarFecha(recoleccion);
+        ValidarTarifa(recoleccion);
 
         if (ModelState.IsValid)
         {
@@ -115,10 +135,19 @@ public class RecoleccionesController : Controller
             {
                 recoleccion.KgPorCajuela = 12.5m;
 
+                var anterior = await _context.Recolecciones.AsNoTracking().FirstOrDefaultAsync(r => r.Id == id);
+                if (anterior is null) return NotFound();
+                // El registro original conserva quién lo hizo; el formulario no lo envía.
+                recoleccion.RegistradoPor = anterior.RegistradoPor;
+
                 _context.Update(recoleccion);
                 await _context.SaveChangesAsync();
 
-                TempData["Ok"] = "Recolección actualizada correctamente.";
+                if (Resumen(anterior) != Resumen(recoleccion))
+                    await _audit.RegistrarAsync(AccionAuditoria.Modificar, nameof(Recoleccion), recoleccion.Id.ToString(),
+                        "Modificación de una recolección", Resumen(anterior), Resumen(recoleccion));
+
+                TempData["Ok"] = $"Cambios guardados: {await DetalleAsync(recoleccion)}.";
                 return RedirectToAction(nameof(Index));
             }
             catch (DbUpdateConcurrencyException)
@@ -174,8 +203,11 @@ public class RecoleccionesController : Controller
         var recoleccion = await _context.Recolecciones.FindAsync(id);
         if (recoleccion != null)
         {
+            var antes = Resumen(recoleccion);
             _context.Recolecciones.Remove(recoleccion);
             await _context.SaveChangesAsync();
+            await _audit.RegistrarAsync(AccionAuditoria.Eliminar, nameof(Recoleccion), id.ToString(),
+                "Eliminación de una recolección", antes);
             TempData["Ok"] = "Recolección eliminada correctamente.";
         }
 
@@ -187,6 +219,21 @@ public class RecoleccionesController : Controller
     {
         if (recoleccion.Fecha.Date > DateTime.Today)
             ModelState.AddModelError(nameof(Recoleccion.Fecha), "La fecha de la recolección no puede ser futura.");
+    }
+
+    // Texto corto para el mensaje de confirmación: "12 cajuelas de Pepe el 03/12/2026 · ₡30 000 a pagar".
+    private async Task<string> DetalleAsync(Recoleccion r)
+    {
+        var nombre = await _context.Colaboradores.Where(c => c.Id == r.ColaboradorId)
+            .Select(c => c.Nombre).FirstOrDefaultAsync() ?? "el colaborador";
+        return $"{r.Cajuelas:0.##} cajuelas de {nombre} el {r.Fecha:dd/MM/yyyy} · ₡{r.Cajuelas * r.TarifaCajuela:N0} a pagar";
+    }
+
+    // Toda recolección nueva o editada debe llevar el precio pagado por cajuela.
+    private void ValidarTarifa(Recoleccion recoleccion)
+    {
+        if (recoleccion.TarifaCajuela <= 0)
+            ModelState.AddModelError(nameof(Recoleccion.TarifaCajuela), "Escribe el precio que se paga por cajuela; debe ser mayor a cero.");
     }
 
     // Carga las listas desplegables del formulario; con la recolección, deja marcada la opción elegida.
@@ -238,38 +285,59 @@ public class RecoleccionesController : Controller
 
 
     // GET: Produccion/Recolecciones/CalcularPagos
-    public async Task<IActionResult> CalcularPagos(DateTime? fechaInicio, DateTime? fechaFin, decimal tarifaCajuela = 1500m)
+    // Cada recolección se paga con el precio por cajuela que se anotó al registrarla.
+    public async Task<IActionResult> CalcularPagos(DateTime? fechaInicio, DateTime? fechaFin)
     {
-        // Si no se seleccionan fechas, por defecto consultamos la última semana
-        var inicio = fechaInicio ?? DateTime.Today.AddDays(-7);
-        var fin = fechaFin ?? DateTime.Today;
+        // Sin fechas se muestra la semana en curso (de lunes a hoy).
+        var hoy = DateTime.Today;
+        var lunes = hoy.AddDays(-(((int)hoy.DayOfWeek + 6) % 7));
+        var inicio = (fechaInicio ?? lunes).Date;
+        var fin = (fechaFin ?? hoy).Date;
+        if (fin < inicio) (inicio, fin) = (fin, inicio);
+        var finExclusivo = fin.AddDays(1);
 
-        ViewBag.FechaInicio = inicio.ToString("yyyy-MM-dd");
-        ViewBag.FechaFin = fin.ToString("yyyy-MM-dd");
-        ViewBag.TarifaCajuela = tarifaCajuela;
-
-        // Consultamos las recolecciones en ese rango de fechas
-        var recolecciones = await _context.Recolecciones
-            .Include(r => r.Colaborador)
-            .Where(r => r.Fecha >= inicio && r.Fecha <= fin)
+        var recolecciones = await _context.Recolecciones.AsNoTracking()
+            .Where(r => r.Fecha >= inicio && r.Fecha < finExclusivo)
+            .Select(r => new
+            {
+                r.ColaboradorId,
+                Nombre = r.Colaborador.Nombre,
+                r.Cajuelas,
+                r.PesoEstimadoKg,
+                r.TarifaCajuela,
+                r.MontoPago
+            })
             .ToListAsync();
 
-        // Agrupamos por colaborador para calcular su total de cajuelas y el pago correspondiente
-        var resumenPagos = recolecciones
-            .GroupBy(r => new { r.ColaboradorId, NombreColaborador = r.Colaborador != null ? r.Colaborador.Nombre : "Sin Nombre" })
-            .Select(g => new
-            {
-                ColaboradorId = g.Key.ColaboradorId,
-                Nombre = g.Key.NombreColaborador,
-                TotalCajuelas = g.Sum(r => r.Cajuelas),
-                TotalKilos = g.Sum(r => r.PesoEstimadoKg),
-                MontoAPagar = g.Sum(r => r.Cajuelas) * tarifaCajuela
-            })
-            .ToList();
+        var model = new PagoRecoleccionesViewModel
+        {
+            FechaInicio = inicio,
+            FechaFin = fin,
+            Filas = recolecciones
+                .GroupBy(r => new { r.ColaboradorId, r.Nombre })
+                .Select(g =>
+                {
+                    var conPrecio = g.Where(r => r.TarifaCajuela > 0).ToList();
+                    var cajuelasConPrecio = conPrecio.Sum(r => r.Cajuelas);
+                    var monto = conPrecio.Sum(r => r.MontoPago);
+                    return new PagoColaboradorFila
+                    {
+                        ColaboradorId = g.Key.ColaboradorId,
+                        Nombre = g.Key.Nombre,
+                        Recolecciones = g.Count(),
+                        Cajuelas = g.Sum(r => r.Cajuelas),
+                        Kilos = g.Sum(r => r.PesoEstimadoKg),
+                        Monto = monto,
+                        TarifaMinima = conPrecio.Count > 0 ? conPrecio.Min(r => r.TarifaCajuela) : 0,
+                        TarifaMaxima = conPrecio.Count > 0 ? conPrecio.Max(r => r.TarifaCajuela) : 0,
+                        TarifaPromedio = cajuelasConPrecio > 0 ? Math.Round(monto / cajuelasConPrecio, 2) : null,
+                        SinPrecio = g.Count() - conPrecio.Count
+                    };
+                })
+                .OrderBy(f => f.Nombre)
+                .ToList()
+        };
 
-        ViewBag.GranTotalPagar = resumenPagos.Sum(x => x.MontoAPagar);
-        ViewBag.GranTotalCajuelas = resumenPagos.Sum(x => x.TotalCajuelas);
-
-        return View(resumenPagos);
+        return View(model);
     }
 }

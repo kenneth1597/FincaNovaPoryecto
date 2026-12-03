@@ -1,0 +1,86 @@
+﻿@model FincaNovaGestionLotes.Web.Areas.Produccion.Models.PesoProcesadoFormViewModel
+@{
+    ViewData["Title"] = "Registrar peso del café procesado";
+}
+
+<div class="fn-v2">
+
+    <header class="fn-v2-header">
+        <a asp-area="Produccion" asp-controller="PesosProcesado" asp-action="Index" class="fn-v2-back">Peso del café procesado</a>
+        <h1 class="fn-v2-title">Registrar peso procesado</h1>
+        <p class="fn-v2-subtitle">Anota el peso final del café de un lote cuando termina el procesado.</p>
+    </header>
+
+    <form asp-area="Produccion" asp-controller="PesosProcesado" asp-action="Crear" method="post" class="fn-v2-form">
+        @Html.AntiForgeryToken()
+        <div asp-validation-summary="ModelOnly" class="fn-v2-flash is-error" role="alert"></div>
+
+        <fieldset class="fn-v2-fieldset">
+            <legend>Dónde y cuándo</legend>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label asp-for="PeriodoProductivoId" class="form-label"></label>
+                    <select asp-for="PeriodoProductivoId" class="form-select"
+                            data-val-required="Selecciona el período productivo.">
+                        <option value="">Selecciona el período</option>
+                        @foreach (var periodo in Model.Periodos)
+                        {
+                            <option value="@periodo.Id">@periodo.Texto</option>
+                        }
+                    </select>
+                    <span asp-validation-for="PeriodoProductivoId" class="text-danger"></span>
+                </div>
+
+                <div class="col-md-6">
+                    <label asp-for="TerrenoId" class="form-label">Finca o lote</label>
+                    <select asp-for="TerrenoId" class="form-select"
+                            data-val-required="Selecciona la finca o el lote.">
+                        <option value="">Selecciona la finca o el lote</option>
+                        @foreach (var terreno in Model.Terrenos)
+                        {
+                            <option value="@terreno.Id">@terreno.Texto</option>
+                        }
+                    </select>
+                    <span asp-validation-for="TerrenoId" class="text-danger"></span>
+                </div>
+
+                <div class="col-md-6">
+                    <label asp-for="Fecha" class="form-label"></label>
+                    <input asp-for="Fecha" type="date" class="form-control" data-val-required="Indica la fecha del procesado." />
+                    <span asp-validation-for="Fecha" class="text-danger"></span>
+                </div>
+            </div>
+        </fieldset>
+
+        <fieldset class="fn-v2-fieldset">
+            <legend>El peso</legend>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label asp-for="PesoKg" class="form-label">Peso del café procesado (kg)</label>
+                    <input asp-for="PesoKg" type="number" step="0.01" min="0.01" class="form-control" placeholder="Ej. 180,25"
+                           data-val-required="Escribe el peso del café procesado."
+                           data-msg-min="El peso debe ser mayor a cero."
+                           data-msg-number="Escribe el peso con números."
+                           data-msg-step="Usa como máximo dos decimales." />
+                    <span asp-validation-for="PesoKg" class="text-danger"></span>
+                </div>
+
+                <div class="col-12">
+                    <label asp-for="Observaciones" class="form-label"></label>
+                    <textarea asp-for="Observaciones" rows="3" class="form-control"
+                              placeholder="Ej. Tipo de beneficiado, calidad o cualquier detalle."></textarea>
+                    <span asp-validation-for="Observaciones" class="text-danger"></span>
+                </div>
+            </div>
+        </fieldset>
+
+        <div class="fn-v2-form-actions">
+            <button type="submit" class="fn-v2-btn fn-v2-btn-primary">Guardar peso procesado</button>
+            <a asp-area="Produccion" asp-controller="PesosProcesado" asp-action="Index" class="fn-v2-link">Cancelar</a>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

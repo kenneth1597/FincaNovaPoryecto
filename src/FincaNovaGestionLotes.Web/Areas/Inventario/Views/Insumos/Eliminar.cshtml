@@ -1,0 +1,71 @@
+@model InsumoEliminarViewModel
+
+@{
+    ViewData["Title"] = "Eliminar insumo";
+}
+
+<div class="fn-v2">
+
+    <header class="fn-v2-header">
+        <a asp-action="Detalle" asp-route-id="@Model.Id" class="fn-v2-back">@Model.Nombre</a>
+        <h1 class="fn-v2-title">¿Eliminar «@Model.Nombre»?</h1>
+        <p class="fn-v2-subtitle">Úselo cuando ya no va a comprar ni usar este insumo.</p>
+    </header>
+
+    @if (TempData["Error"] is string error)
+    {
+        <p class="fn-v2-flash is-error" role="alert">@error</p>
+    }
+
+    @if (!Model.Activo)
+    {
+        <p class="fn-v2-flash" role="status">Este insumo ya fue eliminado de la lista.</p>
+        <a asp-action="Detalle" asp-route-id="@Model.Id" class="fn-v2-btn fn-v2-btn-secondary">Volver</a>
+    }
+    else
+    {
+        <section class="fn-v2-section fn-confirmar-eliminar" aria-labelledby="titulo-que-pasa">
+            <h2 id="titulo-que-pasa" class="fn-v2-section-title">Qué va a pasar</h2>
+
+            @if (Model.TieneHistorial)
+            {
+                <ul class="fn-balance-lista">
+                    <li>El insumo <strong>deja de aparecer</strong> en la lista de inventario y ya no se podrá escoger en labores, tratamientos ni ingresos.</li>
+                    <li>
+                        <strong>Se conserva su historial</strong>, así los reportes y los gastos de compra siguen cuadrando:
+                        @Model.Movimientos @(Model.Movimientos == 1 ? "movimiento" : "movimientos")
+                        @if (Model.UsosEnLabores > 0)
+                        {
+                            <text>· usado en @Model.UsosEnLabores @(Model.UsosEnLabores == 1 ? "labor" : "labores")</text>
+                        }
+                        @if (Model.UsosEnTratamientos > 0)
+                        {
+                            <text>· usado en @Model.UsosEnTratamientos @(Model.UsosEnTratamientos == 1 ? "tratamiento" : "tratamientos")</text>
+                        }
+                    </li>
+                    <li>Si se arrepiente, puede verlo en el filtro <strong>Estado: Eliminados</strong> y devolverlo a la lista.</li>
+                </ul>
+            }
+            else
+            {
+                <ul class="fn-balance-lista">
+                    <li>Este insumo <strong>nunca tuvo movimientos</strong> ni se usó en labores o tratamientos.</li>
+                    <li>Se va a <strong>borrar por completo</strong>. Esta acción no se puede deshacer.</li>
+                </ul>
+            }
+
+            @if (Model.StockActual > 0)
+            {
+                <p class="fn-v2-flash is-error" role="note">
+                    Todavía quedan <strong class="fn-v2-num">@Model.StockActual.ToString("0.##") @Model.Unidad</strong> en existencia.
+                    Si lo elimina, esas existencias ya no se verán en el inventario.
+                </p>
+            }
+
+            <form asp-action="Eliminar" asp-route-id="@Model.Id" method="post" class="fn-v2-form-actions">
+                <button type="submit" class="fn-v2-btn fn-v2-btn-danger">Sí, eliminar insumo</button>
+                <a asp-action="Detalle" asp-route-id="@Model.Id" class="fn-v2-btn fn-v2-btn-secondary">No, volver</a>
+            </form>
+        </section>
+    }
+</div>

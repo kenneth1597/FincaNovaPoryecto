@@ -3,35 +3,46 @@ using FincaNovaGestionLotes.Web.Domain.Usuarios;
 using FincaNovaGestionLotes.Web.Models;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using FincaNovaGestionLotes.Web.Filters;
+using FincaNovaGestionLotes.Web.ViewSupport;
 using Microsoft.EntityFrameworkCore;
+using FincaNovaGestionLotes.Web.Domain;
+using FincaNovaGestionLotes.Web.Services.Auditoria;
 
 namespace FincaNovaGestionLotes.Web.Controllers;
 
-public class UsuariosController : Controller
+[RequiereRol(Roles.Administrador, Roles.Duenio)]
+public class UsuariosController(AppDbContext context, IAuditService audit) : Controller
 {
-    private readonly AppDbContext _context;
+    private readonly AppDbContext _context = context;
+    private readonly IAuditService _audit = audit;
 
-    public UsuariosController(AppDbContext context)
-    {
-        _context = context;
-    }
+    // Resumen de los datos de acceso de un usuario, para el antes/después de la bitácora (sin contraseñas).
+    private static string Acceso(Usuario u) => $"Nombre: {u.Nombre}; Correo: {u.Email}; Rol: {u.Rol}; Activo: {(u.Activo ? "Sí" : "No")}";
 
     // Método auxiliar para proteger que solo Administrador o Dueño entren
     private bool EsAdminODueno()
     {
         var rol = HttpContext.Session.GetString("UsuarioRol");
-        return rol == "Administrador" || rol == "Dueño";
+        return string.Equals(rol, "Administrador", StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(rol, "Dueño", StringComparison.OrdinalIgnoreCase);
     }
 
     // GET: /Usuarios
-    public async Task<IActionResult> Index()
+    public async Task<IActionResult> Index(int pagina = 1)
     {
-        if (!EsAdminODueno()) return Forbid();
+        var rolActual = HttpContext.Session.GetString("UsuarioRol");
 
-        var usuarios = await _context.Usuarios
-            .OrderByDescending(u => u.FechaCreacion)
-            .ToListAsync();
+        if (rolActual != "Administrador" && rolActual != "Dueño")
+        {
+            return RedirectToAction("AccessDenied", "Account");
+        }
 
+        var (usuarios, paginacion) = await _context.Usuarios
+            .OrderBy(u => u.Nombre)
+            .PaginarAsync(pagina);
+
+        ViewBag.Paginacion = paginacion;
         return View(usuarios);
     }
 
@@ -50,9 +61,13 @@ public class UsuariosController : Controller
     {
         if (!EsAdminODueno()) return Forbid();
 
+        if (!Roles.EsValido(model.Rol)) ModelState.AddModelError(nameof(model.Rol), "Seleccione un rol válido.");
+
         if (!ModelState.IsValid) return View(model);
 
-        var existeEmail = await _context.Usuarios.AnyAsync(u => u.Email.ToLower() == model.Email.ToLower());
+        var existeEmail = await _context.Usuarios
+            .AnyAsync(u => u.Email.ToLower() == model.Email.ToLower());
+
         if (existeEmail)
         {
             ModelState.AddModelError("Email", "El correo ya está registrado en el sistema.");
@@ -69,11 +84,15 @@ public class UsuariosController : Controller
             Rol = model.Rol,
             Activo = model.Activo,
             FechaCreacion = DateTime.Now,
-            CreadoPor = usuarioActual // Guarda quién creó el usuario
+            CreadoPor = usuarioActual
         };
 
         _context.Usuarios.Add(nuevoUsuario);
         await _context.SaveChangesAsync();
+
+        await _audit.RegistrarAsync(AccionAuditoria.Crear, nameof(Usuario), nuevoUsuario.Id.ToString(),
+            $"Creación del usuario {nuevoUsuario.Email} con rol {nuevoUsuario.Rol}",
+            valorNuevo: Acceso(nuevoUsuario));
 
         TempData["SuccessMessage"] = $"Usuario '{nuevoUsuario.Nombre}' creado exitosamente.";
         return RedirectToAction(nameof(Index));
@@ -106,12 +125,14 @@ public class UsuariosController : Controller
     {
         if (!EsAdminODueno()) return Forbid();
 
+        if (!Roles.EsValido(model.Rol)) ModelState.AddModelError(nameof(model.Rol), "Seleccione un rol válido.");
+
         if (!ModelState.IsValid) return View(model);
 
         var usuario = await _context.Usuarios.FindAsync(model.Id);
         if (usuario == null) return NotFound();
 
-        // Validar correo duplicado si se cambió el email
+        // Corrección de la Línea 116: Traducción compatible con EF Core a SQL LOWER()
         var emailExiste = await _context.Usuarios
             .AnyAsync(u => u.Email.ToLower() == model.Email.ToLower() && u.Id != model.Id);
 
@@ -122,6 +143,7 @@ public class UsuariosController : Controller
         }
 
         var usuarioActual = HttpContext.Session.GetString("UsuarioNombre") ?? "Sistema";
+        var antes = Acceso(usuario);
 
         // Actualizar datos
         usuario.Nombre = model.Nombre;
@@ -129,11 +151,9 @@ public class UsuariosController : Controller
         usuario.Rol = model.Rol;
         usuario.Activo = model.Activo;
 
-        // Registrar auditoría de modificación
         usuario.FechaModificacion = DateTime.Now;
         usuario.ModificadoPor = usuarioActual;
 
-        // Si digitó una contraseña nueva, actualizarla
         if (!string.IsNullOrWhiteSpace(model.NewPassword))
         {
             usuario.PasswordHash = BCrypt.Net.BCrypt.HashPassword(model.NewPassword);
@@ -142,7 +162,85 @@ public class UsuariosController : Controller
         _context.Usuarios.Update(usuario);
         await _context.SaveChangesAsync();
 
+        var cambioClave = !string.IsNullOrWhiteSpace(model.NewPassword);
+        var despues = Acceso(usuario) + (cambioClave ? "; Contraseña: restablecida" : "");
+        if (despues != antes)
+            await _audit.RegistrarAsync(AccionAuditoria.Modificar, nameof(Usuario), usuario.Id.ToString(),
+                $"Cambio en los datos de acceso de {usuario.Email}", antes, despues);
+
         TempData["SuccessMessage"] = $"Usuario '{usuario.Nombre}' actualizado correctamente.";
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ToggleEstado(int id)
+    {
+        var rolActual = HttpContext.Session.GetString("UsuarioRol");
+        if (rolActual != "Administrador" && rolActual != "Dueño")
+        {
+            return RedirectToAction("AccessDenied", "Account");
+        }
+
+        var usuario = await _context.Usuarios.FindAsync(id);
+        if (usuario == null) return NotFound();
+
+        var usuarioActualId = HttpContext.Session.GetInt32("UsuarioId");
+        if (usuario.Id == usuarioActualId)
+        {
+            TempData["ErrorMessage"] = "No puedes cambiar el estado de tu propia cuenta.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        usuario.Activo = !usuario.Activo;
+        _context.Usuarios.Update(usuario);
+        await _context.SaveChangesAsync();
+
+        await _audit.RegistrarAsync(usuario.Activo ? AccionAuditoria.Modificar : AccionAuditoria.Inactivar,
+            nameof(Usuario), usuario.Id.ToString(),
+            $"{(usuario.Activo ? "Reactivación" : "Desactivación")} del usuario {usuario.Email}",
+            $"Activo: {(usuario.Activo ? "No" : "Sí")}", $"Activo: {(usuario.Activo ? "Sí" : "No")}");
+
+        string mensajeEstado = usuario.Activo ? "reactivado" : "desactivado";
+        TempData["SuccessMessage"] = $"El usuario {usuario.Nombre} ha sido {mensajeEstado}.";
+
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Delete(int id)
+    {
+        var rolActual = HttpContext.Session.GetString("UsuarioRol");
+        if (rolActual != "Administrador" && rolActual != "Dueño")
+        {
+            return RedirectToAction("AccessDenied", "Account");
+        }
+
+        var usuario = await _context.Usuarios.FindAsync(id);
+        if (usuario == null) return NotFound();
+
+        var usuarioActualId = HttpContext.Session.GetInt32("UsuarioId");
+        if (usuario.Id == usuarioActualId)
+        {
+            TempData["ErrorMessage"] = "No puedes borrar tu propia cuenta de la base de datos.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        try
+        {
+            var antes = Acceso(usuario);
+            _context.Usuarios.Remove(usuario);
+            await _context.SaveChangesAsync();
+            await _audit.RegistrarAsync(AccionAuditoria.Eliminar, nameof(Usuario), id.ToString(),
+                $"Eliminación del usuario {usuario.Email}", antes);
+            TempData["SuccessMessage"] = $"El usuario {usuario.Nombre} ha sido eliminado permanentemente de la base de datos.";
+        }
+        catch (DbUpdateException)
+        {
+            TempData["ErrorMessage"] = "No se puede eliminar el usuario de la base de datos porque tiene registros asociados. Te recomendamos desactivarlo en su lugar.";
+        }
+
         return RedirectToAction(nameof(Index));
     }
 }

@@ -4,122 +4,86 @@
     ViewData["Title"] = "Registrar enfermedad";
 }
 
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <div>
-        <h1>Registrar enfermedad</h1>
-        <p class="text-muted mb-0">
-            Registre una enfermedad encontrada en un lote.
-        </p>
-    </div>
+<div class="fn-v2">
 
-    <a asp-action="Index" class="btn btn-outline-secondary">
-        Volver
-    </a>
-</div>
+    <header class="fn-v2-header">
+        <a asp-action="Index" class="fn-v2-back">Enfermedades</a>
+        <h1 class="fn-v2-title">Registrar enfermedad</h1>
+        <p class="fn-v2-subtitle">Registra una enfermedad encontrada en una finca o un lote.</p>
+    </header>
 
-<div class="card shadow-sm">
-    <div class="card-body">
+    <form asp-action="Crear" method="post" class="fn-v2-form">
+        <div asp-validation-summary="ModelOnly" class="fn-v2-flash is-error" role="alert"></div>
 
-        <form asp-action="Crear" method="post">
+        <fieldset class="fn-v2-fieldset">
+            <legend>El caso</legend>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label asp-for="TerrenoId" class="form-label"></label>
+                    <select asp-for="TerrenoId" class="form-select">
+                        <option value="">Selecciona la finca o el lote</option>
+                        @foreach (var lote in Model.Terrenos)
+                        {
+                            <option value="@lote.Id">@lote.Texto</option>
+                        }
+                    </select>
+                    <span asp-validation-for="TerrenoId" class="text-danger"></span>
+                </div>
 
-            <div asp-validation-summary="ModelOnly"
-                 class="text-danger mb-3"></div>
+                <div class="col-md-6">
+                    <label asp-for="Nombre" class="form-label"></label>
+                    <select asp-for="Nombre" class="form-select">
+                        <option value="">Selecciona la enfermedad</option>
+                        @foreach (var nombre in CatalogoEnfermedades.Nombres)
+                        {
+                            <option value="@nombre">@nombre</option>
+                        }
+                    </select>
+                    <span asp-validation-for="Nombre" class="text-danger"></span>
+                </div>
 
-            <div class="mb-3">
-                <label asp-for="LoteId" class="form-label"></label>
+                <div class="col-md-3">
+                    <label asp-for="FechaDeteccion" class="form-label"></label>
+                    <input asp-for="FechaDeteccion" type="date" class="form-control" />
+                    <span asp-validation-for="FechaDeteccion" class="text-danger"></span>
+                </div>
 
-                <select asp-for="LoteId"
-                        class="form-select">
-
-                    <option value="">
-                        -- Seleccione un lote --
-                    </option>
-
-                    @foreach (var lote in Model.Lotes)
-                    {
-                        <option value="@lote.Id">
-                            @lote.Texto
-                        </option>
-                    }
-
-                </select>
-
-                <span asp-validation-for="LoteId"
-                      class="text-danger"></span>
+                <div class="col-md-3">
+                    <label asp-for="Severidad" class="form-label"></label>
+                    <select asp-for="Severidad" class="form-select">
+                        <option value="">Selecciona</option>
+                        <option value="Leve">Leve</option>
+                        <option value="Moderada">Moderada</option>
+                        <option value="Grave">Grave</option>
+                    </select>
+                    <span asp-validation-for="Severidad" class="text-danger"></span>
+                </div>
             </div>
+        </fieldset>
 
-            <div class="mb-3">
-                <label asp-for="Nombre" class="form-label"></label>
+        <fieldset class="fn-v2-fieldset">
+            <legend>Lo que se observó</legend>
+            <div class="row g-3">
+                <div class="col-12">
+                    <label asp-for="Descripcion" class="form-label"></label>
+                    <textarea asp-for="Descripcion" class="form-control" rows="3"
+                              placeholder="Ej. Manchas anaranjadas en el envés de las hojas del sector norte."></textarea>
+                    <span asp-validation-for="Descripcion" class="text-danger"></span>
+                </div>
 
-                <input asp-for="Nombre"
-                       class="form-control" />
-
-                <span asp-validation-for="Nombre"
-                      class="text-danger"></span>
+                <div class="col-12">
+                    <label asp-for="Observaciones" class="form-label"></label>
+                    <textarea asp-for="Observaciones" class="form-control" rows="2"></textarea>
+                    <span asp-validation-for="Observaciones" class="text-danger"></span>
+                </div>
             </div>
+        </fieldset>
 
-            <div class="mb-3">
-                <label asp-for="FechaDeteccion"
-                       class="form-label"></label>
-
-                <input asp-for="FechaDeteccion"
-                       type="date"
-                       class="form-control" />
-
-                <span asp-validation-for="FechaDeteccion"
-                      class="text-danger"></span>
-            </div>
-
-            <div class="mb-3">
-                <label asp-for="Severidad"
-                       class="form-label"></label>
-
-                <select asp-for="Severidad"
-                        class="form-select">
-
-                    <option value="">
-                        -- Seleccione --
-                    </option>
-
-                    <option value="Leve">Leve</option>
-                    <option value="Moderada">Moderada</option>
-                    <option value="Grave">Grave</option>
-
-                </select>
-
-                <span asp-validation-for="Severidad"
-                      class="text-danger"></span>
-            </div>
-
-            <div class="mb-3">
-                <label asp-for="Descripcion"
-                       class="form-label"></label>
-
-                <textarea asp-for="Descripcion"
-                          class="form-control"
-                          rows="4"></textarea>
-
-                <span asp-validation-for="Descripcion"
-                      class="text-danger"></span>
-            </div>
-
-            <div class="mb-3">
-                <label asp-for="Observaciones"
-                       class="form-label"></label>
-
-                <textarea asp-for="Observaciones"
-                          class="form-control"
-                          rows="3"></textarea>
-            </div>
-
-            <button type="submit"
-                    class="btn btn-success">
-                Registrar enfermedad
-            </button>
-
-        </form>
-
-    </div>
+        <div class="fn-v2-form-actions">
+            <button type="submit" class="fn-v2-btn fn-v2-btn-primary">Registrar enfermedad</button>
+            <a asp-action="Index" class="fn-v2-link">Cancelar</a>
+        </div>
+    </form>
 </div>
 
 @section Scripts {

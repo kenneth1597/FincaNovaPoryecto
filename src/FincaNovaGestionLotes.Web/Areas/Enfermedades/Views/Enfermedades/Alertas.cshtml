@@ -2,253 +2,113 @@
 
 @{
     ViewData["Title"] = "Alertas por recurrencia";
+    var paginacion = (PaginaInfo)ViewBag.Paginacion;
+    var pendientes = Model.Count(e => !e.Atendida);
 }
 
-<div class="fn-page-header">
-
-    <div>
-
-        <h1 class="fn-page-title">
-
-            <span class="fn-page-title-icon">
-                <svg viewBox="0 0 24 24">
-                    <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
-                    <path d="M10 21h4" />
-                </svg>
-            </span>
-
-            Alertas por recurrencia
-
-        </h1>
-
-        <p class="fn-page-subtitle">
-            Enfermedades que se han repetido en un mismo lote.
-        </p>
-
-    </div>
-
-    <div>
-
-        <a asp-action="Index"
-           class="fn-btn fn-btn-outline">
-            Volver al historial
-        </a>
-
-    </div>
-
-</div>
-
-
-<div class="fn-card">
-
-    <div class="fn-card-header d-flex justify-content-between align-items-center">
-
-        <h2 class="fn-card-title">
-            Enfermedades recurrentes
-        </h2>
-
-        <span class="fn-count">
-            @Model.Count() alerta(s)
-        </span>
-
-    </div>
-
-
-    @if (!Model.Any())
+@functions {
+    static string ClaseSeveridad(string? s) => s switch
     {
-        <div class="fn-empty">
+        "Grave" => "fn-v2-status-bad",
+        "Moderada" => "fn-v2-status-warn",
+        _ => "fn-v2-status-neutral"
+    };
+}
 
-            <div class="fn-empty-title">
-                No se detectaron enfermedades recurrentes.
-            </div>
+<div class="fn-v2">
 
-            <div class="fn-empty-text">
-                Actualmente no existen enfermedades repetidas en un mismo lote.
-            </div>
+    <header class="fn-v2-header">
+        <a asp-action="Index" class="fn-v2-back">Historial de enfermedades</a>
+        <h1 class="fn-v2-title">Alertas por recurrencia</h1>
+        <p class="fn-v2-subtitle">Enfermedades que se han repetido en un mismo lote, con los tratamientos aplicados.</p>
+    </header>
 
-        </div>
+    @if (TempData["Ok"] is string ok)
+    {
+        <p class="fn-v2-flash" role="status">@ok</p>
     }
-    else
-    {
 
-        <div class="fn-card-body">
+    <section class="fn-v2-section" aria-labelledby="titulo-alertas">
+        <div class="fn-v2-section-head">
+            <h2 id="titulo-alertas" class="fn-v2-section-title">
+                @paginacion.Total @(paginacion.Total == 1 ? "alerta" : "alertas")
+                @if (pendientes > 0)
+                {
+                    <span class="fn-v2-meta">· @pendientes @(pendientes == 1 ? "pendiente" : "pendientes") en esta página</span>
+                }
+            </h2>
+        </div>
 
-            <div class="fn-table-wrapper">
+        @if (!Model.Any())
+        {
+            <div class="fn-v2-empty">
+                <p class="fn-v2-empty-title">No se detectaron enfermedades recurrentes.</p>
+                <p class="fn-v2-empty-text">Ninguna enfermedad se ha repetido en un mismo lote.</p>
+            </div>
+        }
+        else
+        {
+            <ul class="fn-v2-cases">
+                @foreach (var enfermedad in Model)
+                {
+                    <li class="fn-v2-case @(enfermedad.Atendida ? "is-done" : "")">
+                        <div class="fn-v2-case-head">
+                            <div class="fn-v2-case-title">
+                                <span class="fn-v2-strong">@enfermedad.Nombre</span>
+                                <span class="fn-v2-case-place">@enfermedad.Terreno.Codigo · @enfermedad.Terreno.Nombre</span>
+                            </div>
+                            <div class="fn-v2-case-meta">
+                                <span class="fn-v2-num fn-v2-muted">Detectada el @enfermedad.FechaDeteccion.ToString("dd/MM/yyyy")</span>
+                                <span class="fn-v2-status @ClaseSeveridad(enfermedad.Severidad)">@enfermedad.Severidad</span>
+                                <span class="fn-v2-status @(enfermedad.Atendida ? "fn-v2-status-good" : "fn-v2-status-bad")">@(enfermedad.Atendida ? "Atendida" : "Pendiente")</span>
+                            </div>
+                        </div>
 
-                <table class="fn-table">
-
-                    <thead>
-
-                        <tr>
-                            <th>Enfermedad</th>
-                            <th>Lote</th>
-                            <th>Fecha</th>
-                            <th>Severidad</th>
-                            <th>Tratamientos</th>
-                            <th>Estado</th>
-                            <th>Acción</th>
-                        </tr>
-
-                    </thead>
-
-                    <tbody>
-
-                        @foreach (var enfermedad in Model)
-                        {
-                            <tr>
-
-                                <td>
-                                    <strong>
-                                        @enfermedad.Nombre
-                                    </strong>
-                                </td>
-
-                                <td>
-                                    <strong>
-                                        @enfermedad.Lote.Codigo
-                                    </strong>
-
-                                    <div class="small text-muted">
-                                        @enfermedad.Lote.Nombre
-                                    </div>
-                                </td>
-
-                                <td>
-                                    @enfermedad.FechaDeteccion.ToString("dd/MM/yyyy")
-                                </td>
-
-                                <td>
-
-                                    @if (enfermedad.Severidad == "Grave")
+                        <div class="fn-v2-case-body">
+                            @if (enfermedad.Tratamientos != null && enfermedad.Tratamientos.Any())
+                            {
+                                <ol class="fn-v2-treatments">
+                                    @foreach (var tratamiento in enfermedad.Tratamientos.OrderBy(t => t.FechaAplicacion))
                                     {
-                                        <span class="fn-badge fn-badge-danger">
-                                            Grave
-                                        </span>
-                                    }
-                                    else if (enfermedad.Severidad == "Moderada")
-                                    {
-                                        <span class="fn-badge fn-badge-warning">
-                                            Moderada
-                                        </span>
-                                    }
-                                    else
-                                    {
-                                        <span class="fn-badge fn-badge-success">
-                                            Leve
-                                        </span>
-                                    }
-
-                                </td>
-
-                                <td>
-
-                                    @if (enfermedad.Tratamientos != null &&
-                                         enfermedad.Tratamientos.Any())
-                                    {
-                                        foreach (var tratamiento in enfermedad.Tratamientos)
-                                        {
-                                            <div class="mb-2">
-
-                                                <strong>
-                                                    @tratamiento.Tratamiento
-                                                </strong>
-
-                                                <div class="small text-muted">
-                                                    @tratamiento.FechaAplicacion.ToString("dd/MM/yyyy")
-                                                </div>
-
-                                                <div class="small text-muted">
-                                                    Responsable:
-                                                    @tratamiento.Responsable
-                                                </div>
-
-                                                @if (tratamiento.Productos != null &&
-                                                     tratamiento.Productos.Any())
+                                        <li>
+                                            <span class="fn-v2-num fn-v2-muted">@tratamiento.FechaAplicacion.ToString("dd/MM/yyyy")</span>
+                                            <span>
+                                                <span class="fn-v2-strong">@tratamiento.Tratamiento</span>
+                                                <span class="fn-v2-sub">Responsable: @tratamiento.Responsable</span>
+                                                @if (tratamiento.Productos != null && tratamiento.Productos.Any())
                                                 {
-                                                    <div class="mt-1">
-
+                                                    <span class="fn-v2-products">
                                                         @foreach (var producto in tratamiento.Productos)
                                                         {
-                                                            <span class="fn-badge fn-badge-info me-1 mb-1">
-                                                                @producto.NombreProducto
-                                                                {
-                                                                    <text>
-                                                                        · @producto.Cantidad @producto.Unidad
-                                                                    </text>
-                                                                }
-                                                            </span>
+                                                            <span class="fn-v2-product">@producto.NombreProducto · @producto.Cantidad @producto.Unidad</span>
                                                         }
-
-                                                    </div>
+                                                    </span>
                                                 }
-
-                                            </div>
-                                        }
+                                            </span>
+                                        </li>
                                     }
-                                    else
-                                    {
-                                        <span class="text-muted">
-                                            Sin tratamiento registrado
-                                        </span>
-                                    }
+                                </ol>
+                            }
+                            else
+                            {
+                                <p class="fn-v2-muted fn-v2-case-none">Sin tratamientos registrados.</p>
+                            }
 
-                                </td>
-
-                                <td>
-
-                                    @if (enfermedad.Atendida)
-                                    {
-                                        <span class="fn-badge fn-badge-success">
-                                            Atendida
-                                        </span>
-                                    }
-                                    else
-                                    {
-                                        <span class="fn-badge fn-badge-danger">
-                                            Pendiente
-                                        </span>
-                                    }
-
-                                </td>
-
-                                <td>
-
-                                    @if (!enfermedad.Atendida)
-                                    {
-                                        <form asp-action="MarcarAtendida"
-                                              method="post">
-
-                                            <input type="hidden"
-                                                   name="id"
-                                                   value="@enfermedad.Id" />
-
-                                            <button type="submit"
-                                                    class="fn-btn fn-btn-primary">
-                                                Marcar atendida
-                                            </button>
-
-                                        </form>
-                                    }
-                                    else
-                                    {
-                                        <span class="text-muted">
-                                            Completada
-                                        </span>
-                                    }
-
-                                </td>
-
-                            </tr>
-                        }
-
-                    </tbody>
-
-                </table>
-
-            </div>
-
-        </div>
-
-    }
-
+                            <div class="fn-v2-case-actions">
+                                @if (!enfermedad.Atendida)
+                                {
+                                    <form asp-action="MarcarAtendida" method="post" class="fn-v2-inline-form">
+                                        <input type="hidden" name="id" value="@enfermedad.Id" />
+                                        <button type="submit" class="fn-v2-btn fn-v2-btn-secondary">Marcar atendida</button>
+                                    </form>
+                                }
+                                <a asp-action="Detalle" asp-route-id="@enfermedad.Id" class="fn-v2-link">Ver el caso</a>
+                            </div>
+                        </div>
+                    </li>
+                }
+            </ul>
+            <partial name="_Paginacion" model="paginacion" />
+        }
+    </section>
 </div>

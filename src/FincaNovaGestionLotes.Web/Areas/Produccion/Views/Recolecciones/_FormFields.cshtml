@@ -1,48 +1,94 @@
 @model Recoleccion
 
-<div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+<div asp-validation-summary="ModelOnly" class="fn-v2-flash is-error" role="alert"></div>
 
-<div class="row g-3">
-    <div class="col-md-6">
-        <label asp-for="ColaboradorId" class="fn-form-label">Colaborador</label>
-        <select asp-for="ColaboradorId" class="fn-form-select" asp-items="ViewBag.Colaboradores">
-            <option value="">-- Seleccione un colaborador --</option>
-        </select>
-        <span asp-validation-for="ColaboradorId" class="text-danger"></span>
-    </div>
+<fieldset class="fn-v2-fieldset">
+    <legend>Quién y dónde</legend>
+    <div class="row g-3">
+        <div class="col-md-6">
+            <label asp-for="ColaboradorId" class="form-label">Colaborador</label>
+            <select asp-for="ColaboradorId" class="form-select" asp-items="ViewBag.Colaboradores"
+                    data-val-required="Selecciona el colaborador que recogió el café.">
+                <option value="">Selecciona un colaborador</option>
+            </select>
+            <span asp-validation-for="ColaboradorId" class="text-danger"></span>
+        </div>
 
-    <div class="col-md-6">
-        <label asp-for="TerrenoId" class="fn-form-label">Lote / terreno</label>
-        <select asp-for="TerrenoId" class="fn-form-select" asp-items="ViewBag.Terrenos">
-            <option value="">-- Seleccione un lote --</option>
-        </select>
-        <span asp-validation-for="TerrenoId" class="text-danger"></span>
-    </div>
+        <div class="col-md-6">
+            <label asp-for="TerrenoId" class="form-label">Lote / terreno</label>
+            <select asp-for="TerrenoId" class="form-select" asp-items="ViewBag.Terrenos"
+                    data-val-required="Selecciona el lote donde se recogió.">
+                <option value="">Selecciona un lote</option>
+            </select>
+            <span asp-validation-for="TerrenoId" class="text-danger"></span>
+        </div>
 
-    <div class="col-md-6">
-        <label asp-for="PeriodoProductivoId" class="fn-form-label">Período productivo</label>
-        <select asp-for="PeriodoProductivoId" class="fn-form-select" asp-items="ViewBag.PeriodosProductivos">
-            <option value="">-- Seleccione el período --</option>
-        </select>
-        <span asp-validation-for="PeriodoProductivoId" class="text-danger"></span>
-    </div>
+        <div class="col-md-6">
+            <label asp-for="PeriodoProductivoId" class="form-label">Período productivo</label>
+            <select asp-for="PeriodoProductivoId" class="form-select" asp-items="ViewBag.PeriodosProductivos"
+                    data-val-required="Selecciona el período productivo.">
+                <option value="">Selecciona el período</option>
+            </select>
+            <span asp-validation-for="PeriodoProductivoId" class="text-danger"></span>
+        </div>
 
-    <div class="col-md-6">
-        <label asp-for="Fecha" class="fn-form-label">Fecha de recolección</label>
-        <input asp-for="Fecha" type="date" max="@DateTime.Today.ToString("yyyy-MM-dd")" class="fn-form-control" />
-        <span asp-validation-for="Fecha" class="text-danger"></span>
+        <div class="col-md-6">
+            <label asp-for="Fecha" class="form-label">Fecha de recolección</label>
+            <input asp-for="Fecha" type="date" max="@DateTime.Today.ToString("yyyy-MM-dd")" class="form-control" />
+            <span asp-validation-for="Fecha" class="text-danger"></span>
+        </div>
     </div>
+</fieldset>
 
-    <div class="col-md-6">
-        <label asp-for="Cajuelas" class="fn-form-label">Cantidad (cajuelas)</label>
-        <input asp-for="Cajuelas" type="number" step="0.01" min="0.01" class="fn-form-control" placeholder="Ej. 15.5" />
-        <span asp-validation-for="Cajuelas" class="text-danger"></span>
-        <div class="form-text">El peso estimado se calcula solo, con 12,5 kg por cajuela.</div>
-    </div>
+<fieldset class="fn-v2-fieldset">
+    <legend>Lo recogido</legend>
+    <div class="row g-3">
+        <div class="col-md-4">
+            <label asp-for="Cajuelas" class="form-label">Cantidad (cajuelas)</label>
+            <input asp-for="Cajuelas" type="number" step="0.01" min="0.01" class="form-control" placeholder="Ej. 15,5"
+                   aria-describedby="ayudaCajuelas"
+                   data-msg-min="La cantidad debe ser mayor a cero."
+                   data-msg-number="Escribe las cajuelas con números."
+                   data-msg-step="Usa como máximo dos decimales." />
+            <span asp-validation-for="Cajuelas" class="text-danger"></span>
+            <div class="form-text" id="ayudaCajuelas">El peso estimado se calcula solo, con 12,5 kg por cajuela.</div>
+        </div>
 
-    <div class="col-md-6">
-        <label asp-for="Observaciones" class="fn-form-label">Observaciones</label>
-        <textarea asp-for="Observaciones" class="fn-form-control" rows="2"></textarea>
-        <span asp-validation-for="Observaciones" class="text-danger"></span>
+        <div class="col-md-4">
+            <label asp-for="TarifaCajuela" class="form-label">Precio por cajuela (₡)</label>
+            <input asp-for="TarifaCajuela" type="number" step="0.01" min="1" class="form-control" placeholder="Ej. 2000"
+                   value="@(Model.TarifaCajuela > 0 ? Model.TarifaCajuela.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) : "")"
+                   aria-describedby="ayudaTarifa"
+                   data-val-required="Escribe el precio que se paga por cajuela."
+                   data-msg-min="El precio debe ser mayor a cero."
+                   data-msg-number="Escribe el precio con números." />
+            <span asp-validation-for="TarifaCajuela" class="text-danger"></span>
+            <div class="form-text" id="ayudaTarifa">Lo que se paga por cada cajuela este día. Se propone el último precio usado.</div>
+        </div>
+
+        <div class="col-md-4">
+            <span class="form-label d-block">Monto a pagar</span>
+            <output id="montoRecoleccion" class="fn-v2-num fn-v2-strong d-block fn-monto-recoleccion" aria-live="polite">—</output>
+        </div>
+
+        <div class="col-12">
+            <label asp-for="Observaciones" class="form-label">Observaciones</label>
+            <textarea asp-for="Observaciones" class="form-control" rows="2"></textarea>
+            <span asp-validation-for="Observaciones" class="text-danger"></span>
+        </div>
     </div>
-</div>
+</fieldset>
+
+<script>
+    (function () {
+        var caj = document.getElementById('Cajuelas'), tar = document.getElementById('TarifaCajuela'), out = document.getElementById('montoRecoleccion');
+        if (!caj || !tar || !out) return;
+        function calcular() {
+            var c = parseFloat(caj.value), t = parseFloat(tar.value);
+            out.textContent = (c > 0 && t > 0)
+                ? '₡' + (Math.round(c * t * 100) / 100).toLocaleString('es-CR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+                : '—';
+        }
+        caj.addEventListener('input', calcular); tar.addEventListener('input', calcular); calcular();
+    })();
+</script>

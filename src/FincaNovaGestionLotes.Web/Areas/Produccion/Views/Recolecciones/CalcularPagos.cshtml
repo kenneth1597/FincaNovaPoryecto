@@ -1,101 +1,142 @@
-﻿@model IEnumerable<dynamic>
+﻿@model FincaNovaGestionLotes.Web.Areas.Produccion.Models.PagoRecoleccionesViewModel
 
 @{
-    ViewData["Title"] = "Cálculo de Pago a Trabajadores";
+    ViewData["Title"] = "Pago a trabajadores";
 }
 
-<div class="container-fluid px-4">
-    <h1 class="mt-4">Cálculo de Pago a Trabajadores</h1>
-    <ol class="breadcrumb mb-4">
-        <li class="breadcrumb-item"><a asp-action="Index">Recolecciones</a></li>
-        <li class="breadcrumb-item active">Cálculo de Pagos </li>
-    </ol>
+@functions {
+    static string Iniciales(string? nombre) => string.Concat((nombre ?? "")
+        .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+        .Take(2)
+        .Select(p => char.ToUpper(p[0])));
+}
 
-    <!-- Filtros de Fecha y Tarifa por Cajuela -->
-    <div class="card mb-4">
-        <div class="card-header">
-            <i class="fas fa-filter me-1"></i> Parámetros de Cálculo
-        </div>
-        <div class="card-body">
-            <form method="get" asp-action="CalcularPagos" class="row g-3 align-items-end">
-                <div class="col-md-3">
-                    <label class="form-label">Fecha Desde:</label>
-                    <input type="date" name="fechaInicio" class="form-control" value="@ViewBag.FechaInicio" />
-                </div>
-                <div class="col-md-3">
-                    <label class="form-label">Fecha Hasta:</label>
-                    <input type="date" name="fechaFin" class="form-control" value="@ViewBag.FechaFin" />
-                </div>
-                <div class="col-md-3">
-                    <label class="form-label">Tarifa por Cajuela (₡):</label>
-                    <input type="number" step="50" name="tarifaCajuela" class="form-control" value="@ViewBag.TarifaCajuela" />
-                </div>
-                <div class="col-md-3">
-                    <button type="submit" class="btn btn-primary w-100">
-                        <i class="fas fa-calculator me-1"></i> Calcular
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
+<div class="fn-v2">
 
-    <!-- Tarjetas con Resumen Financiero -->
-    <div class="row mb-4">
-        <div class="col-xl-6 col-md-6">
-            <div class="card bg-success text-white mb-4">
-                <div class="card-body">
-                    <h5>Total Cajuelas en el Período</h5>
-                    <h3>@ViewBag.GranTotalCajuelas.ToString("N2") cajuelas</h3>
-                </div>
+    <header class="fn-v2-header">
+        <a asp-action="Index" class="fn-v2-back">Recolecciones</a>
+        <h1 class="fn-v2-title">Pago a trabajadores</h1>
+        <p class="fn-v2-subtitle">Cajuelas recolectadas por cada colaborador entre dos fechas. Cada recolección se paga con el precio por cajuela que se anotó al registrarla.</p>
+    </header>
+
+    <form method="get" asp-action="CalcularPagos" class="fn-v2-toolbar" aria-label="Rango de fechas de la planilla">
+        <div class="fn-v2-field">
+            <label for="fechaInicio" class="fn-v2-label">Desde</label>
+            <input id="fechaInicio" type="date" name="fechaInicio" class="fn-v2-control" value="@Model.FechaInicio.ToString("yyyy-MM-dd")" />
+        </div>
+        <div class="fn-v2-field">
+            <label for="fechaFin" class="fn-v2-label">Hasta</label>
+            <input id="fechaFin" type="date" name="fechaFin" class="fn-v2-control" value="@Model.FechaFin.ToString("yyyy-MM-dd")" />
+        </div>
+        <div class="fn-v2-toolbar-actions">
+            <button type="submit" class="fn-v2-btn fn-v2-btn-primary">Ver planilla</button>
+        </div>
+    </form>
+
+    <p class="fn-v2-meta" role="status">
+        Mostrando del <strong>@Model.FechaInicio.ToString("dd/MM/yyyy")</strong> al <strong>@Model.FechaFin.ToString("dd/MM/yyyy")</strong>.
+    </p>
+
+    @if (Model.SinPrecio > 0)
+    {
+        <p class="fn-v2-flash is-error" role="alert">
+            @Model.SinPrecio @(Model.SinPrecio == 1 ? "recolección no tiene" : "recolecciones no tienen") precio por cajuela y no se suman al total.
+            Edítalas en <a asp-action="Index">Recolecciones</a> para asignarles el precio.
+        </p>
+    }
+
+    <section class="fn-v2-kpis" aria-label="Resumen de la planilla">
+        <div class="fn-v2-kpi">
+            <span class="fn-v2-kpi-label">Cajuelas en el rango</span>
+            <span class="fn-v2-kpi-value fn-v2-num">@Model.TotalCajuelas.ToString("N2")</span>
+            <span class="fn-v2-kpi-note">@Model.Filas.Count @(Model.Filas.Count == 1 ? "colaborador" : "colaboradores")</span>
+        </div>
+        <div class="fn-v2-kpi">
+            <span class="fn-v2-kpi-label">Recolecciones</span>
+            <span class="fn-v2-kpi-value fn-v2-num">@Model.Recolecciones</span>
+            <span class="fn-v2-kpi-note">Registros en el rango</span>
+        </div>
+        <div class="fn-v2-kpi fn-v2-kpi-main">
+            <span class="fn-v2-kpi-label">Total de la planilla</span>
+            <span class="fn-v2-kpi-value fn-v2-num">₡@Model.TotalPagar.ToString("N2")</span>
+            <span class="fn-v2-kpi-note">Suma de cajuelas × precio de cada día</span>
+        </div>
+    </section>
+
+    <section class="fn-v2-section" aria-labelledby="titulo-pagos">
+        <div class="fn-v2-section-head">
+            <h2 id="titulo-pagos" class="fn-v2-section-title">Pago por colaborador</h2>
+        </div>
+
+        @if (!Model.Filas.Any())
+        {
+            <div class="fn-v2-empty">
+                <p class="fn-v2-empty-title">No hay recolecciones entre esas fechas.</p>
+                <p class="fn-v2-empty-text">Cambia el rango y presiona «Ver planilla».</p>
             </div>
-        </div>
-        <div class="col-xl-6 col-md-6">
-            <div class="card bg-primary text-white mb-4">
-                <div class="card-body">
-                    <h5>Monto Total a Planilla (₡)</h5>
-                    <h3>₡@ViewBag.GranTotalPagar.ToString("N2")</h3>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Tabla Detallada de Pagos por Colaborador -->
-    <div class="card mb-4">
-        <div class="card-header">
-            <i class="fas fa-users me-1"></i> Desglose de Pagos por Colaborador
-        </div>
-        <div class="card-body">
-            <div class="table-responsive">
-                <table class="table table-bordered table-striped align-middle">
-                    <thead class="table-dark">
+        }
+        else
+        {
+            <div class="fn-v2-table-wrap">
+                <table class="fn-v2-table">
+                    <thead>
                         <tr>
-                            <th>Colaborador</th>
-                            <th>Total Cajuelas</th>
-                            <th>Peso Est. (Kg)</th>
-                            <th>Tarifa Unid.</th>
-                            <th>Total a Pagar</th>
+                            <th scope="col">Colaborador</th>
+                            <th scope="col" class="fn-v2-right">Recolecciones</th>
+                            <th scope="col" class="fn-v2-right">Cajuelas</th>
+                            <th scope="col" class="fn-v2-right">Peso estimado</th>
+                            <th scope="col" class="fn-v2-right">Precio por cajuela</th>
+                            <th scope="col" class="fn-v2-right">A pagar</th>
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach (var item in Model)
+                        @foreach (var f in Model.Filas)
                         {
                             <tr>
-                                <td><strong>@item.Nombre</strong></td>
-                                <td>@item.TotalCajuelas.ToString("N2")</td>
-                                <td>@item.TotalKilos.ToString("N2") kg</td>
-                                <td>₡@ViewBag.TarifaCajuela.ToString("N2")</td>
-                                <td><span class="badge bg-success fs-6">₡@item.MontoAPagar.ToString("N2")</span></td>
-                            </tr>
-                        }
-                        @if (!Model.Any())
-                        {
-                            <tr>
-                                <td colspan="5" class="text-center text-muted">No hay registros de recolección en el rango de fechas seleccionado.</td>
+                                <td>
+                                    <span class="fn-v2-person">
+                                        <span class="fn-v2-avatar" aria-hidden="true">@Iniciales(f.Nombre)</span>
+                                        <span class="fn-v2-strong">@f.Nombre</span>
+                                    </span>
+                                </td>
+                                <td class="fn-v2-right fn-v2-num">@f.Recolecciones</td>
+                                <td class="fn-v2-right fn-v2-num">@f.Cajuelas.ToString("N2")</td>
+                                <td class="fn-v2-right fn-v2-num fn-v2-muted">@f.Kilos.ToString("N2") kg</td>
+                                <td class="fn-v2-right fn-v2-num fn-v2-muted">
+                                    @if (f.TarifaPromedio is null)
+                                    {
+                                        <span>Sin precio</span>
+                                    }
+                                    else if (f.TarifaMinima == f.TarifaMaxima)
+                                    {
+                                        <span>₡@f.TarifaMinima.ToString("N2")</span>
+                                    }
+                                    else
+                                    {
+                                        <span>₡@f.TarifaMinima.ToString("N0") – ₡@f.TarifaMaxima.ToString("N0")</span>
+                                        <div class="fn-v2-sub">promedio ₡@f.TarifaPromedio.Value.ToString("N2")</div>
+                                    }
+                                    @if (f.SinPrecio > 0)
+                                    {
+                                        <div class="fn-v2-sub">@f.SinPrecio sin precio</div>
+                                    }
+                                </td>
+                                <td class="fn-v2-right fn-v2-num fn-v2-strong">₡@f.Monto.ToString("N2")</td>
                             </tr>
                         }
                     </tbody>
+                    <tfoot>
+                        <tr>
+                            <th scope="row">Total</th>
+                            <td class="fn-v2-right fn-v2-num">@Model.Recolecciones</td>
+                            <td class="fn-v2-right fn-v2-num">@Model.TotalCajuelas.ToString("N2")</td>
+                            <td></td>
+                            <td></td>
+                            <td class="fn-v2-right fn-v2-num">₡@Model.TotalPagar.ToString("N2")</td>
+                        </tr>
+                    </tfoot>
                 </table>
             </div>
-        </div>
-    </div>
+        }
+    </section>
 </div>

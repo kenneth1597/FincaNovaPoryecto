@@ -329,6 +329,99 @@ public class InsumosController : Controller
         return RedirectToAction(nameof(Detalle), new { id = insumo.Id });
     }
 
+    // Eliminar un insumo que ya no se va a usar.
+    // Si nunca tuvo movimientos ni se usó en labores o tratamientos, se borra por completo.
+    // Si tiene historial, se quita de la lista (queda como eliminado/inactivo) para no perder
+    // los movimientos, los gastos de compra ni las labores donde se usó.
+    [HttpGet]
+    [RequiereRol(Roles.Administrador, Roles.Duenio)]
+    public async Task<IActionResult> Eliminar(int id)
+    {
+        var vm = await _db.Insumos.AsNoTracking()
+            .Where(i => i.Id == id)
+            .Select(i => new InsumoEliminarViewModel
+            {
+                Id = i.Id,
+                Nombre = i.Nombre,
+                Unidad = i.UnidadMedida.Abreviatura,
+                StockActual = i.StockActual,
+                Activo = i.Activo
+            })
+            .FirstOrDefaultAsync();
+        if (vm is null) return NotFound();
+        await ContarUsosAsync(vm);
+        return View(vm);
+    }
+
+    [HttpPost, ActionName("Eliminar")]
+    [ValidateAntiForgeryToken]
+    [RequiereRol(Roles.Administrador, Roles.Duenio)]
+    public async Task<IActionResult> EliminarConfirmado(int id)
+    {
+        var insumo = await _db.Insumos.FirstOrDefaultAsync(i => i.Id == id);
+        if (insumo is null) return NotFound();
+
+        var usos = new InsumoEliminarViewModel { Id = id };
+        await ContarUsosAsync(usos);
+        var usuario = HttpContext.Session.GetString("UsuarioNombre");
+
+        if (!usos.TieneHistorial)
+        {
+            _db.AlertasStock.RemoveRange(_db.AlertasStock.Where(a => a.InsumoId == id));
+            _db.Insumos.Remove(insumo);
+            await _db.SaveChangesAsync();
+            await _audit.RegistrarAsync(AccionAuditoria.Eliminar, nameof(Insumo), id.ToString(),
+                $"Insumo {insumo.Nombre} eliminado (no tenía movimientos)");
+            TempData["Ok"] = $"Insumo «{insumo.Nombre}» eliminado.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        insumo.Activo = false;
+        insumo.ModificadoPor = usuario;
+        await _inventario.SincronizarAlertaAsync(insumo);
+        try
+        {
+            await _db.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            TempData["Error"] = InventarioService.MensajeConcurrencia;
+            return RedirectToAction(nameof(Eliminar), new { id });
+        }
+
+        await _audit.RegistrarAsync(AccionAuditoria.Inactivar, nameof(Insumo), id.ToString(),
+            $"Insumo {insumo.Nombre} eliminado de la lista (se conserva su historial)",
+            valorAnterior: "Activo=True", valorNuevo: "Activo=False");
+        TempData["Ok"] = $"Insumo «{insumo.Nombre}» eliminado de la lista. Su historial de movimientos se conserva.";
+        return RedirectToAction(nameof(Index));
+    }
+
+    // Devuelve a la lista un insumo eliminado que tenía historial.
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [RequiereRol(Roles.Administrador, Roles.Duenio)]
+    public async Task<IActionResult> Restaurar(int id)
+    {
+        var insumo = await _db.Insumos.FirstOrDefaultAsync(i => i.Id == id);
+        if (insumo is null) return NotFound();
+        insumo.Activo = true;
+        insumo.ModificadoPor = HttpContext.Session.GetString("UsuarioNombre");
+        await _inventario.SincronizarAlertaAsync(insumo);
+        await _db.SaveChangesAsync();
+        await _audit.RegistrarAsync(AccionAuditoria.Modificar, nameof(Insumo), id.ToString(),
+            $"Insumo {insumo.Nombre} restaurado a la lista",
+            valorAnterior: "Activo=False", valorNuevo: "Activo=True");
+        TempData["Ok"] = $"Insumo «{insumo.Nombre}» volvió a la lista.";
+        return RedirectToAction(nameof(Detalle), new { id });
+    }
+
+    private async Task ContarUsosAsync(InsumoEliminarViewModel vm)
+    {
+        vm.Movimientos = await _db.MovimientosInventario.CountAsync(m => m.InsumoId == vm.Id);
+        vm.UsosEnLabores = await _db.LaboresInsumos.CountAsync(l => l.InsumoId == vm.Id);
+        vm.UsosEnTratamientos = await _db.ProductosTratamiento.CountAsync(p => p.InsumoId == vm.Id);
+    }
+
     // HU-25: alertas activas hasta que el insumo se reabastece.
     [HttpGet]
     [RequiereRol(Roles.Administrador, Roles.Duenio)]

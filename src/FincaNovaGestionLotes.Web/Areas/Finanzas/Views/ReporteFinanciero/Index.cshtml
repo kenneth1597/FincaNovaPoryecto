@@ -1,0 +1,373 @@
+@using FincaNovaGestionLotes.Web.Areas.Finanzas.Models
+@model ReporteFinancieroViewModel
+
+@{
+    ViewData["Title"] = "Reporte financiero";
+    var hayFiltro = Model.PeriodoProductivoId.HasValue;
+    var vendido = string.Join(" y ", Model.IngresosPorTipo.Select(f => $"{f.CantidadTexto} de {f.Nombre.ToLowerInvariant()}"));
+}
+
+@functions {
+    static string Dinero(decimal valor) => (valor < 0 ? "−" : "") + "₡" + Math.Abs(valor).ToString("N2");
+
+    static string ClaseResultado(decimal balance) =>
+        balance < 0 ? "fn-v2-status-bad" : balance == 0 ? "fn-v2-status-neutral" : "fn-v2-status-good";
+
+    static string TextoResultado(decimal balance) =>
+        balance < 0 ? "Pérdida" : balance == 0 ? "Sin diferencia" : "Ganancia";
+
+    // Tabla de detalle reutilizable: nombre (con nota), cantidad, precio promedio, monto y lo que falta pagar.
+    void TablaDetalle(string id, string titulo, string meta, string colNombre, string colCantidad,
+        IReadOnlyList<FilaDetalle> filas, bool conPrecio, bool conPorPagar, bool esIngreso)
+    {
+        if (!filas.Any()) return;
+        <section class="fn-v2-section" aria-labelledby="@id">
+            <div class="fn-v2-section-head">
+                <h3 id="@id" class="fn-v2-section-title">@titulo</h3>
+                <span class="fn-v2-meta">@meta</span>
+            </div>
+            <div class="fn-v2-table-wrap">
+                <table class="fn-v2-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">@colNombre</th>
+                            <th scope="col" class="fn-v2-right">@colCantidad</th>
+                            @if (conPrecio)
+                            {
+                                <th scope="col" class="fn-v2-right">Precio promedio</th>
+                            }
+                            <th scope="col" class="fn-v2-right">Monto</th>
+                            @if (conPorPagar)
+                            {
+                                <th scope="col" class="fn-v2-right">Por pagar</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var f in filas)
+                        {
+                            <tr>
+                                <td>
+                                    <span class="fn-v2-strong">@f.Nombre</span>
+                                    @if (!string.IsNullOrEmpty(f.Nota))
+                                    {
+                                        <div class="fn-v2-sub">@f.Nota</div>
+                                    }
+                                </td>
+                                <td class="fn-v2-right fn-v2-num">@f.CantidadTexto</td>
+                                @if (conPrecio)
+                                {
+                                    <td class="fn-v2-right fn-v2-num">@(f.Precio is { } p ? Dinero(p) : "—")</td>
+                                }
+                                <td class="fn-v2-right fn-v2-num fn-v2-strong @(esIngreso ? "fn-monto-ingreso" : "fn-monto-egreso")">@Dinero(f.Monto)</td>
+                                @if (conPorPagar)
+                                {
+                                    <td class="fn-v2-right fn-v2-num">
+                                        @if (f.SinEstadoPago)
+                                        {
+                                            <span class="fn-v2-muted">—</span>
+                                        }
+                                        else if (f.PorPagar > 0)
+                                        {
+                                            <span class="fn-v2-status fn-v2-status-warn">@Dinero(f.PorPagar)</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="fn-v2-status fn-v2-status-good">Pagado</span>
+                                        }
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <th scope="row">Total</th>
+                            <td class="fn-v2-right fn-v2-num">
+                                @{
+                                    var unidades = filas.Select(f => f.Unidad).Where(u => !string.IsNullOrEmpty(u)).Distinct().ToList();
+                                }
+                                @(unidades.Count == 1 ? $"{filas.Sum(f => f.Cantidad):#,##0.##} {unidades[0]}" : "")
+                            </td>
+                            @if (conPrecio)
+                            {
+                                <td></td>
+                            }
+                            <td class="fn-v2-right fn-v2-num @(esIngreso ? "fn-monto-ingreso" : "fn-monto-egreso")">@Dinero(filas.Sum(f => f.Monto))</td>
+                            @if (conPorPagar)
+                            {
+                                <td class="fn-v2-right fn-v2-num">@Dinero(filas.Sum(f => f.PorPagar))</td>
+                            }
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </section>
+    }
+
+    void TablaResumen(string id, string titulo, string meta, string colNombre, IReadOnlyList<ResumenFinancieroViewModel> filas, bool conTotal)
+    {
+        <section class="fn-v2-section" aria-labelledby="@id">
+            <div class="fn-v2-section-head">
+                <h2 id="@id" class="fn-v2-section-title">@titulo</h2>
+                <span class="fn-v2-meta">@meta</span>
+            </div>
+            <div class="fn-v2-table-wrap">
+                <table class="fn-v2-table fn-v2-table-cols">
+                    <colgroup>
+                        <col style="width: 28%" />
+                        <col style="width: 18%" />
+                        <col style="width: 18%" />
+                        <col style="width: 18%" />
+                        <col style="width: 18%" />
+                    </colgroup>
+                    <thead>
+                        <tr>
+                            <th scope="col">@colNombre</th>
+                            <th scope="col" class="fn-v2-right">Ingresos</th>
+                            <th scope="col" class="fn-v2-right">Egresos</th>
+                            <th scope="col" class="fn-v2-right">Balance</th>
+                            <th scope="col">Resultado</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var p in filas)
+                        {
+                            <tr>
+                                <td class="fn-v2-strong">@p.Nombre</td>
+                                <td class="fn-v2-right fn-v2-num fn-monto-ingreso">₡@p.Ingresos.ToString("N2")</td>
+                                <td class="fn-v2-right fn-v2-num fn-monto-egreso">₡@p.Egresos.ToString("N2")</td>
+                                <td class="fn-v2-right fn-v2-num fn-v2-strong">@Dinero(p.Balance)</td>
+                                <td><span class="fn-v2-status @ClaseResultado(p.Balance)">@TextoResultado(p.Balance)</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                    @if (conTotal)
+                    {
+                        var ing = filas.Sum(f => f.Ingresos);
+                        var egr = filas.Sum(f => f.Egresos);
+                        <tfoot>
+                            <tr>
+                                <th scope="row">Total</th>
+                                <td class="fn-v2-right fn-v2-num fn-monto-ingreso">₡@ing.ToString("N2")</td>
+                                <td class="fn-v2-right fn-v2-num fn-monto-egreso">₡@egr.ToString("N2")</td>
+                                <td class="fn-v2-right fn-v2-num">@Dinero(ing - egr)</td>
+                                <td><span class="fn-v2-status @ClaseResultado(ing - egr)">@TextoResultado(ing - egr)</span></td>
+                            </tr>
+                        </tfoot>
+                    }
+                </table>
+            </div>
+        </section>
+    }
+}
+
+<div class="fn-v2">
+
+    <header class="fn-v2-header">
+        <h1 class="fn-v2-title">Reporte financiero</h1>
+        <p class="fn-v2-subtitle">
+            De dónde entró el dinero, en qué se fue y cuánto queda. Incluye ventas, gastos, insumos,
+            el pago de la recolección y la mano de obra de las labores (estos dos se toman de sus módulos, sin registrarlos otra vez).
+        </p>
+    </header>
+
+    <form method="get" asp-action="Index" class="fn-v2-toolbar" aria-label="Filtro">
+        <div class="fn-v2-field fn-v2-field-wide">
+            <label asp-for="PeriodoProductivoId" class="fn-v2-label">Período productivo</label>
+            <select asp-for="PeriodoProductivoId" asp-items="Model.Periodos" class="fn-v2-control">
+                <option value="">Todos los períodos</option>
+            </select>
+        </div>
+        <div class="fn-v2-toolbar-actions">
+            <button type="submit" class="fn-v2-btn fn-v2-btn-primary">Ver reporte</button>
+            <button type="submit" class="fn-v2-btn fn-v2-btn-secondary" formaction="@Url.Action("ExportarPdf")">Descargar PDF</button>
+            <button type="submit" class="fn-v2-btn fn-v2-btn-secondary" formaction="@Url.Action("ExportarExcel")">Descargar Excel</button>
+            @if (hayFiltro)
+            {
+                <a asp-action="Index" class="fn-v2-btn fn-v2-btn-secondary">Ver todos los períodos</a>
+            }
+        </div>
+    </form>
+
+    @if (!Model.Movimientos.Any())
+    {
+        <div class="fn-v2-empty">
+            <p class="fn-v2-empty-title">No hay movimientos para el reporte.</p>
+            <p class="fn-v2-empty-text">Registre ventas, gastos, recolecciones o labores y el reporte los consolidará aquí.</p>
+        </div>
+    }
+    else
+    {
+        <section class="fn-v2-kpis" aria-label="Resumen">
+            <div class="fn-v2-kpi">
+                <span class="fn-v2-kpi-label">Ingresos</span>
+                <span class="fn-v2-kpi-value fn-v2-num fn-monto-ingreso">@Dinero(Model.TotalIngresos)</span>
+                <span class="fn-v2-kpi-note">Ventas de café</span>
+            </div>
+            <div class="fn-v2-kpi">
+                <span class="fn-v2-kpi-label">Egresos</span>
+                <span class="fn-v2-kpi-value fn-v2-num fn-monto-egreso">@Dinero(Model.TotalEgresos)</span>
+                <span class="fn-v2-kpi-note">Gastos, recolección y labores</span>
+            </div>
+            <div class="fn-v2-kpi fn-v2-kpi-main">
+                <span class="fn-v2-kpi-label">Balance</span>
+                <span class="fn-v2-kpi-value fn-v2-num">@Dinero(Model.Balance)</span>
+                <span class="fn-v2-status @ClaseResultado(Model.Balance)">@TextoResultado(Model.Balance)</span>
+            </div>
+        </section>
+
+        <section class="fn-v2-section fn-balance-explicado" aria-labelledby="titulo-explicacion">
+            <h2 id="titulo-explicacion" class="fn-v2-section-title">En pocas palabras</h2>
+            <ul class="fn-balance-lista">
+                <li>
+                    <strong>Entraron <span class="fn-monto-ingreso">@Dinero(Model.TotalIngresos)</span></strong>
+                    @(Model.IngresosPorTipo.Any() ? $"por vender {vendido}." : "porque todavía no hay ventas registradas.")
+                </li>
+                <li>
+                    <strong>Salieron <span class="fn-monto-egreso">@Dinero(Model.TotalEgresos)</span>:</strong>
+                    @Dinero(Model.TotalRecoleccion) pagando @Model.CajuelasPagadas.ToString("#,##0.##") cajuelas de recolección,
+                    @Dinero(Model.TotalLabores) en @Model.HorasLabores.ToString("#,##0.##") horas de labores
+                    y @Dinero(Model.TotalGastos) en gastos (insumos, transporte, servicios…).
+                </li>
+                @if (Model.PorPagar > 0)
+                {
+                    <li>De esos egresos, <strong class="fn-monto-egreso">@Dinero(Model.PorPagar)</strong> todavía están <strong>por pagar</strong> a los trabajadores.</li>
+                }
+                <li>
+                    <strong>Resultado: @TextoResultado(Model.Balance).ToLowerInvariant() de @Dinero(Math.Abs(Model.Balance)).</strong>
+                </li>
+            </ul>
+        </section>
+
+        <section class="fn-v2-kpis" aria-label="Cajuelas">
+            <div class="fn-v2-kpi">
+                <span class="fn-v2-kpi-label">Cajuelas recolectadas</span>
+                <span class="fn-v2-kpi-value fn-v2-num">@Model.CajuelasRecolectadas.ToString("#,##0.##")</span>
+                <span class="fn-v2-kpi-note">Todo lo registrado en Recolecciones</span>
+            </div>
+            <div class="fn-v2-kpi">
+                <span class="fn-v2-kpi-label">Cajuelas pagadas a recolectores</span>
+                <span class="fn-v2-kpi-value fn-v2-num">@Model.CajuelasPagadas.ToString("#,##0.##")</span>
+                <span class="fn-v2-kpi-note">Con precio por cajuela asignado</span>
+            </div>
+            <div class="fn-v2-kpi">
+                <span class="fn-v2-kpi-label">Cajuelas vendidas</span>
+                <span class="fn-v2-kpi-value fn-v2-num">@Model.CajuelasVendidas.ToString("#,##0.##")</span>
+                <span class="fn-v2-kpi-note">Ventas registradas en cajuelas</span>
+            </div>
+        </section>
+
+        @if (Model.RecoleccionesSinPrecio > 0)
+        {
+            <p class="fn-v2-flash is-error" role="note">
+                @Model.RecoleccionesSinPrecio @(Model.RecoleccionesSinPrecio == 1 ? "recolección no tiene" : "recolecciones no tienen") precio por cajuela; su pago no se está sumando.
+                <a asp-area="Produccion" asp-controller="Recolecciones" asp-action="Index">Asignar precio</a>
+            </p>
+        }
+        @if (Model.GastosPlanilla > 0)
+        {
+            <p class="fn-v2-note" role="note">
+                <span>Hay <strong class="fn-v2-num">@Dinero(Model.GastosPlanilla)</strong> en gastos de "Planilla" o "Mano de obra". Los pagos de recolección y de labores ya se suman solos: revise que no sean los mismos pagos.</span>
+                <a asp-controller="Gastos" asp-action="Index" class="fn-v2-link">Revisar gastos</a>
+            </p>
+        }
+
+        <h2 class="fn-v2-section-title fn-reporte-bloque fn-monto-ingreso">Ingresos: de dónde entró el dinero</h2>
+        TablaDetalle("titulo-ing-tipo", "Por tipo de café", "Fruta, seco o procesado", "Tipo de café", "Cantidad vendida", Model.IngresosPorTipo, true, false, true);
+        TablaDetalle("titulo-ing-comprador", "Por comprador", "A quién se le vendió", "Comprador", "Cantidad vendida", Model.IngresosPorComprador, true, false, true);
+
+        <h2 class="fn-v2-section-title fn-reporte-bloque fn-monto-egreso">Egresos: en qué se fue el dinero</h2>
+        TablaDetalle("titulo-egr-concepto", "Por concepto", "De mayor a menor", "Concepto", "Cantidad", Model.EgresosPorConcepto, false, true, false);
+        TablaDetalle("titulo-rec-trab", "Recolección por trabajador", "Cajuelas y monto de cada recolector", "Trabajador · lotes", "Cajuelas", Model.RecoleccionPorTrabajador, true, true, false);
+        TablaDetalle("titulo-rec-lote", "Recolección por finca o lote", "Cuánto se recogió y pagó en cada lote", "Finca o lote", "Cajuelas", Model.RecoleccionPorLote, true, true, false);
+        TablaDetalle("titulo-lab-trab", "Labores por trabajador", "Horas y monto de cada trabajador", "Trabajador · labores", "Horas", Model.LaboresPorTrabajador, false, true, false);
+        TablaDetalle("titulo-lab-tipo", "Labores por tipo de trabajo", "Poda, fertilización, limpia…", "Labor · lotes", "Horas", Model.LaboresPorTipo, false, true, false);
+
+        @if (Model.Gastos.Any())
+        {
+            <section class="fn-v2-section" aria-labelledby="titulo-gastos">
+                <div class="fn-v2-section-head">
+                    <h3 id="titulo-gastos" class="fn-v2-section-title">Gastos registrados</h3>
+                    <span class="fn-v2-meta">@Model.Gastos.Count @(Model.Gastos.Count == 1 ? "gasto" : "gastos")</span>
+                </div>
+                <div class="fn-v2-table-wrap">
+                    <table class="fn-v2-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Fecha</th>
+                                <th scope="col">Categoría</th>
+                                <th scope="col">Descripción</th>
+                                <th scope="col">Finca o lote</th>
+                                <th scope="col">Proveedor</th>
+                                <th scope="col" class="fn-v2-right">Monto</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var g in Model.Gastos)
+                            {
+                                <tr>
+                                    <td class="fn-v2-num fn-v2-muted">@g.Fecha.ToString("dd/MM/yyyy")</td>
+                                    <td class="fn-v2-strong">@g.Concepto</td>
+                                    <td>
+                                        @g.Detalle
+                                        @if (g.Insumos is not null)
+                                        {
+                                            <div class="fn-v2-sub">Se compró: @g.Insumos</div>
+                                        }
+                                    </td>
+                                    <td>@(g.TerrenoCodigo ?? "General")</td>
+                                    <td>@(g.Persona ?? "—")</td>
+                                    <td class="fn-v2-right fn-v2-num fn-v2-strong fn-monto-egreso">@Dinero(g.Monto)</td>
+                                </tr>
+                            }
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <th scope="row" colspan="5">Total gastos</th>
+                                <td class="fn-v2-right fn-v2-num fn-monto-egreso">@Dinero(Model.TotalGastos)</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </section>
+        }
+
+        TablaResumen("titulo-periodos", "Por período productivo", $"{Model.PorPeriodo.Count} {(Model.PorPeriodo.Count == 1 ? "período" : "períodos")}", "Período", Model.PorPeriodo, true);
+        TablaResumen("titulo-meses", "Por mes", "Del más reciente al más antiguo", "Mes", Model.PorMes, false);
+
+        <section class="fn-v2-section" aria-labelledby="titulo-balance">
+            <div class="fn-v2-section-head">
+                <h2 id="titulo-balance" class="fn-v2-section-title">Balance final</h2>
+            </div>
+            <div class="fn-v2-table-wrap">
+                <table class="fn-v2-table">
+                    <tbody>
+                        <tr>
+                            <td class="fn-v2-strong">Ventas de café</td>
+                            <td class="fn-v2-right fn-v2-num fn-monto-ingreso">+@Dinero(Model.TotalIngresos)</td>
+                        </tr>
+                        <tr>
+                            <td>Pago de recolección <span class="fn-v2-sub">@Model.CajuelasPagadas.ToString("#,##0.##") cajuelas</span></td>
+                            <td class="fn-v2-right fn-v2-num fn-monto-egreso">−@Dinero(Model.TotalRecoleccion)</td>
+                        </tr>
+                        <tr>
+                            <td>Mano de obra de labores <span class="fn-v2-sub">@Model.HorasLabores.ToString("#,##0.##") horas</span></td>
+                            <td class="fn-v2-right fn-v2-num fn-monto-egreso">−@Dinero(Model.TotalLabores)</td>
+                        </tr>
+                        <tr>
+                            <td>Gastos registrados <span class="fn-v2-sub">Insumos, transporte, servicios…</span></td>
+                            <td class="fn-v2-right fn-v2-num fn-monto-egreso">−@Dinero(Model.TotalGastos)</td>
+                        </tr>
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <th scope="row">Balance · <span class="fn-v2-status @ClaseResultado(Model.Balance)">@TextoResultado(Model.Balance)</span></th>
+                            <td class="fn-v2-right fn-v2-num @(Model.Balance < 0 ? "fn-monto-egreso" : "fn-monto-ingreso")">@Dinero(Model.Balance)</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </section>
+    }
+</div>

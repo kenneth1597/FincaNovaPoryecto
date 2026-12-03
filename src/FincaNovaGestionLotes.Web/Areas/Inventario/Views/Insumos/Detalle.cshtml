@@ -4,111 +4,105 @@
     ViewData["Title"] = Model.Nombre;
 }
 
-<div class="fn-page-header">
-    <div>
-        <h1 class="fn-page-title">@Model.Nombre</h1>
-        <p class="fn-page-subtitle">@Model.Categoria · @Model.Unidad</p>
-    </div>
-    <div class="d-flex gap-2">
+<div class="fn-v2">
+
+    <header class="fn-v2-header fn-v2-header-split">
+        <div>
+            <a asp-action="Index" class="fn-v2-back">Inventario</a>
+            <h1 class="fn-v2-title">@Model.Nombre</h1>
+            <p class="fn-v2-subtitle fn-v2-detail-sub">
+                <span>@Model.Categoria</span>
+                <span>@Model.Unidad</span>
+                <span class="fn-v2-status @(Model.Activo ? "fn-v2-status-good" : "fn-v2-status-neutral")">@(Model.Activo ? "Activo" : "Eliminado")</span>
+                @if (Model.RequiereVencimiento)
+                {
+                    <span class="fn-v2-tag is-warn">Requiere vencimiento</span>
+                }
+            </p>
+        </div>
         @if (Model.EsAdmin)
         {
-            @if (Model.Activo)
-            {
-                <a asp-action="Ingreso" asp-route-insumoId="@Model.Id" class="fn-btn fn-btn-primary">+ Registrar ingreso</a>
-            }
-            <a asp-action="Editar" asp-route-id="@Model.Id" class="fn-btn fn-btn-outline">Editar</a>
-        }
-        <a asp-action="Index" class="fn-btn fn-btn-outline">Volver</a>
-    </div>
-</div>
-
-@if (TempData["Ok"] is string ok)
-{
-    <div class="alert alert-success border-0 shadow-sm">@ok</div>
-}
-
-@if (Model.BajoMinimo)
-{
-    <div class="alert alert-danger border-0 shadow-sm">
-        <strong>⚠ Alerta: Stock por debajo del mínimo crítico.</strong>
-        Quedan @Ui.CantidadConUnidad(Model.StockActual, Model.Unidad); el mínimo es @Ui.CantidadConUnidad(Model.StockMinimo, Model.Unidad).
-    </div>
-}
-
-<div class="row g-3 mb-3">
-    <div class="col-md-4">
-        <div class="fn-card h-100 mb-0">
-            <div class="fn-card-body">
-                <div class="fn-form-label">Existencias</div>
-                <div class="fs-3 fw-bold @(Model.BajoMinimo ? "fn-texto-alerta" : "")">
-                    @Ui.CantidadConUnidad(Model.StockActual, Model.Unidad)
-                </div>
-            </div>
-        </div>
-    </div>
-    <div class="col-md-4">
-        <div class="fn-card h-100 mb-0">
-            <div class="fn-card-body">
-                <div class="fn-form-label">Stock mínimo</div>
-                <div class="fs-3 fw-bold">
-                    @(Model.StockMinimo > 0 ? Ui.CantidadConUnidad(Model.StockMinimo, Model.Unidad) : "Sin configurar")
-                </div>
-            </div>
-        </div>
-    </div>
-    <div class="col-md-4">
-        <div class="fn-card h-100 mb-0">
-            <div class="fn-card-body">
-                <div class="fn-form-label">Estado</div>
-                <div class="mt-2">
-                    @if (Model.Activo)
-                    {
-                        <span class="fn-badge fn-badge-success">Activo</span>
-                    }
-                    else
-                    {
-                        <span class="fn-badge fn-badge-neutral">Inactivo</span>
-                    }
-                    @if (Model.RequiereVencimiento)
-                    {
-                        <span class="fn-badge fn-badge-warning">Requiere vencimiento</span>
-                    }
-                </div>
-                @if (!string.IsNullOrWhiteSpace(Model.Descripcion))
+            <div class="fn-v2-header-actions">
+                <a asp-action="Editar" asp-route-id="@Model.Id" class="fn-v2-btn fn-v2-btn-secondary">Editar</a>
+                @if (Model.Activo)
                 {
-                    <div class="small text-muted mt-2">@Model.Descripcion</div>
+                    <a asp-action="Ingreso" asp-route-insumoId="@Model.Id" class="fn-v2-btn fn-v2-btn-primary">Registrar ingreso</a>
+                    <a asp-action="Eliminar" asp-route-id="@Model.Id" class="fn-v2-btn fn-v2-btn-danger">Eliminar</a>
+                }
+                else
+                {
+                    <form asp-action="Restaurar" asp-route-id="@Model.Id" method="post" class="d-inline">
+                        <button type="submit" class="fn-v2-btn fn-v2-btn-primary">Volver a la lista</button>
+                    </form>
                 }
             </div>
-        </div>
-    </div>
-</div>
+        }
+    </header>
 
-<div class="fn-card">
-    <div class="fn-card-header d-flex justify-content-between align-items-center">
-        <h2 class="fn-card-title">Movimientos</h2>
-        <span class="fn-count">@Model.Paginacion.Total movimiento(s)</span>
-    </div>
-
-    @if (!Model.Movimientos.Any())
+    @if (TempData["Ok"] is string ok)
     {
-        <div class="fn-empty">
-            <div class="fn-empty-title">Este insumo no tiene movimientos.</div>
-        </div>
+        <p class="fn-v2-flash" role="status">@ok</p>
     }
-    else
+
+    @if (Model.BajoMinimo)
     {
-        <div class="fn-card-body">
-            <div class="fn-table-wrapper">
-                <table class="fn-table">
+        <p class="fn-v2-note fn-v2-note-bad fn-v2-labor-aviso" role="alert">
+            <strong>Existencias por debajo del mínimo.</strong>
+            Quedan @Ui.CantidadConUnidad(Model.StockActual, Model.Unidad); el mínimo es @Ui.CantidadConUnidad(Model.StockMinimo, Model.Unidad).
+        </p>
+    }
+
+    <div class="fn-v2-kpis fn-v2-kpis-tight">
+        <div class="fn-v2-kpi fn-v2-kpi-main">
+            <span class="fn-v2-kpi-label">Existencias</span>
+            <span class="fn-v2-kpi-value fn-v2-num @(Model.BajoMinimo ? "fn-v2-kpi-bad" : "")">@Ui.CantidadConUnidad(Model.StockActual, Model.Unidad)</span>
+            @if (Model.BajoMinimo)
+            {
+                <span class="fn-v2-kpi-note">Por debajo del mínimo</span>
+            }
+        </div>
+        <div class="fn-v2-kpi">
+            <span class="fn-v2-kpi-label">Stock mínimo</span>
+            <span class="fn-v2-kpi-value fn-v2-num @(Model.StockMinimo > 0 ? "" : "fn-v2-muted")">
+                @(Model.StockMinimo > 0 ? Ui.CantidadConUnidad(Model.StockMinimo, Model.Unidad) : "Sin configurar")
+            </span>
+        </div>
+        <div class="fn-v2-kpi">
+            <span class="fn-v2-kpi-label">Descripción</span>
+            <span class="fn-v2-kpi-text @(string.IsNullOrWhiteSpace(Model.Descripcion) ? "fn-v2-muted" : "")">
+                @(string.IsNullOrWhiteSpace(Model.Descripcion) ? "Sin descripción" : Model.Descripcion)
+            </span>
+        </div>
+    </div>
+
+    <section class="fn-v2-section" aria-labelledby="titulo-movimientos">
+        <div class="fn-v2-section-head">
+            <h2 id="titulo-movimientos" class="fn-v2-section-title">
+                Movimientos
+                <span class="fn-v2-meta">@Model.Paginacion.Total @(Model.Paginacion.Total == 1 ? "movimiento" : "movimientos")</span>
+            </h2>
+        </div>
+
+        @if (!Model.Movimientos.Any())
+        {
+            <div class="fn-v2-empty">
+                <p class="fn-v2-empty-title">Este insumo no tiene movimientos</p>
+                <p class="fn-v2-empty-text">Los ingresos y el uso en labores o tratamientos aparecerán aquí.</p>
+            </div>
+        }
+        else
+        {
+            <div class="fn-v2-table-wrap">
+                <table class="fn-v2-table">
                     <thead>
                         <tr>
-                            <th>Fecha</th>
-                            <th>Tipo</th>
-                            <th class="text-end">Cantidad</th>
-                            <th class="text-end">Saldo</th>
-                            <th>Vence</th>
-                            <th>Origen</th>
-                            <th>Registrado por</th>
+                            <th scope="col">Fecha</th>
+                            <th scope="col">Tipo</th>
+                            <th scope="col" class="fn-v2-right">Cantidad</th>
+                            <th scope="col" class="fn-v2-right">Saldo</th>
+                            <th scope="col">Vence</th>
+                            <th scope="col">Origen</th>
+                            <th scope="col">Registrado por</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -116,20 +110,18 @@
                         {
                             var entrada = m.Tipo == TipoMovimientoInventario.Entrada;
                             <tr>
-                                <td>@m.Fecha.ToString("dd/MM/yyyy")</td>
+                                <td class="fn-v2-nowrap fn-v2-num">@m.Fecha.ToString("dd/MM/yyyy")</td>
                                 <td>
-                                    <span class="fn-badge @(entrada ? "fn-badge-success" : "fn-badge-warning")">
-                                        @Ui.TipoMovimientoTexto(m.Tipo)
-                                    </span>
+                                    <span class="fn-v2-type @(entrada ? "fn-v2-type-in" : "fn-v2-type-out")">@Ui.TipoMovimientoTexto(m.Tipo)</span>
                                 </td>
-                                <td class="text-end fw-bold">@(entrada ? "+" : "−")@m.Cantidad.ToString("0.##")</td>
-                                <td class="text-end">@m.StockResultante.ToString("0.##")</td>
-                                <td>@(m.FechaVencimiento?.ToString("dd/MM/yyyy") ?? "—")</td>
+                                <td class="fn-v2-right fn-v2-num fn-v2-strong">@(entrada ? "+" : "−")@m.Cantidad.ToString("0.##")</td>
+                                <td class="fn-v2-right fn-v2-num">@m.StockResultante.ToString("0.##")</td>
+                                <td class="fn-v2-nowrap fn-v2-num @(m.FechaVencimiento is null ? "fn-v2-muted" : "")">@(m.FechaVencimiento?.ToString("dd/MM/yyyy") ?? "—")</td>
                                 <td>
                                     @(m.Origen ?? "—")
                                     @if (!string.IsNullOrWhiteSpace(m.Observaciones))
                                     {
-                                        <div class="small text-muted">@m.Observaciones</div>
+                                        <span class="fn-v2-sub">@m.Observaciones</span>
                                     }
                                 </td>
                                 <td>@(m.RegistradoPor ?? "—")</td>
@@ -138,7 +130,7 @@
                     </tbody>
                 </table>
             </div>
-        </div>
-        <partial name="_Paginacion" model="Model.Paginacion" />
-    }
+            <partial name="_Paginacion" model="Model.Paginacion" />
+        }
+    </section>
 </div>

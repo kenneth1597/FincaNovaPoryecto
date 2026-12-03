@@ -1,0 +1,108 @@
+﻿@model IEnumerable<FincaNovaGestionLotes.Web.Areas.Produccion.Models.PesoProcesadoItemViewModel>
+@{
+    ViewData["Title"] = "Peso del café procesado";
+    var periodoId = ViewBag.PeriodoId as int?;
+    var periodos = ViewBag.Periodos as IEnumerable<FincaNovaGestionLotes.Web.Areas.Produccion.Models.OpcionSelectViewModel>
+                   ?? Enumerable.Empty<FincaNovaGestionLotes.Web.Areas.Produccion.Models.OpcionSelectViewModel>();
+    var totalKg = Model.Sum(x => x.PesoKg);
+    var cantidad = Model.Count();
+}
+
+<div class="fn-v2">
+
+    <header class="fn-v2-header fn-v2-header-split">
+        <div>
+            <h1 class="fn-v2-title">Peso del café procesado</h1>
+            <p class="fn-v2-subtitle">Peso final del café procesado por lote y período productivo.</p>
+        </div>
+        <div class="fn-v2-header-actions">
+            <a asp-area="Produccion" asp-controller="Rendimiento" asp-action="Index" class="fn-v2-btn fn-v2-btn-secondary">Ver rendimiento por lote</a>
+            <a asp-area="Produccion" asp-controller="PesosProcesado" asp-action="Crear" asp-route-periodoId="@periodoId" class="fn-v2-btn fn-v2-btn-primary">
+                <svg class="fn-v2-btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                Registrar peso procesado
+            </a>
+        </div>
+    </header>
+
+    @if (TempData["Ok"] is string mensajeOk)
+    {
+        <p class="fn-v2-flash" role="status">@mensajeOk</p>
+    }
+
+    <form method="get" asp-area="Produccion" asp-controller="PesosProcesado" asp-action="Index" class="fn-v2-toolbar" aria-label="Filtro">
+        <div class="fn-v2-field fn-v2-field-wide">
+            <label for="periodoId" class="fn-v2-label">Período productivo</label>
+            <select id="periodoId" name="periodoId" class="fn-v2-control" onchange="this.form.submit()">
+                <option value="">Todos los períodos</option>
+                @foreach (var periodo in periodos)
+                {
+                    <option value="@periodo.Id" selected="@(periodoId == periodo.Id)">@periodo.Texto</option>
+                }
+            </select>
+        </div>
+        <div class="fn-v2-toolbar-actions">
+            <noscript><button type="submit" class="fn-v2-btn fn-v2-btn-secondary">Filtrar</button></noscript>
+            @if (periodoId is not null)
+            {
+                <a asp-area="Produccion" asp-controller="PesosProcesado" asp-action="Index" asp-route-periodoId="" class="fn-v2-link">Ver todos los períodos</a>
+            }
+        </div>
+    </form>
+
+    <section class="fn-v2-section" aria-labelledby="titulo-procesado">
+        <div class="fn-v2-section-head">
+            <h2 id="titulo-procesado" class="fn-v2-section-title">
+                @cantidad @(cantidad == 1 ? "registro" : "registros")
+            </h2>
+            @if (cantidad > 0)
+            {
+                <span class="fn-v2-total">
+                    <span class="fn-v2-meta">En total</span>
+                    <strong class="fn-v2-num">@totalKg.ToString("N2") kg</strong>
+                    <span class="fn-v2-meta">de café procesado</span>
+                </span>
+            }
+        </div>
+
+        @if (cantidad == 0)
+        {
+            <div class="fn-v2-empty">
+                <p class="fn-v2-empty-title">No hay pesos de café procesado para este filtro.</p>
+                <p class="fn-v2-empty-text">Registra el peso final cuando termine el procesado de un lote.</p>
+            </div>
+        }
+        else
+        {
+            <div class="fn-v2-table-wrap">
+                <table class="fn-v2-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Fecha</th>
+                            <th scope="col">Lote</th>
+                            <th scope="col">Período</th>
+                            <th scope="col" class="fn-v2-right">Peso procesado</th>
+                            <th scope="col">Observaciones</th>
+                            <th scope="col">Registrado por</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in Model)
+                        {
+                            <tr>
+                                <td class="fn-v2-num fn-v2-muted">@item.Fecha.ToString("dd/MM/yyyy")</td>
+                                <td>
+                                    <span class="fn-v2-strong">@item.TerrenoNombre</span>
+                                    <span class="fn-v2-sub">@item.TerrenoCodigo</span>
+                                </td>
+                                <td class="fn-v2-muted">@item.PeriodoNombre</td>
+                                <td class="fn-v2-right fn-v2-num fn-v2-strong">@item.PesoKg.ToString("N2") kg</td>
+                                <td class="@(string.IsNullOrWhiteSpace(item.Observaciones) ? "fn-v2-muted" : "")">@(string.IsNullOrWhiteSpace(item.Observaciones) ? "—" : item.Observaciones)</td>
+                                <td class="@(string.IsNullOrWhiteSpace(item.RegistradoPor) ? "fn-v2-muted" : "")">@(string.IsNullOrWhiteSpace(item.RegistradoPor) ? "—" : item.RegistradoPor)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+</div>

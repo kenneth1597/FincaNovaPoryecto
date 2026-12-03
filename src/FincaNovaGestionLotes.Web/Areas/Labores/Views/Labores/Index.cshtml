@@ -4,150 +4,171 @@
     ViewData["Title"] = "Bitácora de labores";
     var hayFiltros = Model.TerrenoId != null || Model.Tipo != null || Model.Estado != null
                      || Model.Desde != null || Model.Hasta != null || Model.SoloMias;
+    var desde = Model.Desde?.ToString("yyyy-MM-dd");
+    var hasta = Model.Hasta?.ToString("yyyy-MM-dd");
+    var soloMias = Model.SoloMias ? "true" : null;
 }
 
-<div class="fn-page-header">
-    <div>
-        <h1 class="fn-page-title">
-            <span class="fn-page-title-icon">
-                <svg viewBox="0 0 24 24">
-                    <path d="M8 4h11v16H8z" />
-                    <path d="M5 4h3v16H5zM11 8h5M11 12h5M11 16h3" />
-                </svg>
-            </span>
-            Bitácora de labores
-        </h1>
-        <p class="fn-page-subtitle">Historial cronológico de las labores agrícolas realizadas en cada lote.</p>
-    </div>
-
-    <a asp-action="Crear" asp-route-terrenoId="@Model.TerrenoId" class="fn-btn fn-btn-primary">
-        + Registrar labor
-    </a>
-</div>
-
-@if (TempData["Ok"] is string ok)
-{
-    <div class="alert alert-success border-0 shadow-sm">@ok</div>
-}
-@if (TempData["Error"] is string error)
-{
-    <div class="alert alert-danger border-0 shadow-sm">@error</div>
-}
-@if (Model.PorRevisar > 0 && Model.Estado != EstadoLabor.EnRevision)
-{
-    <div class="alert alert-warning border-0 shadow-sm d-flex justify-content-between align-items-center">
-        <span><strong>@Model.PorRevisar labor(es)</strong> terminadas por los colaboradores esperan tu revisión para cerrarse.</span>
-        <a asp-action="Index" asp-route-Estado="@EstadoLabor.EnRevision" class="fn-btn fn-btn-outline">Revisar</a>
-    </div>
-}
-
-<div class="fn-card">
-    <div class="fn-card-body">
-        <form method="get" asp-action="Index">
-            <div class="row g-3 align-items-end">
-                <div class="col-md-3">
-                    <label class="fn-form-label">Finca / lote</label>
-                    <select name="TerrenoId" class="fn-form-select">
-                        <option value="">Todas las fincas y lotes</option>
-                        @foreach (var lote in Model.Terrenos)
-                        {
-                            <option value="@lote.Id" selected="@(Model.TerrenoId == lote.Id)">@lote.Texto</option>
-                        }
-                    </select>
-                </div>
-                <div class="col-md-2">
-                    <label class="fn-form-label">Tipo</label>
-                    <select name="Tipo" class="fn-form-select">
-                        <option value="">Todos</option>
-                        @foreach (TipoLabor t in Enum.GetValues<TipoLabor>())
-                        {
-                            <option value="@t" selected="@(Model.Tipo == t)">@Ui.TipoLaborTexto(t)</option>
-                        }
-                    </select>
-                </div>
-                <div class="col-md-2">
-                    <label class="fn-form-label">Estado</label>
-                    <select name="Estado" class="fn-form-select">
-                        <option value="">Todos</option>
-                        @foreach (EstadoLabor e in Enum.GetValues<EstadoLabor>())
-                        {
-                            <option value="@e" selected="@(Model.Estado == e)">@Ui.EstadoLaborTexto(e)</option>
-                        }
-                    </select>
-                </div>
-                <div class="col-md-2">
-                    <label class="fn-form-label">Desde</label>
-                    <input type="date" name="Desde" value="@Model.Desde?.ToString("yyyy-MM-dd")" class="fn-form-control" />
-                </div>
-                <div class="col-md-2">
-                    <label class="fn-form-label">Hasta</label>
-                    <input type="date" name="Hasta" value="@Model.Hasta?.ToString("yyyy-MM-dd")" class="fn-form-control" />
-                </div>
-                <div class="col-md-1">
-                    <button type="submit" class="fn-btn fn-btn-primary w-100">Filtrar</button>
-                </div>
-                @if (Model.TieneColaborador)
-                {
-                    <div class="col-12">
-                        <div class="form-check">
-                            <input class="form-check-input" type="checkbox" name="SoloMias" value="true" id="soloMias"
-                                   checked="@Model.SoloMias" onchange="this.form.submit()" />
-                            <label class="form-check-label" for="soloMias">Ver solo las labores asignadas a mí</label>
-                        </div>
-                    </div>
-                }
-            </div>
-        </form>
-    </div>
-</div>
-
-<div class="fn-card">
-    <div class="fn-card-header d-flex justify-content-between align-items-center">
-        <h2 class="fn-card-title">Labores registradas</h2>
-        <span class="fn-count">
-            @Model.Paginacion.Total labor(es)
-        </span>
-    </div>
-
-    @if (!Model.Resultados.Any())
+@functions {
+    // Estado de la labor como texto con punto de color.
+    static string ClaseEstado(EstadoLabor e) => e switch
     {
-        <div class="fn-empty">
-            <div class="fn-empty-title">
-                @(hayFiltros ? "No hay labores que coincidan con los filtros." : "Todavía no hay labores registradas.")
-            </div>
-            <div class="fn-empty-text">Registra una labor para comenzar la bitácora.</div>
+        EstadoLabor.EnProceso => "fn-v2-status-info",
+        EstadoLabor.EnRevision => "fn-v2-status-warn",
+        EstadoLabor.Finalizada => "fn-v2-status-good",
+        _ => "fn-v2-status-neutral"
+    };
+}
+
+<div class="fn-v2">
+
+    <header class="fn-v2-header fn-v2-header-split">
+        <div>
+            <h1 class="fn-v2-title">Bitácora de labores</h1>
+            <p class="fn-v2-subtitle">Historial cronológico de las labores agrícolas realizadas en cada lote.</p>
         </div>
-    }
-    else
+        <a asp-action="Crear" asp-route-terrenoId="@Model.TerrenoId" class="fn-v2-btn fn-v2-btn-primary">
+            <svg class="fn-v2-btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+            Registrar labor
+        </a>
+    </header>
+
+    @if (TempData["Ok"] is string ok)
     {
-        <div class="fn-card-body">
-            <div class="fn-table-wrapper">
-                <table class="fn-table">
+        <p class="fn-v2-flash" role="status">@ok</p>
+    }
+    @if (TempData["Error"] is string error)
+    {
+        <p class="fn-v2-flash is-error" role="alert">@error</p>
+    }
+    @if (Model.PorRevisar > 0 && Model.Estado != EstadoLabor.EnRevision)
+    {
+        <p class="fn-v2-note fn-v2-note-warn" role="note">
+            <span><strong>@Model.PorRevisar @(Model.PorRevisar == 1 ? "labor terminada espera" : "labores terminadas esperan")</strong> tu revisión para cerrarse.</span>
+            <a asp-action="Index" asp-route-Estado="@EstadoLabor.EnRevision" class="fn-v2-link">Revisar ahora</a>
+        </p>
+    }
+
+    @* Estado como pestañas de filtro (conservan los demás filtros) *@
+    <nav class="fn-v2-chips" aria-label="Filtrar por estado">
+        <a class="fn-v2-chip @(Model.Estado is null ? "is-active" : "")" aria-current="@(Model.Estado is null ? "true" : null)"
+           asp-action="Index" asp-route-TerrenoId="@Model.TerrenoId" asp-route-Tipo="@Model.Tipo"
+           asp-route-Desde="@desde" asp-route-Hasta="@hasta" asp-route-SoloMias="@soloMias">Todas</a>
+        @foreach (var e in new[] { EstadoLabor.Pendiente, EstadoLabor.EnProceso, EstadoLabor.EnRevision, EstadoLabor.Finalizada })
+        {
+            var activo = Model.Estado == e;
+            <a class="fn-v2-chip @(activo ? "is-active" : "")" aria-current="@(activo ? "true" : null)"
+               asp-action="Index" asp-route-Estado="@e" asp-route-TerrenoId="@Model.TerrenoId" asp-route-Tipo="@Model.Tipo"
+               asp-route-Desde="@desde" asp-route-Hasta="@hasta" asp-route-SoloMias="@soloMias">
+                <span class="fn-v2-chip-dot @ClaseEstado(e)" aria-hidden="true"></span>
+                @Ui.EstadoLaborTexto(e)
+                @if (e == EstadoLabor.EnRevision && Model.PorRevisar > 0)
+                {
+                    <span class="fn-v2-chip-count fn-v2-num">@Model.PorRevisar</span>
+                }
+            </a>
+        }
+    </nav>
+
+    <form method="get" asp-action="Index" class="fn-v2-toolbar" aria-label="Filtros">
+        @if (Model.Estado is not null)
+        {
+            <input type="hidden" name="Estado" value="@Model.Estado" />
+        }
+        <div class="fn-v2-field fn-v2-field-wide">
+            <label for="filtroTerreno" class="fn-v2-label">Finca o lote</label>
+            <select id="filtroTerreno" name="TerrenoId" class="fn-v2-control">
+                <option value="">Todas las fincas y lotes</option>
+                @foreach (var lote in Model.Terrenos)
+                {
+                    <option value="@lote.Id" selected="@(Model.TerrenoId == lote.Id)">@lote.Texto</option>
+                }
+            </select>
+        </div>
+        <div class="fn-v2-field">
+            <label for="filtroTipo" class="fn-v2-label">Tipo de labor</label>
+            <select id="filtroTipo" name="Tipo" class="fn-v2-control">
+                <option value="">Todos</option>
+                @foreach (TipoLabor t in Enum.GetValues<TipoLabor>())
+                {
+                    <option value="@t" selected="@(Model.Tipo == t)">@Ui.TipoLaborTexto(t)</option>
+                }
+            </select>
+        </div>
+        <div class="fn-v2-field">
+            <label for="filtroDesde" class="fn-v2-label">Desde</label>
+            <input id="filtroDesde" type="date" name="Desde" value="@desde" class="fn-v2-control" />
+        </div>
+        <div class="fn-v2-field">
+            <label for="filtroHasta" class="fn-v2-label">Hasta</label>
+            <input id="filtroHasta" type="date" name="Hasta" value="@hasta" class="fn-v2-control" />
+        </div>
+        <div class="fn-v2-toolbar-actions">
+            <button type="submit" class="fn-v2-btn fn-v2-btn-secondary">Filtrar</button>
+            @if (hayFiltros)
+            {
+                <a asp-action="Index" class="fn-v2-link">Limpiar filtros</a>
+            }
+        </div>
+        @if (Model.TieneColaborador)
+        {
+            <label class="fn-v2-check">
+                <input type="checkbox" name="SoloMias" value="true" checked="@Model.SoloMias" onchange="this.form.submit()" />
+                Ver solo las labores asignadas a mí
+            </label>
+        }
+    </form>
+
+    <section class="fn-v2-section" aria-labelledby="titulo-labores">
+        <div class="fn-v2-section-head">
+            <h2 id="titulo-labores" class="fn-v2-section-title">
+                @Model.Paginacion.Total @(Model.Paginacion.Total == 1 ? "labor" : "labores")
+                @if (hayFiltros)
+                {
+                    <span class="fn-v2-meta">con los filtros elegidos</span>
+                }
+            </h2>
+        </div>
+
+        @if (!Model.Resultados.Any())
+        {
+            <div class="fn-v2-empty">
+                <p class="fn-v2-empty-title">
+                    @(hayFiltros ? "No hay labores que coincidan con los filtros." : "Todavía no hay labores registradas.")
+                </p>
+                <p class="fn-v2-empty-text">Registra una labor para comenzar la bitácora.</p>
+            </div>
+        }
+        else
+        {
+            <div class="fn-v2-table-wrap">
+                <table class="fn-v2-table">
                     <thead>
                         <tr>
-                            <th>Fecha</th>
-                            <th>Finca / lote</th>
-                            <th>Labor</th>
-                            <th>Estado</th>
-                            <th>Horas</th>
-                            <th>@(Model.EsAdmin ? "Costo" : "Mi monto")</th>
-                            <th>Colaboradores</th>
-                            <th></th>
+                            <th scope="col">Fecha</th>
+                            <th scope="col">Finca o lote</th>
+                            <th scope="col">Labor</th>
+                            <th scope="col">Estado</th>
+                            <th scope="col" class="fn-v2-right">Horas</th>
+                            <th scope="col" class="fn-v2-right">@(Model.EsAdmin ? "Costo" : "Mi monto")</th>
+                            <th scope="col">Colaboradores</th>
+                            <th scope="col"><span class="visually-hidden">Acciones</span></th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach (var l in Model.Resultados)
                         {
+                            var puedeActualizar = l.EsMia && l.Estado is EstadoLabor.Pendiente or EstadoLabor.EnProceso;
                             <tr>
-                                <td>@l.Fecha.ToString("dd/MM/yyyy")</td>
+                                <td class="fn-v2-num fn-v2-muted">@l.Fecha.ToString("dd/MM/yyyy")</td>
                                 <td>
-                                    <strong>@l.TerrenoCodigo</strong>
-                                    <div class="small text-muted">@l.TerrenoNombre</div>
+                                    <span class="fn-v2-strong">@l.TerrenoCodigo</span>
+                                    <span class="fn-v2-sub">@l.TerrenoNombre</span>
                                 </td>
-                                <td>@l.NombreLabor</td>
-                                <td><span class="fn-badge @Ui.EstadoLaborBadge(l.Estado)">@Ui.EstadoLaborTexto(l.Estado)</span></td>
-                                <td class="text-nowrap">@l.HorasTotales.ToString("N2") h</td>
-                                <td>
+                                <td class="fn-v2-strong">@l.NombreLabor</td>
+                                <td><span class="fn-v2-status @ClaseEstado(l.Estado)">@Ui.EstadoLaborTexto(l.Estado)</span></td>
+                                <td class="fn-v2-right fn-v2-num">@l.HorasTotales.ToString("N2") h</td>
+                                <td class="fn-v2-right fn-v2-num">
                                     @if (Model.EsAdmin)
                                     {
                                         <span>₡@l.CostoTotal.ToString("N2")</span>
@@ -158,19 +179,19 @@
                                     }
                                     else
                                     {
-                                        <span class="text-muted">—</span>
+                                        <span class="fn-v2-muted">—</span>
                                     }
                                 </td>
                                 <td>
-                                    @string.Join(", ", l.Colaboradores)
+                                    @(l.Colaboradores.Any() ? string.Join(", ", l.Colaboradores) : "—")
                                     @if (l.EsMia)
                                     {
-                                        <span class="fn-badge fn-badge-success ms-1">Asignada a ti</span>
+                                        <span class="fn-v2-tag">Asignada a ti</span>
                                     }
                                 </td>
-                                <td class="text-end">
-                                    <a asp-action="Detalle" asp-route-id="@l.Id" class="fn-btn fn-btn-outline">
-                                        @(l.EsMia && l.Estado is EstadoLabor.Pendiente or EstadoLabor.EnProceso ? "Actualizar" : "Ver")
+                                <td class="fn-v2-right">
+                                    <a asp-action="Detalle" asp-route-id="@l.Id" class="fn-v2-row-action @(puedeActualizar ? "is-accent" : "")">
+                                        @(puedeActualizar ? "Actualizar" : "Ver")
                                     </a>
                                 </td>
                             </tr>
@@ -178,7 +199,7 @@
                     </tbody>
                 </table>
             </div>
-        </div>
-        <partial name="_Paginacion" model="Model.Paginacion" />
-    }
+            <partial name="_Paginacion" model="Model.Paginacion" />
+        }
+    </section>
 </div>

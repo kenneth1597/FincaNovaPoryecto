@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using FincaNovaGestionLotes.Web.Services.Reportes;
 using FincaNovaGestionLotes.Web.ViewSupport;
 using Microsoft.AspNetCore.Mvc.Rendering;
 
@@ -14,36 +15,45 @@ public class ControlFinancieroViewModel
 
     public int? PeriodoProductivoId { get; set; }
 
+    /// <summary>"ingresos", "egresos" o vacío para ver todo.</summary>
+    public string? Tipo { get; set; }
+
     public int Pagina { get; set; } = 1;
 
     public IEnumerable<SelectListItem> Periodos { get; set; } = Enumerable.Empty<SelectListItem>();
 
-    /// <summary>Suma de las ventas que cumplen el filtro.</summary>
+    /// <summary>Ventas que cumplen el filtro de fechas y período.</summary>
     public decimal TotalIngresos { get; set; }
 
-    /// <summary>Suma de los gastos que cumplen el filtro.</summary>
+    /// <summary>Gastos + pago de recolección + mano de obra de labores.</summary>
     public decimal TotalEgresos { get; set; }
 
     public decimal Balance => TotalIngresos - TotalEgresos;
 
-    public IReadOnlyList<MovimientoViewModel> Movimientos { get; set; } = Array.Empty<MovimientoViewModel>();
+    public decimal TotalGastos { get; set; }
+    public decimal TotalRecoleccion { get; set; }
+    public decimal TotalLabores { get; set; }
+
+    public IReadOnlyList<MovimientoFinanciero> Movimientos { get; set; } = Array.Empty<MovimientoFinanciero>();
     public PaginaInfo Paginacion { get; set; } = new();
 
-    public IReadOnlyList<EgresoCategoriaViewModel> EgresosPorCategoria { get; set; } = Array.Empty<EgresoCategoriaViewModel>();
-}
+    /// <summary>Suma de los movimientos que se ven en la tabla (con el filtro de tipo).</summary>
+    public decimal TablaIngresos { get; set; }
+    public decimal TablaEgresos { get; set; }
 
-public class MovimientoViewModel
-{
-    public DateTime Fecha { get; set; }
-    public bool EsIngreso { get; set; }
-    public string Concepto { get; set; } = string.Empty;
-    public string? Detalle { get; set; }
-    public decimal Monto { get; set; }
-    public string? Periodo { get; set; }
+    public IReadOnlyList<EgresoCategoriaViewModel> EgresosPorCategoria { get; set; } = Array.Empty<EgresoCategoriaViewModel>();
+
+    /// <summary>Gastos en Planilla o Mano de obra: podrían repetir pagos que ya se suman solos.</summary>
+    public decimal GastosPlanilla { get; set; }
+
+    public int RecoleccionesSinPrecio { get; set; }
 }
 
 public class EgresoCategoriaViewModel
 {
     public string Categoria { get; set; } = string.Empty;
     public decimal Total { get; set; }
+
+    /// <summary>Texto corto cuando el monto viene de otro módulo (recolección o labores).</summary>
+    public string? Origen { get; set; }
 }

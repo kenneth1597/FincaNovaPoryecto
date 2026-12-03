@@ -1,8 +1,8 @@
-/* =====================================================================
+﻿/* =====================================================================
    FincaNova · Script completo de la base de datos FincaUSER
    ---------------------------------------------------------------------
    Generado con: dotnet ef migrations script --idempotent
-   Incluye las 19 migraciones (hasta LaboresConRevision).
+   Incluye las 21 migraciones (hasta TipoCafeVenta).
 
    Es idempotente: se puede ejecutar sobre una base vacía o sobre una
    FincaUSER existente; solo aplica las migraciones que falten.
@@ -3646,6 +3646,68 @@ IF NOT EXISTS (
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N'20261105001754_LaboresConRevision', N'8.0.11');
+END;
+GO
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261203215639_TarifaCajuelaRecoleccion'
+)
+BEGIN
+    ALTER TABLE [Recolecciones] ADD [TarifaCajuela] decimal(18,2) NOT NULL DEFAULT 0.0;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261203215639_TarifaCajuelaRecoleccion'
+)
+BEGIN
+    EXEC(N'ALTER TABLE [Recolecciones] ADD [MontoPago] AS [Cajuelas] * [TarifaCajuela] PERSISTED');
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261203215639_TarifaCajuelaRecoleccion'
+)
+BEGIN
+    EXEC(N'ALTER TABLE [Recolecciones] ADD CONSTRAINT [CK_Recolecciones_Tarifa] CHECK ([TarifaCajuela] >= 0)');
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261203215639_TarifaCajuelaRecoleccion'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261203215639_TarifaCajuelaRecoleccion', N'8.0.11');
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261203224118_TipoCafeVenta'
+)
+BEGIN
+    ALTER TABLE [Ventas] ADD [TipoCafe] int NOT NULL DEFAULT 1;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261203224118_TipoCafeVenta'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261203224118_TipoCafeVenta', N'8.0.11');
 END;
 GO
 
