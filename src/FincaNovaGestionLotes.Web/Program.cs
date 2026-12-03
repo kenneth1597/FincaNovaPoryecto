@@ -5,8 +5,11 @@ using FincaNovaGestionLotes.Web.Services;
 using FincaNovaGestionLotes.Web.Filters;
 using FincaNovaGestionLotes.Web.Services.Labores;
 using FincaNovaGestionLotes.Web.Services.Inventario;
+using QuestPDF.Infrastructure;
+using FincaNovaGestionLotes.Web.Services.Reportes;
 
 var builder = WebApplication.CreateBuilder(args);
+QuestPDF.Settings.License = LicenseType.Community;
 
 builder.Services.AddControllersWithViews(options =>
 {
@@ -25,6 +28,7 @@ builder.Services.AddControllersWithViews(options =>
     mensajes.SetNonPropertyValueMustBeANumberAccessor(() => "El campo debe ser un número.");
     mensajes.SetMissingRequestBodyRequiredValueAccessor(() => "Falta información obligatoria en la solicitud.");
 });
+
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSession();
 
@@ -34,6 +38,9 @@ builder.Services.AddTransient<IEmailService, SmtpEmailService>();
 
 builder.Services.AddScoped<IAuditService, AuditService>();
 builder.Services.AddScoped<IInventarioService, InventarioService>();
+builder.Services.AddScoped<ReporteProduccionService>();
+builder.Services.AddScoped<ReporteProduccionExportService>();
+builder.Services.AddScoped<ReporteFinancieroExportService>();
 
 builder.Services.Configure<ParametrosJornada>(builder.Configuration.GetSection("Jornada"));
 
