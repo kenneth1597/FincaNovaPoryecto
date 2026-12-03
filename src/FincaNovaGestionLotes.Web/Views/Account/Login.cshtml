@@ -5,15 +5,15 @@
     ViewData["PantallaCompleta"] = true;
 }
 
-<div class="fn-login">
+<div class="fn-login fn-v2">
 
-    <partial name="_PanelAcceso" model='("Su finca de café,", "organizada en un solo lugar.", "Lotes, labores, enfermedades, inventario y producción al alcance de un clic.", true)' />
+    <partial name="_PanelAcceso" model='("Tu finca de café,", "organizada en un solo lugar.", "Lotes, labores, sanidad, inventario y producción en un mismo sistema.", true)' />
 
     @* ---------- Formulario ---------- *@
     <main class="fn-login-panel">
         <div class="fn-login-formulario">
-            <h2>Bienvenido de nuevo</h2>
-            <p class="fn-login-sub">Ingrese con su correo y contraseña.</p>
+            <h2>Iniciar sesión</h2>
+            <p class="fn-login-sub">Ingresa con tu correo y tu contraseña.</p>
 
             @if (TempData["SuccessMessage"] != null)
             {
@@ -44,28 +44,28 @@
                     <label asp-for="Password" class="form-label">Contraseña</label>
                     <div class="fn-login-campo">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2" /><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" /></svg>
-                        <input asp-for="Password" type="password" class="form-control" placeholder="Su contraseña" autocomplete="current-password" />
+                        <input asp-for="Password" type="password" class="form-control" placeholder="Tu contraseña" autocomplete="current-password" />
                         <button type="button" class="fn-login-ojo" id="verPassword" aria-label="Mostrar contraseña" title="Mostrar contraseña">
-                            <svg viewBox="0 0 24 24" class="ojo-abierto"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></svg>
-                            <svg viewBox="0 0 24 24" class="ojo-cerrado" hidden><path d="M3 3l18 18" /><path d="M10.6 5.1A10.6 10.6 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.1M6.6 6.6A17.3 17.3 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6" /><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" /></svg>
+                            <svg viewBox="0 0 24 24" class="ojo-abierto" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></svg>
+                            <svg viewBox="0 0 24 24" class="ojo-cerrado" aria-hidden="true" hidden><path d="M3 3l18 18" /><path d="M10.6 5.1A10.6 10.6 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.1M6.6 6.6A17.3 17.3 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6" /><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" /></svg>
                         </button>
                     </div>
                     <span asp-validation-for="Password" class="text-danger"></span>
                 </div>
 
                 <div class="text-end mb-4">
-                    <a asp-action="ForgotPassword" class="fn-login-enlace">¿Olvidó su contraseña?</a>
+                    <a asp-action="ForgotPassword" class="fn-login-enlace">¿Olvidaste tu contraseña?</a>
                 </div>
 
                 <button type="submit" class="fn-btn fn-btn-primary fn-login-boton">
                     Ingresar
-                    <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
                 </button>
             </form>
 
             <div class="fn-login-nota">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8v.5" /></svg>
-                ¿No tiene una cuenta? Solicítela al administrador de la finca.
+                ¿No tienes cuenta? Pídela al administrador de la finca.
             </div>
         </div>
     </main>

@@ -4,25 +4,19 @@
     ViewData["Title"] = "Editar labor";
 }
 
-<nav class="fn-migas" aria-label="Ruta">
-    <a asp-action="Index">Labores</a>
-    <span>/</span>
-    <a asp-action="Detalle" asp-route-id="@Model.Id">Labor</a>
-    <span>/</span>
-    <span>Editar</span>
-</nav>
+<div class="fn-v2">
 
-<div class="fn-page-header">
-    <div>
-        <h1 class="fn-page-title">Editar labor</h1>
-        <p class="fn-page-subtitle">Los avances ya registrados se conservan.</p>
-    </div>
+    <header class="fn-v2-header">
+        <a asp-action="Detalle" asp-route-id="@Model.Id" class="fn-v2-back">Detalle de la labor</a>
+        <h1 class="fn-v2-title">Editar labor</h1>
+        <p class="fn-v2-subtitle">Los avances ya registrados se conservan.</p>
+    </header>
+
+    <form asp-action="Editar" method="post">
+        <input type="hidden" asp-for="Id" />
+        <partial name="_FormFields" />
+    </form>
 </div>
-
-<form asp-action="Editar" method="post">
-    <input type="hidden" asp-for="Id" />
-    <partial name="_FormFields" />
-</form>
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />

@@ -4,90 +4,105 @@
     var periodoId = ViewBag.PeriodoId as int?;
     var periodos = ViewBag.Periodos as IEnumerable<FincaNovaGestionLotes.Web.Areas.Produccion.Models.OpcionSelectViewModel>
                    ?? Enumerable.Empty<FincaNovaGestionLotes.Web.Areas.Produccion.Models.OpcionSelectViewModel>();
+    var totalKg = Model.Sum(x => x.PesoKg);
+    var cantidad = Model.Count();
 }
 
-<div class="container-fluid py-3">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+<div class="fn-v2">
+
+    <header class="fn-v2-header fn-v2-header-split">
         <div>
-            <h2 class="mb-0">Peso después del secado</h2>
-            <small class="text-muted">Registro y consulta del peso de café seco por lote y período productivo.</small>
+            <h1 class="fn-v2-title">Peso después del secado</h1>
+            <p class="fn-v2-subtitle">Peso del café seco por lote y período productivo.</p>
         </div>
-        <a asp-area="Produccion" asp-controller="PesosSecado" asp-action="Crear"
-           asp-route-periodoId="@periodoId" class="btn btn-primary">
-            + Nuevo registro de secado
-        </a>
-    </div>
+        <div class="fn-v2-header-actions">
+            <a asp-area="Produccion" asp-controller="Rendimiento" asp-action="Index" class="fn-v2-btn fn-v2-btn-secondary">Ver rendimiento por lote</a>
+            <a asp-area="Produccion" asp-controller="PesosSecado" asp-action="Crear" asp-route-periodoId="@periodoId" class="fn-v2-btn fn-v2-btn-primary">
+                <svg class="fn-v2-btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                Registrar peso de secado
+            </a>
+        </div>
+    </header>
 
     @if (TempData["Ok"] is string mensajeOk)
     {
-        <div class="alert alert-success alert-dismissible fade show" role="alert">
-            @mensajeOk
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
-        </div>
+        <p class="fn-v2-flash" role="status">@mensajeOk</p>
     }
 
-    <div class="card shadow-sm mb-4">
-        <div class="card-body">
-            <form method="get" asp-area="Produccion" asp-controller="PesosSecado" asp-action="Index" class="row g-2 align-items-end">
-                <div class="col-md-5 col-lg-4">
-                    <label for="periodoId" class="form-label">Período productivo</label>
-                    <select id="periodoId" name="periodoId" class="form-select" onchange="this.form.submit()">
-                        <option value="">Todos los períodos</option>
-                        @foreach (var periodo in periodos)
-                        {
-                            <option value="@periodo.Id" selected="@(periodoId == periodo.Id)">
-                                @periodo.Texto
-                            </option>
-                        }
-                    </select>
-                </div>
-                <div class="col-auto">
-                    <button type="submit" class="btn btn-outline-primary">Filtrar</button>
-                    <a asp-area="Produccion" asp-controller="PesosSecado" asp-action="Index" asp-route-periodoId=""
-                       class="btn btn-outline-secondary">
-                        Limpiar
-                    </a>
-                </div>
-            </form>
+    <form method="get" asp-area="Produccion" asp-controller="PesosSecado" asp-action="Index" class="fn-v2-toolbar" aria-label="Filtro">
+        <div class="fn-v2-field fn-v2-field-wide">
+            <label for="periodoId" class="fn-v2-label">Período productivo</label>
+            <select id="periodoId" name="periodoId" class="fn-v2-control" onchange="this.form.submit()">
+                <option value="">Todos los períodos</option>
+                @foreach (var periodo in periodos)
+                {
+                    <option value="@periodo.Id" selected="@(periodoId == periodo.Id)">@periodo.Texto</option>
+                }
+            </select>
         </div>
-    </div>
-
-    <div class="card shadow-sm">
-        <div class="card-body table-responsive">
-            @if (!Model.Any())
+        <div class="fn-v2-toolbar-actions">
+            <noscript><button type="submit" class="fn-v2-btn fn-v2-btn-secondary">Filtrar</button></noscript>
+            @if (periodoId is not null)
             {
-                <div class="alert alert-info mb-0">
-                    No hay registros de peso después del secado para el filtro seleccionado.
-                </div>
+                <a asp-area="Produccion" asp-controller="PesosSecado" asp-action="Index" asp-route-periodoId="" class="fn-v2-link">Ver todos los períodos</a>
             }
-            else
+        </div>
+    </form>
+
+    <section class="fn-v2-section" aria-labelledby="titulo-secado">
+        <div class="fn-v2-section-head">
+            <h2 id="titulo-secado" class="fn-v2-section-title">
+                @cantidad @(cantidad == 1 ? "registro" : "registros")
+            </h2>
+            @if (cantidad > 0)
             {
-                <table class="table table-striped table-hover align-middle mb-0">
+                <span class="fn-v2-total">
+                    <span class="fn-v2-meta">En total</span>
+                    <strong class="fn-v2-num">@totalKg.ToString("N2") kg</strong>
+                    <span class="fn-v2-meta">de café seco</span>
+                </span>
+            }
+        </div>
+
+        @if (cantidad == 0)
+        {
+            <div class="fn-v2-empty">
+                <p class="fn-v2-empty-title">No hay pesos de secado para este filtro.</p>
+                <p class="fn-v2-empty-text">Registra el peso del café cuando termine el secado de un lote.</p>
+            </div>
+        }
+        else
+        {
+            <div class="fn-v2-table-wrap">
+                <table class="fn-v2-table">
                     <thead>
                         <tr>
-                            <th>Fecha</th>
-                            <th>Período</th>
-                            <th>Lote / Terreno</th>
-                            <th class="text-end">Peso seco (kg)</th>
-                            <th>Observaciones</th>
-                            <th>Registrado por</th>
+                            <th scope="col">Fecha</th>
+                            <th scope="col">Lote</th>
+                            <th scope="col">Período</th>
+                            <th scope="col" class="fn-v2-right">Peso seco</th>
+                            <th scope="col">Observaciones</th>
+                            <th scope="col">Registrado por</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach (var item in Model)
                         {
                             <tr>
-                                <td>@item.Fecha.ToString("dd/MM/yyyy")</td>
-                                <td>@item.PeriodoNombre</td>
-                                <td><code>@item.TerrenoCodigo</code> — @item.TerrenoNombre</td>
-                                <td class="text-end"><strong>@item.PesoKg.ToString("N2")</strong></td>
-                                <td>@(string.IsNullOrWhiteSpace(item.Observaciones) ? "—" : item.Observaciones)</td>
-                                <td>@(string.IsNullOrWhiteSpace(item.RegistradoPor) ? "—" : item.RegistradoPor)</td>
+                                <td class="fn-v2-num fn-v2-muted">@item.Fecha.ToString("dd/MM/yyyy")</td>
+                                <td>
+                                    <span class="fn-v2-strong">@item.TerrenoNombre</span>
+                                    <span class="fn-v2-sub">@item.TerrenoCodigo</span>
+                                </td>
+                                <td class="fn-v2-muted">@item.PeriodoNombre</td>
+                                <td class="fn-v2-right fn-v2-num fn-v2-strong">@item.PesoKg.ToString("N2") kg</td>
+                                <td class="@(string.IsNullOrWhiteSpace(item.Observaciones) ? "fn-v2-muted" : "")">@(string.IsNullOrWhiteSpace(item.Observaciones) ? "—" : item.Observaciones)</td>
+                                <td class="@(string.IsNullOrWhiteSpace(item.RegistradoPor) ? "fn-v2-muted" : "")">@(string.IsNullOrWhiteSpace(item.RegistradoPor) ? "—" : item.RegistradoPor)</td>
                             </tr>
                         }
                     </tbody>
                 </table>
-            }
-        </div>
-    </div>
+            </div>
+        }
+    </section>
 </div>

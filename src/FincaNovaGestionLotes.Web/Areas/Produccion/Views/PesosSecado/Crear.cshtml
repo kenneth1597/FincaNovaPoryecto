@@ -3,78 +3,82 @@
     ViewData["Title"] = "Registrar peso después del secado";
 }
 
-<div class="container-fluid py-3">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <div>
-            <h2 class="mb-0">Registrar peso después del secado</h2>
-            <small class="text-muted">Ingresa el peso obtenido tras el proceso de secado para un lote en el período.</small>
-        </div>
-        <a asp-area="Produccion" asp-controller="PesosSecado" asp-action="Index" class="btn btn-outline-secondary">
-            Volver al listado
-        </a>
-    </div>
+<div class="fn-v2">
 
-    <div class="card shadow-sm">
-        <div class="card-body">
-            <form asp-area="Produccion" asp-controller="PesosSecado" asp-action="Crear" method="post">
-                @Html.AntiForgeryToken()
+    <header class="fn-v2-header">
+        <a asp-area="Produccion" asp-controller="PesosSecado" asp-action="Index" class="fn-v2-back">Peso después del secado</a>
+        <h1 class="fn-v2-title">Registrar peso de secado</h1>
+        <p class="fn-v2-subtitle">Anota el peso del café de un lote cuando termina el secado.</p>
+    </header>
 
-                <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+    <form asp-area="Produccion" asp-controller="PesosSecado" asp-action="Crear" method="post" class="fn-v2-form">
+        @Html.AntiForgeryToken()
+        <div asp-validation-summary="ModelOnly" class="fn-v2-flash is-error" role="alert"></div>
 
-                <div class="row g-3">
-                    <div class="col-md-6">
-                        <label asp-for="PeriodoProductivoId" class="form-label"></label>
-                        <select asp-for="PeriodoProductivoId" class="form-select">
-                            <option value="">-- Seleccione un período productivo --</option>
-                            @foreach (var periodo in Model.Periodos)
-                            {
-                                <option value="@periodo.Id">@periodo.Texto</option>
-                            }
-                        </select>
-                        <span asp-validation-for="PeriodoProductivoId" class="text-danger"></span>
-                    </div>
-
-                    <div class="col-md-6">
-                        <label asp-for="TerrenoId" class="form-label"></label>
-                        <select asp-for="TerrenoId" class="form-select">
-                            <option value="">-- Seleccione una finca o lote --</option>
-                            @foreach (var terreno in Model.Terrenos)
-                            {
-                                <option value="@terreno.Id">@terreno.Texto</option>
-                            }
-                        </select>
-                        <span asp-validation-for="TerrenoId" class="text-danger"></span>
-                    </div>
-
-                    <div class="col-md-6">
-                        <label asp-for="Fecha" class="form-label"></label>
-                        <input asp-for="Fecha" type="date" class="form-control" />
-                        <span asp-validation-for="Fecha" class="text-danger"></span>
-                    </div>
-
-                    <div class="col-md-6">
-                        <label asp-for="PesoKg" class="form-label"></label>
-                        <input asp-for="PesoKg" type="number" step="0.01" min="0.01" class="form-control" placeholder="0.00" />
-                        <span asp-validation-for="PesoKg" class="text-danger"></span>
-                    </div>
-
-                    <div class="col-12">
-                        <label asp-for="Observaciones" class="form-label"></label>
-                        <textarea asp-for="Observaciones" rows="3" class="form-control"
-                                  placeholder="Detalles del secado, humedad, patio o secadora..."></textarea>
-                        <span asp-validation-for="Observaciones" class="text-danger"></span>
-                    </div>
+        <fieldset class="fn-v2-fieldset">
+            <legend>Dónde y cuándo</legend>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label asp-for="PeriodoProductivoId" class="form-label"></label>
+                    <select asp-for="PeriodoProductivoId" class="form-select"
+                            data-val-required="Selecciona el período productivo.">
+                        <option value="">Selecciona el período</option>
+                        @foreach (var periodo in Model.Periodos)
+                        {
+                            <option value="@periodo.Id">@periodo.Texto</option>
+                        }
+                    </select>
+                    <span asp-validation-for="PeriodoProductivoId" class="text-danger"></span>
                 </div>
 
-                <div class="mt-4 d-flex gap-2">
-                    <button type="submit" class="btn btn-primary">Guardar peso de secado</button>
-                    <a asp-area="Produccion" asp-controller="PesosSecado" asp-action="Index" class="btn btn-outline-secondary">
-                        Cancelar
-                    </a>
+                <div class="col-md-6">
+                    <label asp-for="TerrenoId" class="form-label">Finca o lote</label>
+                    <select asp-for="TerrenoId" class="form-select"
+                            data-val-required="Selecciona la finca o el lote.">
+                        <option value="">Selecciona la finca o el lote</option>
+                        @foreach (var terreno in Model.Terrenos)
+                        {
+                            <option value="@terreno.Id">@terreno.Texto</option>
+                        }
+                    </select>
+                    <span asp-validation-for="TerrenoId" class="text-danger"></span>
                 </div>
-            </form>
+
+                <div class="col-md-6">
+                    <label asp-for="Fecha" class="form-label"></label>
+                    <input asp-for="Fecha" type="date" class="form-control" data-val-required="Indica la fecha del secado." />
+                    <span asp-validation-for="Fecha" class="text-danger"></span>
+                </div>
+            </div>
+        </fieldset>
+
+        <fieldset class="fn-v2-fieldset">
+            <legend>El peso</legend>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label asp-for="PesoKg" class="form-label">Peso del café seco (kg)</label>
+                    <input asp-for="PesoKg" type="number" step="0.01" min="0.01" class="form-control" placeholder="Ej. 250,50"
+                           data-val-required="Escribe el peso después del secado."
+                           data-msg-min="El peso debe ser mayor a cero."
+                           data-msg-number="Escribe el peso con números."
+                           data-msg-step="Usa como máximo dos decimales." />
+                    <span asp-validation-for="PesoKg" class="text-danger"></span>
+                </div>
+
+                <div class="col-12">
+                    <label asp-for="Observaciones" class="form-label"></label>
+                    <textarea asp-for="Observaciones" rows="3" class="form-control"
+                              placeholder="Ej. Humedad final, si fue en patio o en secadora."></textarea>
+                    <span asp-validation-for="Observaciones" class="text-danger"></span>
+                </div>
+            </div>
+        </fieldset>
+
+        <div class="fn-v2-form-actions">
+            <button type="submit" class="fn-v2-btn fn-v2-btn-primary">Guardar peso de secado</button>
+            <a asp-area="Produccion" asp-controller="PesosSecado" asp-action="Index" class="fn-v2-link">Cancelar</a>
         </div>
-    </div>
+    </form>
 </div>
 
 @section Scripts {

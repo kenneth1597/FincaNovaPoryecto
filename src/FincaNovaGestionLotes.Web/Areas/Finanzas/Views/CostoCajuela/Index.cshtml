@@ -2,131 +2,124 @@
 
 @{
     ViewData["Title"] = "Costo por cajuela";
+    var hayFiltro = Model.PeriodoProductivoId.HasValue;
 }
 
-<div class="fn-page-header">
-    <div>
-        <h1 class="fn-page-title">Costo por cajuela</h1>
-        <p class="fn-page-subtitle">
-            Gastos de cada período entre las cajuelas recolectadas en ese mismo período.
+<div class="fn-v2">
+
+    <header class="fn-v2-header">
+        <h1 class="fn-v2-title">Costo por cajuela</h1>
+        <p class="fn-v2-subtitle">Gastos de cada período entre las cajuelas recolectadas en ese mismo período.</p>
+    </header>
+
+    <form method="get" asp-action="Index" class="fn-v2-toolbar" aria-label="Filtro">
+        <div class="fn-v2-field fn-v2-field-wide">
+            <label asp-for="PeriodoProductivoId" class="fn-v2-label">Período productivo</label>
+            <select asp-for="PeriodoProductivoId" asp-items="Model.Periodos" class="fn-v2-control">
+                <option value="">Todos los períodos</option>
+            </select>
+        </div>
+        <div class="fn-v2-toolbar-actions">
+            <button type="submit" class="fn-v2-btn fn-v2-btn-primary">Filtrar</button>
+            @if (hayFiltro)
+            {
+                <a asp-action="Index" class="fn-v2-link">Ver todos los períodos</a>
+            }
+        </div>
+    </form>
+
+    <section class="fn-v2-kpis" aria-label="Resumen">
+        <div class="fn-v2-kpi">
+            <span class="fn-v2-kpi-label">Gastos</span>
+            <span class="fn-v2-kpi-value fn-v2-num">₡@Model.TotalGastos.ToString("N2")</span>
+            <span class="fn-v2-kpi-note">Asignados a un período</span>
+        </div>
+        <div class="fn-v2-kpi">
+            <span class="fn-v2-kpi-label">Cajuelas recolectadas</span>
+            <span class="fn-v2-kpi-value fn-v2-num">@Model.TotalCajuelas.ToString("N2")</span>
+            <span class="fn-v2-kpi-note">Según las recolecciones</span>
+        </div>
+        <div class="fn-v2-kpi fn-v2-kpi-main">
+            <span class="fn-v2-kpi-label">Costo por cajuela</span>
+            @if (Model.CostoPorCajuela is { } costo)
+            {
+                <span class="fn-v2-kpi-value fn-v2-num">₡@costo.ToString("N2")</span>
+                <span class="fn-v2-kpi-note">Gastos ÷ cajuelas</span>
+            }
+            else
+            {
+                <span class="fn-v2-kpi-value">—</span>
+                <span class="fn-v2-status fn-v2-status-neutral">Sin cajuelas recolectadas</span>
+            }
+        </div>
+    </section>
+
+    @if (Model.GastosSinPeriodo > 0)
+    {
+        <p class="fn-v2-note" role="note">
+            <span><strong class="fn-v2-num">₡@Model.GastosSinPeriodo.ToString("N2")</strong> en gastos no tienen período asignado y no entran en este cálculo.</span>
+            <a asp-controller="Gastos" asp-action="Index" class="fn-v2-link">Revisar gastos</a>
         </p>
-    </div>
-</div>
-
-<div class="fn-card">
-    <div class="fn-card-body">
-        <form method="get" asp-action="Index">
-            <div class="row g-3 align-items-end">
-                <div class="col-md-6">
-                    <label asp-for="PeriodoProductivoId" class="fn-form-label">Período</label>
-                    <select asp-for="PeriodoProductivoId" asp-items="Model.Periodos" class="fn-form-control">
-                        <option value="">Todos</option>
-                    </select>
-                </div>
-                <div class="col-md-6 d-flex gap-2">
-                    <button type="submit" class="fn-btn fn-btn-primary">Filtrar</button>
-                    <a asp-action="Index" class="fn-btn fn-btn-outline">Limpiar</a>
-                </div>
-            </div>
-        </form>
-    </div>
-</div>
-
-<div class="row g-3 mb-3">
-    <div class="col-md-4">
-        <div class="fn-card h-100 mb-0">
-            <div class="fn-card-body">
-                <div class="fn-form-label">Gastos</div>
-                <div class="fs-3 fw-bold">₡@Model.TotalGastos.ToString("N2")</div>
-                <div class="fn-empty-text">Gastos asignados al período</div>
-            </div>
-        </div>
-    </div>
-    <div class="col-md-4">
-        <div class="fn-card h-100 mb-0">
-            <div class="fn-card-body">
-                <div class="fn-form-label">Cajuelas recolectadas</div>
-                <div class="fs-3 fw-bold">@Model.TotalCajuelas.ToString("N2")</div>
-                <div class="fn-empty-text">Recolecciones registradas</div>
-            </div>
-        </div>
-    </div>
-    <div class="col-md-4">
-        <div class="fn-card h-100 mb-0">
-            <div class="fn-card-body">
-                <div class="fn-form-label">Costo por cajuela</div>
-                @if (Model.CostoPorCajuela is { } costo)
-                {
-                    <div class="fs-3 fw-bold">₡@costo.ToString("N2")</div>
-                    <div class="fn-empty-text">Gastos ÷ cajuelas</div>
-                }
-                else
-                {
-                    <div class="fs-3 fw-bold">—</div>
-                    <span class="fn-badge fn-badge-warning">Sin cajuelas recolectadas</span>
-                }
-            </div>
-        </div>
-    </div>
-</div>
-
-@if (Model.GastosSinPeriodo > 0)
-{
-    <p class="fn-empty-text mb-3">
-        Hay ₡@Model.GastosSinPeriodo.ToString("N2") en gastos sin período asignado. No se incluyen en este cálculo.
-    </p>
-}
-
-<div class="fn-card">
-    <div class="fn-card-header d-flex justify-content-between align-items-center">
-        <h2 class="fn-card-title">Costo por período</h2>
-        <span class="fn-count">@Model.Paginacion.Total período(s)</span>
-    </div>
-
-    @if (!Model.Filas.Any())
-    {
-        <div class="fn-empty">
-            <div class="fn-empty-title">No hay períodos.</div>
-            <div class="fn-empty-text">Crea un período productivo y registra gastos y recolecciones para ver el costo.</div>
-        </div>
     }
-    else
-    {
-        <div class="fn-card-body">
-            <div class="fn-table-wrapper">
-                <table class="fn-table">
+
+    <section class="fn-v2-section" aria-labelledby="titulo-periodos">
+        <div class="fn-v2-section-head">
+            <h2 id="titulo-periodos" class="fn-v2-section-title">Costo por período</h2>
+            <span class="fn-v2-meta">@Model.Paginacion.Total @(Model.Paginacion.Total == 1 ? "período" : "períodos")</span>
+        </div>
+
+        @if (!Model.Filas.Any())
+        {
+            <div class="fn-v2-empty">
+                <p class="fn-v2-empty-title">No hay períodos.</p>
+                <p class="fn-v2-empty-text">Crea un período productivo y registra gastos y recolecciones para ver el costo.</p>
+            </div>
+        }
+        else
+        {
+            <div class="fn-v2-table-wrap">
+                <table class="fn-v2-table">
                     <thead>
                         <tr>
                             <th scope="col">Período</th>
                             <th scope="col">Fechas</th>
                             <th scope="col">Estado</th>
-                            <th scope="col" class="text-end">Gastos</th>
-                            <th scope="col" class="text-end">Cajuelas</th>
-                            <th scope="col" class="text-end">Costo por cajuela</th>
+                            <th scope="col" class="fn-v2-right">Gastos</th>
+                            <th scope="col" class="fn-v2-right">Cajuelas</th>
+                            <th scope="col" class="fn-v2-right">Costo por cajuela</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach (var f in Model.Filas)
                         {
                             <tr>
-                                <td class="fw-bold">@f.Periodo</td>
-                                <td>@f.FechaInicio.ToString("dd/MM/yyyy") – @(f.FechaFin?.ToString("dd/MM/yyyy") ?? (f.Cerrado ? "sin fecha final" : "en curso"))</td>
+                                <td class="fn-v2-strong">@f.Periodo</td>
+                                <td class="fn-v2-num fn-v2-muted">
+                                    @f.FechaInicio.ToString("dd/MM/yyyy") – @(f.FechaFin?.ToString("dd/MM/yyyy") ?? (f.Cerrado ? "sin fecha final" : "en curso"))
+                                </td>
                                 <td>
-                                    <span class="fn-badge @(f.Cerrado ? "fn-badge-neutral" : "fn-badge-success")">
+                                    <span class="fn-v2-status @(f.Cerrado ? "fn-v2-status-neutral" : "fn-v2-status-good")">
                                         @(f.Cerrado ? "Cerrado" : "Abierto")
                                     </span>
                                 </td>
-                                <td class="text-end">₡@f.Gastos.ToString("N2")</td>
-                                <td class="text-end">@f.Cajuelas.ToString("N2")</td>
-                                <td class="text-end fw-bold">
-                                    @(f.CostoPorCajuela is { } c ? "₡" + c.ToString("N2") : "Sin cajuelas")
+                                <td class="fn-v2-right fn-v2-num">₡@f.Gastos.ToString("N2")</td>
+                                <td class="fn-v2-right fn-v2-num">@f.Cajuelas.ToString("N2")</td>
+                                <td class="fn-v2-right fn-v2-num">
+                                    @if (f.CostoPorCajuela is { } c)
+                                    {
+                                        <span class="fn-v2-strong">₡@c.ToString("N2")</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="fn-v2-muted">Sin cajuelas</span>
+                                    }
                                 </td>
                             </tr>
                         }
                     </tbody>
                 </table>
             </div>
-        </div>
-        <partial name="_Paginacion" model="Model.Paginacion" />
-    }
+            <partial name="_Paginacion" model="Model.Paginacion" />
+        }
+    </section>
 </div>

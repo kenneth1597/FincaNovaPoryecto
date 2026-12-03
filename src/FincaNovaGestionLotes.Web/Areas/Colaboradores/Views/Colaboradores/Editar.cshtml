@@ -4,26 +4,23 @@
     ViewData["Title"] = $"Editar colaborador {Model.Nombre}";
 }
 
-<div class="fn-page-header">
-    <div>
-        <h1 class="fn-page-title">Editar colaborador</h1>
-        <p class="fn-page-subtitle">@Model.Nombre</p>
-    </div>
-    <a asp-action="Index" class="fn-btn fn-btn-outline">Volver</a>
-</div>
+<div class="fn-v2">
 
-<div class="fn-card">
-    <div class="fn-card-body">
-        <form asp-action="Editar" method="post">
-            <input type="hidden" asp-for="Id" />
-            <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
-            <partial name="_FormFields" />
-            <div class="d-flex gap-2 mt-4">
-                <button type="submit" class="fn-btn fn-btn-primary">Actualizar</button>
-                <a asp-action="Index" class="fn-btn fn-btn-outline">Cancelar</a>
-            </div>
-        </form>
-    </div>
+    <header class="fn-v2-header">
+        <a asp-action="Historial" asp-route-id="@Model.Id" class="fn-v2-back">@Model.Nombre</a>
+        <h1 class="fn-v2-title">Editar colaborador</h1>
+        <p class="fn-v2-subtitle">Actualiza los datos de @Model.Nombre.</p>
+    </header>
+
+    <form asp-action="Editar" method="post" class="fn-v2-form">
+        <input type="hidden" asp-for="Id" />
+        <div asp-validation-summary="ModelOnly" class="fn-v2-flash is-error" role="alert"></div>
+        <partial name="_FormFields" />
+        <div class="fn-v2-form-actions">
+            <button type="submit" class="fn-v2-btn fn-v2-btn-primary">Guardar cambios</button>
+            <a asp-action="Index" class="fn-v2-link">Cancelar</a>
+        </div>
+    </form>
 </div>
 
 @section Scripts {

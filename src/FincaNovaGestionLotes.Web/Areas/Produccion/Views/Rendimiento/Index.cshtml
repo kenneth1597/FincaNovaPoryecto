@@ -1,177 +1,169 @@
 ﻿@model FincaNovaGestionLotes.Web.Areas.Produccion.Models.RendimientoLoteFiltroViewModel
 @{
-    ViewData["Title"] = "Rendimiento por Lote";
+    ViewData["Title"] = "Rendimiento por lote";
+    var items = Model.Items;
+    var totalRecolectado = items.Sum(x => x.PesoRecolectadoKg);
+    var totalSecado = items.Sum(x => x.PesoSecadoKg);
+    var totalProcesado = items.Sum(x => x.PesoProcesadoKg);
+    var rendSecado = totalRecolectado > 0 ? totalSecado / totalRecolectado * 100 : 0;
+    var rendProcesado = totalRecolectado > 0 ? totalProcesado / totalRecolectado * 100 : 0;
+    var maximo = items.Count == 0 ? 0 : items.Max(x => Math.Max(x.PesoRecolectadoKg, Math.Max(x.PesoSecadoKg, x.PesoProcesadoKg)));
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+    string Ancho(decimal valor) => (maximo > 0 ? valor / maximo * 100 : 0).ToString("0.##", inv) + "%";
 }
 
-<div class="container-fluid py-3">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+<div class="fn-v2">
+
+    <header class="fn-v2-header fn-v2-header-split">
         <div>
-            <h2 class="mb-0">Rendimiento de Café por Lote</h2>
-            <small class="text-muted">Comparativa de peso recolectado, secado y procesado por lote.</small>
+            <h1 class="fn-v2-title">Rendimiento por lote</h1>
+            <p class="fn-v2-subtitle">Cuánto café queda de lo recolectado después del secado y del procesado.</p>
         </div>
-        <div class="d-flex gap-2">
-            <a asp-area="Produccion" asp-controller="PesosSecado" asp-action="Crear" class="btn btn-outline-primary btn-sm">
-                + Peso Secado
-            </a>
-            <a asp-area="Produccion" asp-controller="PesosProcesado" asp-action="Crear" class="btn btn-outline-success btn-sm">
-                + Peso Procesado
-            </a>
+        <div class="fn-v2-header-actions">
+            <a asp-area="Produccion" asp-controller="PesosSecado" asp-action="Crear" class="fn-v2-btn fn-v2-btn-secondary">Registrar peso de secado</a>
+            <a asp-area="Produccion" asp-controller="PesosProcesado" asp-action="Crear" class="fn-v2-btn fn-v2-btn-secondary">Registrar peso procesado</a>
         </div>
-    </div>
+    </header>
 
-    <!-- Filtro por período productivo -->
-    <div class="card shadow-sm mb-4">
-        <div class="card-body">
-            <form method="get" asp-area="Produccion" asp-controller="Rendimiento" asp-action="Index" class="row g-2 align-items-end">
-                <div class="col-md-5 col-lg-4">
-                    <label asp-for="PeriodoProductivoId" class="form-label">Período productivo</label>
-                    <select asp-for="PeriodoProductivoId" class="form-select" onchange="this.form.submit()">
-                        <option value="">Todos los períodos</option>
-                        @foreach (var periodo in Model.Periodos)
-                        {
-                            <option value="@periodo.Id" selected="@(Model.PeriodoProductivoId == periodo.Id)">
-                                @periodo.Texto
-                            </option>
-                        }
-                    </select>
-                </div>
-                <div class="col-auto">
-                    <button type="submit" class="btn btn-primary">Filtrar</button>
-                    <a asp-area="Produccion" asp-controller="Rendimiento" asp-action="Index" asp-route-periodoProductivoId="" class="btn btn-outline-secondary">
-                        Limpiar
-                    </a>
-                </div>
-            </form>
+    <form method="get" asp-area="Produccion" asp-controller="Rendimiento" asp-action="Index" class="fn-v2-toolbar" aria-label="Filtro">
+        <div class="fn-v2-field fn-v2-field-wide">
+            <label asp-for="PeriodoProductivoId" class="fn-v2-label">Período productivo</label>
+            <select asp-for="PeriodoProductivoId" class="fn-v2-control" onchange="this.form.submit()">
+                <option value="">Todos los períodos</option>
+                @foreach (var periodo in Model.Periodos)
+                {
+                    <option value="@periodo.Id" selected="@(Model.PeriodoProductivoId == periodo.Id)">@periodo.Texto</option>
+                }
+            </select>
         </div>
-    </div>
+        <noscript>
+            <div class="fn-v2-toolbar-actions">
+                <button type="submit" class="fn-v2-btn fn-v2-btn-secondary">Filtrar</button>
+            </div>
+        </noscript>
+    </form>
 
-    @if (!Model.Items.Any())
+    @if (items.Count == 0)
     {
-        <div class="alert alert-info">
-            No hay lotes registrados o disponibles para mostrar en el gráfico.
+        <div class="fn-v2-empty">
+            <p class="fn-v2-empty-title">No hay lotes para mostrar.</p>
+            <p class="fn-v2-empty-text">Cuando haya recolecciones y pesos registrados, aquí verás el rendimiento de cada lote.</p>
         </div>
     }
     else
     {
-        <!-- Gráfico de barras comparativo -->
-        <div class="card shadow-sm mb-4">
-            <div class="card-header bg-white">
-                <strong>Gráfico comparativo por lote (kg)</strong>
+        <section class="fn-v2-kpis" aria-label="Totales">
+            <div class="fn-v2-kpi">
+                <span class="fn-v2-kpi-label">Recolectado</span>
+                <span class="fn-v2-kpi-value fn-v2-num">@totalRecolectado.ToString("N2") kg</span>
+                <span class="fn-v2-kpi-note">Peso estimado de las recolecciones</span>
             </div>
-            <div class="card-body">
-                <div style="position: relative; height: 360px; width: 100%;">
-                    <canvas id="graficoRendimientoLote"></canvas>
-                </div>
+            <div class="fn-v2-kpi">
+                <span class="fn-v2-kpi-label">Después del secado</span>
+                <span class="fn-v2-kpi-value fn-v2-num">@totalSecado.ToString("N2") kg</span>
+                <span class="fn-v2-kpi-note">@(totalRecolectado > 0 ? rendSecado.ToString("N1") + " % de lo recolectado" : "Sin recolecciones para comparar")</span>
             </div>
-        </div>
+            <div class="fn-v2-kpi fn-v2-kpi-main">
+                <span class="fn-v2-kpi-label">Café procesado</span>
+                <span class="fn-v2-kpi-value fn-v2-num">@totalProcesado.ToString("N2") kg</span>
+                <span class="fn-v2-kpi-note">@(totalRecolectado > 0 ? "Rendimiento final: " + rendProcesado.ToString("N1") + " %" : "Sin recolecciones para comparar")</span>
+            </div>
+        </section>
 
-        <!-- Tabla de detalle y porcentajes -->
-        <div class="card shadow-sm">
-            <div class="card-header bg-white">
-                <strong>Detalle y rendimiento por lote</strong>
+        <section class="fn-v2-section" aria-labelledby="titulo-comparativo">
+            <div class="fn-v2-section-head">
+                <h2 id="titulo-comparativo" class="fn-v2-section-title">Comparativo por lote</h2>
+                <ul class="fn-v2-yield-legend" aria-label="Leyenda">
+                    <li><span class="fn-v2-yield-key is-recolectado" aria-hidden="true"></span>Recolectado</li>
+                    <li><span class="fn-v2-yield-key is-secado" aria-hidden="true"></span>Secado</li>
+                    <li><span class="fn-v2-yield-key is-procesado" aria-hidden="true"></span>Procesado</li>
+                </ul>
             </div>
-            <div class="card-body table-responsive">
-                <table class="table table-striped table-hover align-middle mb-0">
+
+            <ul class="fn-v2-yield">
+                @foreach (var item in items)
+                {
+                    <li class="fn-v2-yield-row">
+                        <div class="fn-v2-yield-name">
+                            <span class="fn-v2-strong">@item.Nombre</span>
+                            <span class="fn-v2-sub">@item.Codigo</span>
+                        </div>
+                        <div class="fn-v2-yield-bars">
+                            <div class="fn-v2-yield-bar">
+                                <span class="fn-v2-yield-label">Recolectado</span>
+                                <span class="fn-v2-yield-track" aria-hidden="true"><span class="fn-v2-yield-fill is-recolectado" style="width: @Ancho(item.PesoRecolectadoKg)"></span></span>
+                                <span class="fn-v2-yield-value fn-v2-num">@item.PesoRecolectadoKg.ToString("N2") kg</span>
+                            </div>
+                            <div class="fn-v2-yield-bar">
+                                <span class="fn-v2-yield-label">Secado</span>
+                                <span class="fn-v2-yield-track" aria-hidden="true"><span class="fn-v2-yield-fill is-secado" style="width: @Ancho(item.PesoSecadoKg)"></span></span>
+                                <span class="fn-v2-yield-value fn-v2-num">@item.PesoSecadoKg.ToString("N2") kg</span>
+                            </div>
+                            <div class="fn-v2-yield-bar">
+                                <span class="fn-v2-yield-label">Procesado</span>
+                                <span class="fn-v2-yield-track" aria-hidden="true"><span class="fn-v2-yield-fill is-procesado" style="width: @Ancho(item.PesoProcesadoKg)"></span></span>
+                                <span class="fn-v2-yield-value fn-v2-num">@item.PesoProcesadoKg.ToString("N2") kg</span>
+                            </div>
+                        </div>
+                        <div class="fn-v2-yield-pct">
+                            @if (item.PesoRecolectadoKg > 0)
+                            {
+                                <span class="fn-v2-yield-pct-value fn-v2-num">@item.RendimientoProcesadoPorcentaje.ToString("N1") %</span>
+                                <span class="fn-v2-meta">rendimiento final</span>
+                            }
+                            else
+                            {
+                                <span class="fn-v2-yield-pct-value fn-v2-muted">—</span>
+                                <span class="fn-v2-meta">sin recolección</span>
+                            }
+                        </div>
+                    </li>
+                }
+            </ul>
+        </section>
+
+        <section class="fn-v2-section" aria-labelledby="titulo-detalle">
+            <div class="fn-v2-section-head">
+                <h2 id="titulo-detalle" class="fn-v2-section-title">Detalle por lote</h2>
+            </div>
+            <div class="fn-v2-table-wrap">
+                <table class="fn-v2-table">
                     <thead>
                         <tr>
-                            <th>Código</th>
-                            <th>Lote</th>
-                            <th class="text-end">Recolectado (kg)</th>
-                            <th class="text-end">Secado (kg)</th>
-                            <th class="text-end">Procesado (kg)</th>
-                            <th class="text-end">Rend. Secado (%)</th>
-                            <th class="text-end">Rend. Procesado (%)</th>
+                            <th scope="col">Lote</th>
+                            <th scope="col" class="fn-v2-right">Recolectado</th>
+                            <th scope="col" class="fn-v2-right">Secado</th>
+                            <th scope="col" class="fn-v2-right">Procesado</th>
+                            <th scope="col" class="fn-v2-right">Rend. secado</th>
+                            <th scope="col" class="fn-v2-right">Rend. final</th>
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach (var item in Model.Items)
+                        @foreach (var item in items)
                         {
                             <tr>
-                                <td><code>@item.Codigo</code></td>
-                                <td>@item.Nombre</td>
-                                <td class="text-end">@item.PesoRecolectadoKg.ToString("N2")</td>
-                                <td class="text-end">@item.PesoSecadoKg.ToString("N2")</td>
-                                <td class="text-end">@item.PesoProcesadoKg.ToString("N2")</td>
-                                <td class="text-end">@item.RendimientoSecadoPorcentaje.ToString("N2")%</td>
-                                <td class="text-end"><strong>@item.RendimientoProcesadoPorcentaje.ToString("N2")%</strong></td>
+                                <td>
+                                    <span class="fn-v2-strong">@item.Nombre</span>
+                                    <span class="fn-v2-sub">@item.Codigo</span>
+                                </td>
+                                <td class="fn-v2-right fn-v2-num">@item.PesoRecolectadoKg.ToString("N2") kg</td>
+                                <td class="fn-v2-right fn-v2-num">@item.PesoSecadoKg.ToString("N2") kg</td>
+                                <td class="fn-v2-right fn-v2-num">@item.PesoProcesadoKg.ToString("N2") kg</td>
+                                @if (item.PesoRecolectadoKg > 0)
+                                {
+                                    <td class="fn-v2-right fn-v2-num fn-v2-muted">@item.RendimientoSecadoPorcentaje.ToString("N2") %</td>
+                                    <td class="fn-v2-right fn-v2-num fn-v2-strong">@item.RendimientoProcesadoPorcentaje.ToString("N2") %</td>
+                                }
+                                else
+                                {
+                                    <td class="fn-v2-right fn-v2-muted">—</td>
+                                    <td class="fn-v2-right fn-v2-muted">—</td>
+                                }
                             </tr>
                         }
                     </tbody>
                 </table>
             </div>
-        </div>
+        </section>
     }
 </div>
-
-@section Scripts {
-    @if (Model.Items.Any())
-    {
-        <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-        <script>
-            (() => {
-                const canvas = document.getElementById('graficoRendimientoLote');
-                if (!canvas) return;
-
-                const labels = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
-                                Model.Items.Select(x => $"{x.Codigo} - {x.Nombre}")
-                        ));
-                const recolectado = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
-                                Model.Items.Select(x => x.PesoRecolectadoKg)
-                        ));
-                const secado = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
-                                Model.Items.Select(x => x.PesoSecadoKg)
-                        ));
-                const procesado = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(
-                                Model.Items.Select(x => x.PesoProcesadoKg)
-                        ));
-
-                new Chart(canvas, {
-                    type: 'bar',
-                    data: {
-                        labels: labels,
-                        datasets: [
-                            {
-                                label: 'Recolectado (kg)',
-                                data: recolectado,
-                                backgroundColor: 'rgba(13, 110, 253, 0.75)',
-                                borderColor: 'rgba(13, 110, 253, 1)',
-                                borderWidth: 1
-                            },
-                            {
-                                label: 'Secado (kg)',
-                                data: secado,
-                                backgroundColor: 'rgba(255, 193, 7, 0.75)',
-                                borderColor: 'rgba(255, 193, 7, 1)',
-                                borderWidth: 1
-                            },
-                            {
-                                label: 'Procesado (kg)',
-                                data: procesado,
-                                backgroundColor: 'rgba(25, 135, 84, 0.75)',
-                                borderColor: 'rgba(25, 135, 84, 1)',
-                                borderWidth: 1
-                            }
-                        ]
-                    },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        interaction: {
-                            mode: 'index',
-                            intersect: false
-                        },
-                        scales: {
-                            y: {
-                                beginAtZero: true,
-                                title: {
-                                    display: true,
-                                    text: 'Kilogramos (kg)'
-                                }
-                            }
-                        }
-                    }
-                });
-            })();
-        </script>
-    }
-}

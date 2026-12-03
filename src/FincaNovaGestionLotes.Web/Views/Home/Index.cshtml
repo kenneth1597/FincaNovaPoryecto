@@ -1,0 +1,418 @@
+@model FincaNovaGestionLotes.Web.Models.InicioViewModel
+@using System.Globalization
+
+@{
+    ViewData["Title"] = "Inicio";
+    var cr = new CultureInfo("es-CR");
+    var pendientes = (Model.AlertasStock > 0 ? 1 : 0) + (Model.LaboresEnRevision > 0 ? 1 : 0)
+                     + (Model.EnfermedadesAbiertas > 0 ? 1 : 0) + (Model.GastosSinPeriodo > 0 ? 1 : 0);
+
+    var semanaDeCosecha = Model.DiasDeCosecha is { } dd ? (int)Math.Ceiling(dd / 7.0) : 0;
+    double? avance = null;
+    if (Model.PeriodoInicio is { } ini && Model.PeriodoFin is { } fin && fin > ini)
+        avance = Math.Clamp(((Model.PeriodoCerrado ? fin : DateTime.Today) - ini).TotalDays / (fin - ini).TotalDays, 0, 1);
+
+    // ---- Calendario mensual: el mes actual de la cosecha y el anterior ----
+    var dias = Model.Dias.ToDictionary(x => x.Fecha.Date);
+    var maxDia = Model.Dias.Any() ? Model.Dias.Max(x => x.Cajuelas) : 0m;
+    var paso = maxDia > 0 ? Math.Ceiling(maxDia / 4) : 0m;
+    int Nivel(decimal c) => c <= 0 || paso <= 0 ? 0 : Math.Clamp((int)Math.Ceiling(c / paso), 1, 4);
+
+    var meses = new List<DateTime>();
+    if (Model.Dias.Any())
+    {
+        var ultimoDia = Model.Dias.Where(x => !x.FueraDeRango).Select(x => x.Fecha).DefaultIfEmpty(DateTime.Today).Max();
+        var mesActual = new DateTime(ultimoDia.Year, ultimoDia.Month, 1);
+        var mesAnterior = mesActual.AddMonths(-1);
+        if (Model.PeriodoInicio is { } pi && new DateTime(pi.Year, pi.Month, 1) <= mesAnterior) meses.Add(mesAnterior);
+        meses.Add(mesActual);
+    }
+
+    var mejorSemana = Model.Semanas.OrderByDescending(s => s.Cajuelas).FirstOrDefault();
+    var estaSemana = Model.Semanas.LastOrDefault();
+    var semanaAnterior = Model.Semanas.Count > 1 ? Model.Semanas[^2] : null;
+
+    string Hace(DateTime? utc)
+    {
+        if (utc is null) return "";
+        var t = DateTime.UtcNow - utc.Value;
+        if (t.TotalMinutes < 1) return "hace un momento";
+        if (t.TotalMinutes < 60) return $"hace {(int)t.TotalMinutes} min";
+        if (t.TotalHours < 24) return $"hace {(int)t.TotalHours} h";
+        return utc.Value.ToLocalTime().ToString("d 'de' MMM", cr);
+    }
+}
+
+@functions {
+    static string Dinero(decimal valor) => (valor < 0 ? "−" : "") + "₡" + Math.Abs(valor).ToString("N0");
+    static string Capital(string s) => string.IsNullOrEmpty(s) ? s : char.ToUpper(s[0]) + s[1..];
+}
+
+<div class="fn-v2 fn-v2-home">
+
+    @if (Model.Periodo is null)
+    {
+        <header class="fn-v2-header">
+            <p class="fn-v2-kicker">Café Chaperno · Poás</p>
+            <h1 class="fn-v2-title">Inicio</h1>
+            <p class="fn-v2-subtitle">Todavía no hay períodos productivos. Crea la primera cosecha para ver aquí su avance.</p>
+        </header>
+    }
+    else
+    {
+        <section class="fn-hero" aria-labelledby="titulo-cosecha">
+            <div class="fn-hero-main">
+                <p class="fn-hero-kicker">Café Chaperno · Poás</p>
+                <h1 id="titulo-cosecha" class="fn-hero-title">@Model.Periodo</h1>
+                <p class="fn-hero-sub">
+                    @if (Model.PeriodoCerrado)
+                    {
+                        <span>Cosecha cerrada · del @Model.PeriodoInicio!.Value.ToString("d 'de' MMMM", cr) al @(Model.PeriodoFin?.ToString("d 'de' MMMM 'de' yyyy", cr) ?? "cierre")</span>
+                    }
+                    else
+                    {
+                        <span>En curso desde el @Model.PeriodoInicio!.Value.ToString("d 'de' MMMM 'de' yyyy", cr)</span>
+                    }
+                </p>
+                <div class="fn-hero-season">
+                    @if (avance is { } a)
+                    {
+                        <div class="fn-hero-progress" role="img" aria-label="Avance de la cosecha: @((a * 100).ToString("0"))%">
+                            <span style="width: @((a * 100).ToString("0.##", CultureInfo.InvariantCulture))%"></span>
+                        </div>
+                    }
+                    <span class="fn-hero-season-text"><strong>Semana @semanaDeCosecha</strong> · día @Model.DiasDeCosecha de la cosecha</span>
+                </div>
+            </div>
+
+            <dl class="fn-hero-figures">
+                <div class="fn-hero-figure fn-hero-figure-main">
+                    <dt>Cajuelas recolectadas</dt>
+                    <dd class="fn-v2-num">@Model.Cajuelas.ToString("N0")</dd>
+                    <span>@Model.PesoKg.ToString("N0") kg estimados · @Model.Recolecciones @(Model.Recolecciones == 1 ? "recolección" : "recolecciones")</span>
+                </div>
+                <div class="fn-hero-figure">
+                    <dt>Costo por cajuela</dt>
+                    <dd class="fn-v2-num">@(Model.CostoPorCajuela is { } c ? "₡" + c.ToString("N0") : "—")</dd>
+                    <span>Gastos de la cosecha ÷ cajuelas</span>
+                </div>
+                <div class="fn-hero-figure">
+                    <dt>Balance</dt>
+                    <dd class="fn-v2-num">@Dinero(Model.Balance)</dd>
+                    <span class="fn-hero-status @(Model.Balance < 0 ? "is-bad" : "is-good")">@(Model.Balance < 0 ? "Pérdida" : Model.Balance == 0 ? "Sin diferencia" : "Ganancia")</span>
+                </div>
+            </dl>
+        </section>
+    }
+
+    <div class="fn-v2-home-grid">
+
+        <div class="fn-v2-home-main">
+
+            @* ---------- Accesos por módulo ---------- *@
+            <section class="fn-v2-section fn-home-modules" aria-labelledby="titulo-modulos">
+                <div class="fn-v2-section-head">
+                    <h2 id="titulo-modulos" class="fn-v2-section-title">La finca por áreas</h2>
+                </div>
+
+                <div class="fn-mods">
+                    <article class="fn-mod">
+                        <a class="fn-mod-head" asp-area="Terrenos" asp-controller="Terrenos" asp-action="Index">
+                            <span class="fn-mod-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-9" /><path d="M12 12C12 8 9.5 5.5 5 5.5c0 4.2 2.8 6.5 7 6.5Z" /><path d="M12 14c0-3.2 2.4-5.5 7-5.5 0 3.6-2.6 5.5-7 5.5Z" /><path d="M7 21h10" /></svg></span>
+                            <span class="fn-mod-name">Producción</span>
+                        </a>
+                        <p class="fn-mod-figure"><strong class="fn-v2-num">@Model.CajuelasEstaSemana.ToString("0.##")</strong> cajuelas esta semana</p>
+                        <p class="fn-mod-note">@Model.Fincas @(Model.Fincas == 1 ? "finca" : "fincas") · @Model.Lotes @(Model.Lotes == 1 ? "lote" : "lotes")</p>
+                        <nav class="fn-mod-links" aria-label="Producción">
+                            <a asp-area="Terrenos" asp-controller="Terrenos" asp-action="Index">Fincas y lotes</a>
+                            <a asp-area="Produccion" asp-controller="Periodos" asp-action="Index">Períodos</a>
+                            <a asp-area="Produccion" asp-controller="Recolecciones" asp-action="Index">Recolecciones</a>
+                            <a asp-area="Produccion" asp-controller="Reportes" asp-action="ProduccionLotePeriodo">Reporte de producción</a>
+                        </nav>
+                    </article>
+
+                    <article class="fn-mod">
+                        <a class="fn-mod-head" asp-area="Labores" asp-controller="Labores" asp-action="Index">
+                            <span class="fn-mod-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="12" height="17" rx="2" /><path d="M9 4h6v3H9z" /><path d="M9.5 13.5l2 2 3.5-4" /></svg></span>
+                            <span class="fn-mod-name">Trabajo de campo</span>
+                        </a>
+                        <p class="fn-mod-figure"><strong class="fn-v2-num">@Model.LaboresAbiertas</strong> @(Model.LaboresAbiertas == 1 ? "labor abierta" : "labores abiertas")</p>
+                        <p class="fn-mod-note">
+                            @if (Model.LaboresEnRevision > 0)
+                            {
+                                <span class="fn-mod-warn">@Model.LaboresEnRevision en revisión</span><span> · </span>
+                            }
+                            @Model.ColaboradoresActivos @(Model.ColaboradoresActivos == 1 ? "colaborador activo" : "colaboradores activos")
+                        </p>
+                        <nav class="fn-mod-links" aria-label="Trabajo de campo">
+                            <a asp-area="Labores" asp-controller="Labores" asp-action="Index">Labores</a>
+                            <a asp-area="Colaboradores" asp-controller="Colaboradores" asp-action="Index">Colaboradores</a>
+                        </nav>
+                    </article>
+
+                    <article class="fn-mod">
+                        <a class="fn-mod-head" asp-area="Enfermedades" asp-controller="Enfermedades" asp-action="Index">
+                            <span class="fn-mod-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19c0-8 5-14 14-14 0 9-6 14-14 14Z" /><path d="M5 19l7-7" /></svg></span>
+                            <span class="fn-mod-name">Sanidad</span>
+                        </a>
+                        <p class="fn-mod-figure">
+                            <strong class="fn-v2-num @(Model.EnfermedadesAbiertas > 0 ? "fn-mod-bad" : "")">@Model.EnfermedadesAbiertas</strong>
+                            @(Model.EnfermedadesAbiertas == 1 ? "enfermedad abierta" : "enfermedades abiertas")
+                        </p>
+                        <p class="fn-mod-note">@(Model.EnfermedadesAbiertas == 0 ? "Sin casos abiertos en los lotes" : "Con seguimiento por lote y tratamiento")</p>
+                        <nav class="fn-mod-links" aria-label="Sanidad">
+                            <a asp-area="Enfermedades" asp-controller="Enfermedades" asp-action="Index">Enfermedades</a>
+                            <a asp-area="Enfermedades" asp-controller="Enfermedades" asp-action="Alertas">Alertas</a>
+                        </nav>
+                    </article>
+
+                    <article class="fn-mod">
+                        <a class="fn-mod-head" asp-area="Inventario" asp-controller="Insumos" asp-action="Index">
+                            <span class="fn-mod-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4-9-4Z" /><path d="M3 7v10l9 4 9-4V7" /><path d="M12 11v10" /></svg></span>
+                            <span class="fn-mod-name">Inventario</span>
+                        </a>
+                        <p class="fn-mod-figure"><strong class="fn-v2-num">@Model.InsumosActivos</strong> @(Model.InsumosActivos == 1 ? "insumo activo" : "insumos activos")</p>
+                        <p class="fn-mod-note">
+                            @if (Model.AlertasStock > 0)
+                            {
+                                <span class="fn-mod-bad">@Model.AlertasStock en el stock mínimo</span>
+                            }
+                            else
+                            {
+                                <span>Existencias por encima del mínimo</span>
+                            }
+                        </p>
+                        <nav class="fn-mod-links" aria-label="Inventario">
+                            <a asp-area="Inventario" asp-controller="Insumos" asp-action="Index">Insumos</a>
+                            <a asp-area="Inventario" asp-controller="Insumos" asp-action="Alertas">Alertas de stock</a>
+                        </nav>
+                    </article>
+
+                    <article class="fn-mod">
+                        <a class="fn-mod-head" asp-area="Finanzas" asp-controller="ControlFinanciero" asp-action="Index">
+                            <span class="fn-mod-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10" /><path d="M10 20V4" /><path d="M16 20v-7" /><path d="M22 20H2" /></svg></span>
+                            <span class="fn-mod-name">Finanzas</span>
+                        </a>
+                        <p class="fn-mod-figure"><strong class="fn-v2-num">@Dinero(Model.GastosDelMes)</strong> en gastos este mes</p>
+                        <p class="fn-mod-note">@Model.VentasCosecha @(Model.VentasCosecha == 1 ? "venta" : "ventas") de café en la cosecha</p>
+                        <nav class="fn-mod-links" aria-label="Finanzas">
+                            <a asp-area="Finanzas" asp-controller="ControlFinanciero" asp-action="Index">Control financiero</a>
+                            <a asp-area="Finanzas" asp-controller="ReporteFinanciero" asp-action="Index">Reporte</a>
+                            <a asp-area="Finanzas" asp-controller="CostoCajuela" asp-action="Index">Costo por cajuela</a>
+                            <a asp-area="Finanzas" asp-controller="Gastos" asp-action="Index">Gastos</a>
+                            <a asp-area="Finanzas" asp-controller="Ventas" asp-action="Index">Ventas</a>
+                        </nav>
+                    </article>
+
+                    <article class="fn-mod">
+                        <a class="fn-mod-head" asp-area="Bitacora" asp-controller="Bitacora" asp-action="Index">
+                            <span class="fn-mod-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6l7-3Z" /><path d="M9.5 12l1.8 1.8L15 10" /></svg></span>
+                            <span class="fn-mod-name">Administración</span>
+                        </a>
+                        <p class="fn-mod-figure"><strong class="fn-v2-num">@Model.UsuariosActivos</strong> @(Model.UsuariosActivos == 1 ? "usuario activo" : "usuarios activos")</p>
+                        <p class="fn-mod-note fn-mod-clip" title="@Model.UltimaAccion">
+                            @if (Model.UltimaAccion is not null)
+                            {
+                                <span>Último registro: @Model.UltimaAccion · @Hace(Model.UltimaAccionFecha)</span>
+                            }
+                            else
+                            {
+                                <span>Sin movimientos en la bitácora</span>
+                            }
+                        </p>
+                        <nav class="fn-mod-links" aria-label="Administración">
+                            <a asp-area="Bitacora" asp-controller="Bitacora" asp-action="Index">Bitácora</a>
+                            <a asp-area="" asp-controller="Usuarios" asp-action="Index">Usuarios</a>
+                        </nav>
+                    </article>
+                </div>
+            </section>
+
+            @* ---------- Calendario de recolección (formato de calendario de pared) ---------- *@
+            @if (Model.Periodo is not null)
+            {
+                <section class="fn-v2-section fn-home-calendar" aria-labelledby="titulo-calendario">
+                    <div class="fn-v2-section-head">
+                        <h2 id="titulo-calendario" class="fn-v2-section-title">Calendario de recolección</h2>
+                        <a asp-area="Produccion" asp-controller="Recolecciones" asp-action="Index" class="fn-v2-link">Ver recolecciones</a>
+                    </div>
+
+                    <div class="fn-month-card">
+                        <div class="fn-months">
+                            @foreach (var mes in meses)
+                            {
+                                var totalMes = Model.Dias.Where(x => x.Fecha.Year == mes.Year && x.Fecha.Month == mes.Month).Sum(x => x.Cajuelas);
+                                var huecos = ((int)mes.DayOfWeek + 6) % 7;
+                                var diasMes = DateTime.DaysInMonth(mes.Year, mes.Month);
+                                <div class="fn-month">
+                                    <div class="fn-month-head">
+                                        <span class="fn-month-name">@Capital(mes.ToString("MMMM yyyy", cr))</span>
+                                        <span class="fn-month-total"><strong class="fn-v2-num">@totalMes.ToString("0.##")</strong> cajuelas</span>
+                                    </div>
+                                    <div class="fn-month-grid" aria-hidden="true">
+                                        <span class="fn-month-dow">L</span><span class="fn-month-dow">K</span><span class="fn-month-dow">M</span><span class="fn-month-dow">J</span><span class="fn-month-dow">V</span><span class="fn-month-dow">S</span><span class="fn-month-dow">D</span>
+                                        @for (var h = 0; h < huecos; h++)
+                                        {
+                                            <span class="fn-day is-blank" aria-hidden="true"></span>
+                                        }
+                                        @for (var n = 1; n <= diasMes; n++)
+                                        {
+                                            var fecha = new DateTime(mes.Year, mes.Month, n);
+                                            var info = dias.GetValueOrDefault(fecha);
+                                            var fuera = info is null || info.FueraDeRango;
+                                            var cant = info?.Cajuelas ?? 0;
+                                            var nivel = fuera ? -1 : Nivel(cant);
+                                            var hoy = fecha == DateTime.Today;
+                                            var texto = $"{fecha.ToString("dddd d 'de' MMMM", cr)}: " + (fuera ? "fuera de la cosecha" : cant > 0 ? $"{cant:0.##} cajuelas" : "sin recolección");
+                                            <span class="fn-day @(fuera ? "is-out" : "l" + nivel) @(hoy ? "is-today" : "")" title="@texto">
+                                                <span class="fn-day-n">@n</span>
+                                                @if (!fuera && cant > 0)
+                                                {
+                                                    <span class="fn-day-v fn-v2-num">@cant.ToString("0.##")</span>
+                                                }
+                                            </span>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        </div>
+
+                        <div class="fn-month-foot">
+                            <div class="fn-month-legend" aria-hidden="true">
+                                <span>Cajuelas por día</span>
+                                @if (paso > 0)
+                                {
+                                    for (var l = 1; l <= 4; l++)
+                                    {
+                                        var desde = (l - 1) * paso + 1;
+                                        var hasta = l * paso;
+                                        <span class="fn-legend-item"><span class="fn-legend-sw l@(l)"></span>@desde.ToString("0")–@hasta.ToString("0")</span>
+                                    }
+                                }
+                                <span class="fn-legend-item"><span class="fn-legend-sw is-today-sw"></span>Hoy</span>
+                            </div>
+
+                            <dl class="fn-month-facts">
+                                <div>
+                                    <dt>Mejor semana</dt>
+                                    <dd>
+                                        @if (mejorSemana is { Cajuelas: > 0 })
+                                        {
+                                            <strong class="fn-v2-num">@mejorSemana.Cajuelas.ToString("0.##")</strong> <span>del @mejorSemana.Inicio.ToString("d 'de' MMM", cr)</span>
+                                        }
+                                        else
+                                        {
+                                            <span>—</span>
+                                        }
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt>Promedio por día de corta</dt>
+                                    <dd><strong class="fn-v2-num">@Model.PromedioPorDia.ToString("0.#")</strong> <span>en @Model.DiasConRecoleccion @(Model.DiasConRecoleccion == 1 ? "día" : "días")</span></dd>
+                                </div>
+                                <div>
+                                    <dt>Última semana con corta</dt>
+                                    <dd>
+                                        <strong class="fn-v2-num">@((estaSemana?.Cajuelas ?? 0).ToString("0.##"))</strong>
+                                        @if (semanaAnterior is not null)
+                                        {
+                                            var dif = (estaSemana?.Cajuelas ?? 0) - semanaAnterior.Cajuelas;
+                                            <span class="@(dif < 0 ? "fn-mod-bad" : "fn-mod-good")">@(dif < 0 ? "−" : "+")@Math.Abs(dif).ToString("0.##") contra la anterior</span>
+                                        }
+                                    </dd>
+                                </div>
+                            </dl>
+                        </div>
+                    </div>
+
+                    <table class="visually-hidden">
+                        <caption>Días con recolección en la cosecha</caption>
+                        <thead><tr><th scope="col">Fecha</th><th scope="col">Cajuelas</th></tr></thead>
+                        <tbody>
+                            @foreach (var x in Model.Dias.Where(x => !x.FueraDeRango && x.Cajuelas > 0))
+                            {
+                                <tr><td>@x.Fecha.ToString("dddd d 'de' MMMM", cr)</td><td>@x.Cajuelas.ToString("0.##")</td></tr>
+                            }
+                        </tbody>
+                    </table>
+                </section>
+            }
+        </div>
+
+        @* ---------- Requiere atención ---------- *@
+        <aside class="fn-v2-attention" aria-labelledby="titulo-atencion">
+            <h2 id="titulo-atencion" class="fn-v2-section-title">
+                Requiere atención
+                @if (pendientes > 0)
+                {
+                    <span class="fn-v2-attention-count">@pendientes</span>
+                }
+            </h2>
+
+            @if (Model.TodoAlDia)
+            {
+                <p class="fn-v2-allclear">Todo al día. No hay alertas ni pendientes.</p>
+            }
+            else
+            {
+                <ul class="fn-v2-tasks">
+                    @if (Model.AlertasStock > 0)
+                    {
+                        <li>
+                            <a asp-area="Inventario" asp-controller="Insumos" asp-action="Alertas" class="fn-v2-task">
+                                <span class="fn-v2-task-mark fn-v2-mark-bad" aria-hidden="true"></span>
+                                <span class="fn-v2-task-text">
+                                    <strong>@Model.AlertasStock @(Model.AlertasStock == 1 ? "insumo en el stock mínimo" : "insumos en el stock mínimo")</strong>
+                                    <span>@string.Join(", ", Model.InsumosEnMinimo)@(Model.AlertasStock > Model.InsumosEnMinimo.Count ? "…" : "")</span>
+                                </span>
+                            </a>
+                        </li>
+                    }
+                    @if (Model.LaboresEnRevision > 0)
+                    {
+                        <li>
+                            <a asp-area="Labores" asp-controller="Labores" asp-action="Index" asp-route-Estado="EnRevision" class="fn-v2-task">
+                                <span class="fn-v2-task-mark fn-v2-mark-warn" aria-hidden="true"></span>
+                                <span class="fn-v2-task-text">
+                                    <strong>@Model.LaboresEnRevision @(Model.LaboresEnRevision == 1 ? "labor espera" : "labores esperan") tu revisión</strong>
+                                    <span>Apruébalas para cerrarlas</span>
+                                </span>
+                            </a>
+                        </li>
+                    }
+                    @if (Model.EnfermedadesAbiertas > 0)
+                    {
+                        <li>
+                            <a asp-area="Enfermedades" asp-controller="Enfermedades" asp-action="Index" asp-route-Estado="Abiertas" class="fn-v2-task">
+                                <span class="fn-v2-task-mark fn-v2-mark-bad" aria-hidden="true"></span>
+                                <span class="fn-v2-task-text">
+                                    <strong>@Model.EnfermedadesAbiertas @(Model.EnfermedadesAbiertas == 1 ? "enfermedad abierta" : "enfermedades abiertas")</strong>
+                                    <span>Sin cerrar en los lotes</span>
+                                </span>
+                            </a>
+                        </li>
+                    }
+                    @if (Model.GastosSinPeriodo > 0)
+                    {
+                        <li>
+                            <a asp-area="Finanzas" asp-controller="Gastos" asp-action="Index" class="fn-v2-task">
+                                <span class="fn-v2-task-mark fn-v2-mark-neutral" aria-hidden="true"></span>
+                                <span class="fn-v2-task-text">
+                                    <strong>₡@Model.GastosSinPeriodo.ToString("N2") en gastos sin período</strong>
+                                    <span>No cuentan en el costo por cajuela</span>
+                                </span>
+                            </a>
+                        </li>
+                    }
+                </ul>
+            }
+
+            <div class="fn-v2-quick">
+                <span class="fn-v2-meta">Registrar</span>
+                <a asp-area="Produccion" asp-controller="Recolecciones" asp-action="Crear" class="fn-v2-quick-link">Recolección</a>
+                <a asp-area="Finanzas" asp-controller="Ventas" asp-action="Crear" class="fn-v2-quick-link">Venta de café</a>
+                <a asp-area="Finanzas" asp-controller="Gastos" asp-action="Crear" class="fn-v2-quick-link">Gasto</a>
+            </div>
+        </aside>
+    </div>
+</div>

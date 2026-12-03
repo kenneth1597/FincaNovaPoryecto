@@ -4,168 +4,145 @@
 @{
     ViewData["Title"] = "Control financiero";
     var hayFiltros = Model.Desde.HasValue || Model.Hasta.HasValue || Model.PeriodoProductivoId.HasValue;
+    var rangoValido = ViewData.ModelState.IsValid;
+    var mayorCategoria = Model.EgresosPorCategoria.Any() ? Model.EgresosPorCategoria.Max(c => c.Total) : 0m;
 }
 
-<div class="fn-page-header">
-    <div>
-        <h1 class="fn-page-title">Control financiero</h1>
-        <p class="fn-page-subtitle">
-            Ingresos por ventas de café, egresos por gastos y el balance de la finca.
-        </p>
-    </div>
-</div>
+@functions {
+    static string Dinero(decimal valor) => (valor < 0 ? "−" : "") + "₡" + Math.Abs(valor).ToString("N2");
+}
 
-<div class="fn-card">
-    <div class="fn-card-body">
-        <form method="get" asp-action="Index">
-            <div class="row g-3 align-items-end">
-                <div class="col-md-3">
-                    <label asp-for="Desde" class="fn-form-label">Desde</label>
-                    <input asp-for="Desde" type="date" class="fn-form-control" />
-                </div>
-                <div class="col-md-3">
-                    <label asp-for="Hasta" class="fn-form-label">Hasta</label>
-                    <input asp-for="Hasta" type="date" class="fn-form-control" />
-                </div>
-                <div class="col-md-3">
-                    <label asp-for="PeriodoProductivoId" class="fn-form-label">Período</label>
-                    <select asp-for="PeriodoProductivoId" asp-items="Model.Periodos" class="fn-form-control">
-                        <option value="">Todos</option>
-                    </select>
-                </div>
-                <div class="col-md-3 d-flex gap-2">
-                    <button type="submit" class="fn-btn fn-btn-primary">Filtrar</button>
-                    <a asp-action="Index" class="fn-btn fn-btn-outline">Limpiar</a>
-                </div>
-            </div>
-            <span asp-validation-for="Hasta" class="text-danger small d-block mt-2"></span>
-        </form>
-    </div>
-</div>
+<div class="fn-v2">
 
-@if (ViewData.ModelState.IsValid)
-{
-<div class="row g-3 mb-3">
-    <div class="col-md-4">
-        <div class="fn-card h-100 mb-0">
-            <div class="fn-card-body">
-                <div class="fn-form-label">Ingresos</div>
-                <div class="fs-3 fw-bold">₡@Model.TotalIngresos.ToString("N2")</div>
-                <div class="fn-empty-text">Ventas de café</div>
-            </div>
+    <header class="fn-v2-header">
+        <h1 class="fn-v2-title">Control financiero</h1>
+        <p class="fn-v2-subtitle">Ingresos por ventas de café, egresos por gastos y el balance de la finca.</p>
+    </header>
+
+    <form method="get" asp-action="Index" class="fn-v2-toolbar" aria-label="Filtros">
+        <div class="fn-v2-field">
+            <label asp-for="Desde" class="fn-v2-label">Desde</label>
+            <input asp-for="Desde" type="date" class="fn-v2-control" />
         </div>
-    </div>
-    <div class="col-md-4">
-        <div class="fn-card h-100 mb-0">
-            <div class="fn-card-body">
-                <div class="fn-form-label">Egresos</div>
-                <div class="fs-3 fw-bold">₡@Model.TotalEgresos.ToString("N2")</div>
-                <div class="fn-empty-text">Gastos registrados</div>
-            </div>
+        <div class="fn-v2-field">
+            <label asp-for="Hasta" class="fn-v2-label">Hasta</label>
+            <input asp-for="Hasta" type="date" class="fn-v2-control" />
         </div>
-    </div>
-    <div class="col-md-4">
-        <div class="fn-card h-100 mb-0">
-            <div class="fn-card-body">
-                <div class="fn-form-label">Balance</div>
-                <div class="fs-3 fw-bold">@(Model.Balance < 0 ? "−" : "")₡@Math.Abs(Model.Balance).ToString("N2")</div>
-                <span class="fn-badge @(Model.Balance < 0 ? "fn-badge-danger" : "fn-badge-success")">
+        <div class="fn-v2-field fn-v2-field-wide">
+            <label asp-for="PeriodoProductivoId" class="fn-v2-label">Período productivo</label>
+            <select asp-for="PeriodoProductivoId" asp-items="Model.Periodos" class="fn-v2-control">
+                <option value="">Todos los períodos</option>
+            </select>
+        </div>
+        <div class="fn-v2-toolbar-actions">
+            <button type="submit" class="fn-v2-btn fn-v2-btn-primary">Filtrar</button>
+            @if (hayFiltros)
+            {
+                <a asp-action="Index" class="fn-v2-link">Limpiar filtros</a>
+            }
+        </div>
+        <span asp-validation-for="Hasta" class="fn-v2-error"></span>
+    </form>
+
+    @if (rangoValido)
+    {
+        <section class="fn-v2-kpis" aria-label="Resumen">
+            <div class="fn-v2-kpi">
+                <span class="fn-v2-kpi-label">Ingresos</span>
+                <span class="fn-v2-kpi-value fn-v2-num">@Dinero(Model.TotalIngresos)</span>
+                <span class="fn-v2-kpi-note">Ventas de café</span>
+            </div>
+            <div class="fn-v2-kpi">
+                <span class="fn-v2-kpi-label">Egresos</span>
+                <span class="fn-v2-kpi-value fn-v2-num">@Dinero(Model.TotalEgresos)</span>
+                <span class="fn-v2-kpi-note">Gastos registrados</span>
+            </div>
+            <div class="fn-v2-kpi fn-v2-kpi-main">
+                <span class="fn-v2-kpi-label">Balance</span>
+                <span class="fn-v2-kpi-value fn-v2-num">@Dinero(Model.Balance)</span>
+                <span class="fn-v2-status @(Model.Balance < 0 ? "fn-v2-status-bad" : Model.Balance == 0 ? "fn-v2-status-neutral" : "fn-v2-status-good")">
                     @(Model.Balance < 0 ? "Pérdida" : Model.Balance == 0 ? "Sin diferencia" : "Ganancia")
                 </span>
             </div>
-        </div>
-    </div>
-</div>
+        </section>
 
-}
+        @if (Model.EgresosPorCategoria.Any())
+        {
+            <section class="fn-v2-section" aria-labelledby="titulo-categorias">
+                <div class="fn-v2-section-head">
+                    <h2 id="titulo-categorias" class="fn-v2-section-title">Egresos por categoría</h2>
+                    <span class="fn-v2-meta">De mayor a menor</span>
+                </div>
+                <ul class="fn-v2-bars">
+                    @foreach (var c in Model.EgresosPorCategoria)
+                    {
+                        var porcentaje = Model.TotalEgresos > 0 ? c.Total / Model.TotalEgresos * 100 : 0;
+                        var ancho = mayorCategoria > 0 ? c.Total / mayorCategoria * 100 : 0;
+                        <li class="fn-v2-bar-row">
+                            <span class="fn-v2-bar-name">@c.Categoria</span>
+                            <span class="fn-v2-bar-track" aria-hidden="true">
+                                <span class="fn-v2-bar-fill" style="width: @ancho.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)%"></span>
+                            </span>
+                            <span class="fn-v2-bar-amount fn-v2-num">₡@c.Total.ToString("N2")</span>
+                            <span class="fn-v2-bar-share fn-v2-num">@porcentaje.ToString("0.0")%</span>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
 
-@if (ViewData.ModelState.IsValid && Model.EgresosPorCategoria.Any())
-{
-    <div class="fn-card">
-        <div class="fn-card-header">
-            <h2 class="fn-card-title">Egresos por categoría</h2>
-        </div>
-        <div class="fn-card-body">
-            <div class="fn-table-wrapper">
-                <table class="fn-table">
-                    <thead>
-                        <tr>
-                            <th>Categoría</th>
-                            <th class="text-end">Total</th>
-                            <th class="text-end">% de los egresos</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var c in Model.EgresosPorCategoria)
-                        {
+        <section class="fn-v2-section" aria-labelledby="titulo-movimientos">
+            <div class="fn-v2-section-head">
+                <h2 id="titulo-movimientos" class="fn-v2-section-title">Movimientos</h2>
+                <span class="fn-v2-meta">@Model.Paginacion.Total @(Model.Paginacion.Total == 1 ? "movimiento" : "movimientos")</span>
+            </div>
+
+            @if (!Model.Movimientos.Any())
+            {
+                <div class="fn-v2-empty">
+                    <p class="fn-v2-empty-title">No hay movimientos.</p>
+                    <p class="fn-v2-empty-text">
+                        @(hayFiltros
+                            ? "Ningún ingreso ni egreso coincide con los filtros elegidos."
+                            : "Registra una venta o un gasto y aparecerán aquí.")
+                    </p>
+                </div>
+            }
+            else
+            {
+                <div class="fn-v2-table-wrap">
+                    <table class="fn-v2-table">
+                        <thead>
                             <tr>
-                                <td class="fw-bold">@c.Categoria</td>
-                                <td class="text-end">₡@c.Total.ToString("N2")</td>
-                                <td class="text-end">@((c.Total / Model.TotalEgresos * 100).ToString("0.0"))%</td>
+                                <th scope="col">Fecha</th>
+                                <th scope="col">Tipo</th>
+                                <th scope="col">Concepto</th>
+                                <th scope="col">Detalle</th>
+                                <th scope="col">Período</th>
+                                <th scope="col" class="fn-v2-right">Monto</th>
                             </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-}
-
-@if (ViewData.ModelState.IsValid)
-{
-<div class="fn-card">
-    <div class="fn-card-header d-flex justify-content-between align-items-center">
-        <h2 class="fn-card-title">Movimientos</h2>
-        <span class="fn-count">@Model.Paginacion.Total movimiento(s)</span>
-    </div>
-
-    @if (!Model.Movimientos.Any())
-    {
-        <div class="fn-empty">
-            <div class="fn-empty-title">No hay movimientos.</div>
-            <div class="fn-empty-text">
-                @(hayFiltros
-                    ? "Ningún ingreso ni egreso coincide con los filtros elegidos."
-                    : "Registra una venta o un gasto y aparecerán aquí.")
-            </div>
-        </div>
-    }
-    else
-    {
-        <div class="fn-card-body">
-            <div class="fn-table-wrapper">
-                <table class="fn-table">
-                    <thead>
-                        <tr>
-                            <th>Fecha</th>
-                            <th>Tipo</th>
-                            <th>Concepto</th>
-                            <th>Detalle</th>
-                            <th>Período</th>
-                            <th class="text-end">Monto</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var m in Model.Movimientos)
-                        {
-                            <tr>
-                                <td>@m.Fecha.ToString("dd/MM/yyyy")</td>
-                                <td>
-                                    <span class="fn-badge @(m.EsIngreso ? "fn-badge-success" : "fn-badge-danger")">
-                                        @(m.EsIngreso ? "Ingreso" : "Egreso")
-                                    </span>
-                                </td>
-                                <td class="fw-bold">@m.Concepto</td>
-                                <td>@(m.Detalle ?? "—")</td>
-                                <td>@(m.Periodo ?? "—")</td>
-                                <td class="text-end fw-bold">@(m.EsIngreso ? "+" : "−")₡@m.Monto.ToString("N2")</td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
-        </div>
-        <partial name="_Paginacion" model="Model.Paginacion" />
+                        </thead>
+                        <tbody>
+                            @foreach (var m in Model.Movimientos)
+                            {
+                                <tr>
+                                    <td class="fn-v2-num fn-v2-muted">@m.Fecha.ToString("dd/MM/yyyy")</td>
+                                    <td>
+                                        <span class="fn-v2-type @(m.EsIngreso ? "fn-v2-type-in" : "fn-v2-type-out")">
+                                            @(m.EsIngreso ? "Ingreso" : "Egreso")
+                                        </span>
+                                    </td>
+                                    <td class="fn-v2-strong">@m.Concepto</td>
+                                    <td>@(m.Detalle ?? "—")</td>
+                                    <td class="fn-v2-muted">@(m.Periodo ?? "—")</td>
+                                    <td class="fn-v2-right fn-v2-num fn-v2-strong">@(m.EsIngreso ? "+" : "−")₡@m.Monto.ToString("N2")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <partial name="_Paginacion" model="Model.Paginacion" />
+            }
+        </section>
     }
 </div>
-}
