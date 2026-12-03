@@ -1,59 +1,69 @@
 ﻿@model FincaNovaGestionLotes.Web.Models.UsuarioCreateViewModel
 
 @{
-    ViewData["Title"] = "Crear Usuario";
+    ViewData["Title"] = "Crear usuario";
 }
 
-<div class="row justify-content-center">
-    <div class="col-md-6">
-        <div class="card shadow-sm border-0">
-            <div class="card-header bg-success text-white">
-                <h5 class="mb-0">Crear Nuevo Usuario</h5>
+<div class="fn-v2">
+
+    <header class="fn-v2-header">
+        <a asp-action="Index" class="fn-v2-back">Usuarios</a>
+        <h1 class="fn-v2-title">Nuevo usuario</h1>
+        <p class="fn-v2-subtitle">Crea el acceso de una persona al sistema y elige qué puede hacer.</p>
+    </header>
+
+    <form asp-action="Create" method="post" class="fn-v2-form fn-v2-form-narrow">
+        <div asp-validation-summary="ModelOnly" class="fn-v2-flash is-error" role="alert"></div>
+
+        <fieldset class="fn-v2-fieldset">
+            <legend>Datos de la persona</legend>
+            <div class="row g-3">
+                <div class="col-12">
+                    <label asp-for="Nombre" class="form-label">Nombre completo</label>
+                    <input asp-for="Nombre" class="form-control" autocomplete="name" />
+                    <span asp-validation-for="Nombre" class="text-danger"></span>
+                </div>
+
+                <div class="col-12">
+                    <label asp-for="Email" class="form-label">Correo electrónico</label>
+                    <input asp-for="Email" class="form-control" autocomplete="email" placeholder="nombre@correo.com" />
+                    <span asp-validation-for="Email" class="text-danger"></span>
+                </div>
             </div>
-            <div class="card-body p-4">
-                <form asp-action="Create" method="post">
-                    <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+        </fieldset>
 
-                    <div class="mb-3">
-                        <label asp-for="Nombre" class="form-label">Nombre Completo</label>
-                        <input asp-for="Nombre" class="form-control" />
-                        <span asp-validation-for="Nombre" class="text-danger"></span>
-                    </div>
+        <fieldset class="fn-v2-fieldset">
+            <legend>Acceso</legend>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label asp-for="Password" class="form-label">Contraseña</label>
+                    <input asp-for="Password" type="password" class="form-control" autocomplete="new-password" />
+                    <span asp-validation-for="Password" class="text-danger"></span>
+                </div>
 
-                    <div class="mb-3">
-                        <label asp-for="Email" class="form-label">Correo Electrónico</label>
-                        <input asp-for="Email" class="form-control" />
-                        <span asp-validation-for="Email" class="text-danger"></span>
-                    </div>
+                <div class="col-md-6">
+                    <label asp-for="Rol" class="form-label">Rol del usuario</label>
+                    <select asp-for="Rol" class="form-select">
+                        @foreach (var rol in Roles.Todos)
+                        {
+                            <option value="@rol">@rol</option>
+                        }
+                    </select>
+                    <span asp-validation-for="Rol" class="text-danger"></span>
+                </div>
 
-                    <div class="mb-3">
-                        <label asp-for="Password" class="form-label">Contraseña</label>
-                        <input asp-for="Password" type="password" class="form-control" />
-                        <span asp-validation-for="Password" class="text-danger"></span>
+                <div class="col-12">
+                    <div class="form-check form-switch fn-v2-toggle">
+                        <input asp-for="Activo" class="form-check-input" type="checkbox" role="switch" />
+                        <label asp-for="Activo" class="form-check-label">Usuario activo</label>
                     </div>
-
-                    <div class="mb-3">
-                        <label asp-for="Rol" class="form-label">Rol del Usuario</label>
-                        <select asp-for="Rol" class="form-select">
-                            @foreach (var rol in Roles.Todos)
-                            {
-                                <option value="@rol">@rol</option>
-                            }
-                        </select>
-                        <span asp-validation-for="Rol" class="text-danger"></span>
-                    </div>
-
-                    <div class="form-check mb-4">
-                        <input asp-for="Activo" class="form-check-input" type="checkbox" />
-                        <label asp-for="Activo" class="form-check-label">Usuario Activo</label>
-                    </div>
-
-                    <div class="d-flex justify-content-between">
-                        <a asp-action="Index" class="btn btn-secondary">Cancelar</a>
-                        <button type="submit" class="btn btn-success">Guardar Usuario</button>
-                    </div>
-                </form>
+                </div>
             </div>
+        </fieldset>
+
+        <div class="fn-v2-form-actions">
+            <button type="submit" class="fn-v2-btn fn-v2-btn-primary">Crear usuario</button>
+            <a asp-action="Index" class="fn-v2-link">Cancelar</a>
         </div>
-    </div>
+    </form>
 </div>

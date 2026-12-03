@@ -1,90 +1,98 @@
 ﻿@model IEnumerable<FincaNovaGestionLotes.Web.Domain.Produccion.Recoleccion>
 
 @{
-    ViewData["Title"] = "Consulta por Período";
+    ViewData["Title"] = "Total por período";
+    var hayFiltro = !string.IsNullOrEmpty(Context.Request.Query["periodoId"]);
+    decimal totalCajuelas = ViewBag.TotalCajuelas;
+    decimal totalKilos = ViewBag.TotalKilos;
+    var colaboradores = Model.Select(r => r.ColaboradorId).Distinct().Count();
 }
 
-<div class="container-fluid px-4">
-    <h1 class="mt-4">Consulta de Recolecciones por Período</h1>
-    <ol class="breadcrumb mb-4">
-        <li class="breadcrumb-item"><a asp-action="Index">Recolecciones</a></li>
-        <li class="breadcrumb-item active">Consulta y Totales</li>
-    </ol>
+<div class="fn-v2">
 
-    <!-- Formulario de Filtro por Período -->
-    <div class="card mb-4">
-        <div class="card-body">
-            <form method="get" asp-action="ConsultaPeriodo" class="row g-3 align-items-center">
-                <div class="col-auto">
-                    <label for="periodoId" class="col-form-label"><strong>Filtrar por Período Productivo:</strong></label>
-                </div>
-                <div class="col-auto">
-                    <select name="periodoId" class="form-select" asp-items="ViewBag.PeriodosProductivos" onchange="this.form.submit()">
-                        <option value="">-- Todos los períodos --</option>
-                    </select>
-                </div>
-                <div class="col-auto">
-                    <a asp-action="ConsultaPeriodo" class="btn btn-secondary">Limpiar Filtro</a>
-                </div>
-            </form>
+    <header class="fn-v2-header">
+        <a asp-action="Index" class="fn-v2-back">Recolecciones</a>
+        <h1 class="fn-v2-title">Total por período</h1>
+        <p class="fn-v2-subtitle">Cajuelas y peso estimado recolectados, con el detalle de cada recolección.</p>
+    </header>
+
+    <form method="get" asp-action="ConsultaPeriodo" class="fn-v2-toolbar" aria-label="Filtro">
+        <div class="fn-v2-field fn-v2-field-wide">
+            <label for="periodoId" class="fn-v2-label">Período productivo</label>
+            <select id="periodoId" name="periodoId" class="fn-v2-control" asp-items="ViewBag.PeriodosProductivos" onchange="this.form.submit()">
+                <option value="">Todos los períodos</option>
+            </select>
         </div>
-    </div>
+        <div class="fn-v2-toolbar-actions">
+            <noscript><button type="submit" class="fn-v2-btn fn-v2-btn-secondary">Filtrar</button></noscript>
+            @if (hayFiltro)
+            {
+                <a asp-action="ConsultaPeriodo" class="fn-v2-link">Ver todos los períodos</a>
+            }
+        </div>
+    </form>
 
-    <!-- Tarjetas de Resumen de Totales -->
-    <div class="row mb-4">
-        <div class="col-xl-6 col-md-6">
-            <div class="card bg-primary text-white mb-4">
-                <div class="card-body">
-                    <h5>Total Cajuelas Recolectadas</h5>
-                    <h3>@ViewBag.TotalCajuelas.ToString("N2") cajuelas</h3>
-                </div>
+    <section class="fn-v2-kpis" aria-label="Totales">
+        <div class="fn-v2-kpi fn-v2-kpi-main">
+            <span class="fn-v2-kpi-label">Cajuelas recolectadas</span>
+            <span class="fn-v2-kpi-value fn-v2-num">@totalCajuelas.ToString("N2")</span>
+            <span class="fn-v2-kpi-note">En @Model.Count() @(Model.Count() == 1 ? "recolección" : "recolecciones")</span>
+        </div>
+        <div class="fn-v2-kpi">
+            <span class="fn-v2-kpi-label">Peso estimado</span>
+            <span class="fn-v2-kpi-value fn-v2-num">@totalKilos.ToString("N2") kg</span>
+            <span class="fn-v2-kpi-note">Según la conversión de cada día</span>
+        </div>
+        <div class="fn-v2-kpi">
+            <span class="fn-v2-kpi-label">Colaboradores</span>
+            <span class="fn-v2-kpi-value fn-v2-num">@colaboradores</span>
+            <span class="fn-v2-kpi-note">Con al menos una recolección</span>
+        </div>
+    </section>
+
+    <section class="fn-v2-section" aria-labelledby="titulo-detalle">
+        <div class="fn-v2-section-head">
+            <h2 id="titulo-detalle" class="fn-v2-section-title">Detalle de recolecciones</h2>
+        </div>
+
+        @if (!Model.Any())
+        {
+            <div class="fn-v2-empty">
+                <p class="fn-v2-empty-title">No hay recolecciones en este período.</p>
+                <p class="fn-v2-empty-text">Elige otro período o registra una recolección.</p>
             </div>
-        </div>
-        <div class="col-xl-6 col-md-6">
-            <div class="card bg-success text-white mb-4">
-                <div class="card-body">
-                    <h5>Peso Estimado Total</h5>
-                    <h3>@ViewBag.TotalKilos.ToString("N2") kg</h3>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Tabla de Resultados Detallados -->
-    <div class="card mb-4">
-        <div class="card-header">
-            <i class="fas fa-table me-1"></i> Detalle de Recolecciones en el Período
-        </div>
-        <div class="card-body">
-            <div class="table-responsive">
-                <table class="table table-bordered table-striped">
+        }
+        else
+        {
+            <div class="fn-v2-table-wrap">
+                <table class="fn-v2-table">
                     <thead>
                         <tr>
-                            <th>Fecha</th>
-                            <th>Período</th>
-                            <th>Colaborador</th>
-                            <th>Lote / Terreno</th>
-                            <th>Cajuelas</th>
-                            <th>Peso Estimado</th>
-                            <th>Registrado Por</th>
+                            <th scope="col">Fecha</th>
+                            <th scope="col">Período</th>
+                            <th scope="col">Colaborador</th>
+                            <th scope="col">Lote</th>
+                            <th scope="col" class="fn-v2-right">Cajuelas</th>
+                            <th scope="col" class="fn-v2-right">Peso estimado</th>
+                            <th scope="col">Registrado por</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach (var item in Model)
                         {
                             <tr>
-                                <td>@item.Fecha.ToString("dd/MM/yyyy")</td>
-                                <td>@item.PeriodoProductivoId</td>
-                                <td>@item.Colaborador?.Nombre</td>
+                                <td class="fn-v2-num fn-v2-muted">@item.Fecha.ToString("dd/MM/yyyy")</td>
+                                <td class="fn-v2-muted">@(item.PeriodoProductivo?.Nombre ?? "—")</td>
+                                <td class="fn-v2-strong">@item.Colaborador?.Nombre</td>
                                 <td>@item.Terreno?.Nombre</td>
-                                <td>@item.Cajuelas.ToString("N2")</td>
-                                <td>@item.PesoEstimadoKg.ToString("N2") kg</td>
-                                <td>@item.RegistradoPor</td>
+                                <td class="fn-v2-right fn-v2-num fn-v2-strong">@item.Cajuelas.ToString("N2")</td>
+                                <td class="fn-v2-right fn-v2-num">@item.PesoEstimadoKg.ToString("N2") kg</td>
+                                <td class="@(string.IsNullOrEmpty(item.RegistradoPor) ? "fn-v2-muted" : "")">@(string.IsNullOrEmpty(item.RegistradoPor) ? "—" : item.RegistradoPor)</td>
                             </tr>
                         }
                     </tbody>
                 </table>
             </div>
-        </div>
-    </div>
+        }
+    </section>
 </div>

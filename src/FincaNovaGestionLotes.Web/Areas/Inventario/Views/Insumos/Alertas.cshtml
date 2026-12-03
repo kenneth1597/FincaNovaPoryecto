@@ -4,108 +4,98 @@
     ViewData["Title"] = "Alertas de stock";
 }
 
-<div class="fn-page-header">
-    <div>
-        <h1 class="fn-page-title">
-            <span class="fn-page-title-icon">
-                <svg viewBox="0 0 24 24">
-                    <path d="M12 3l9.5 17h-19L12 3Z" />
-                    <path d="M12 10v4M12 17.5v.5" />
-                </svg>
-            </span>
-            Alertas de stock mínimo
-        </h1>
-        <p class="fn-page-subtitle">
-            Cada alerta se mantiene activa hasta que el insumo se reabastece por encima del mínimo.
-        </p>
-    </div>
-    <a asp-action="Index" class="fn-btn fn-btn-outline">Ir al inventario</a>
-</div>
+<div class="fn-v2">
 
-<div class="fn-card">
-    <div class="fn-card-header d-flex justify-content-between align-items-center">
-        <h2 class="fn-card-title">Alertas activas</h2>
-        <span class="fn-count">@Model.Activas.Count alerta(s)</span>
-    </div>
+    <header class="fn-v2-header">
+        <a asp-action="Index" class="fn-v2-back">Inventario</a>
+        <h1 class="fn-v2-title">Alertas de stock mínimo</h1>
+        <p class="fn-v2-subtitle">Cada alerta se mantiene activa hasta que el insumo se reabastece por encima del mínimo.</p>
+    </header>
 
-    @if (!Model.Activas.Any())
-    {
-        <div class="fn-empty">
-            <div class="fn-empty-title">No hay insumos en el stock mínimo.</div>
-            <div class="fn-empty-text">Todas las existencias están por encima del mínimo configurado.</div>
+    <section class="fn-v2-section" aria-labelledby="titulo-activas">
+        <div class="fn-v2-section-head">
+            <h2 id="titulo-activas" class="fn-v2-section-title">
+                Alertas activas
+                <span class="fn-v2-meta">@Model.Activas.Count @(Model.Activas.Count == 1 ? "insumo" : "insumos")</span>
+            </h2>
         </div>
-    }
-    else
-    {
-        <div class="fn-card-body">
-            <div class="fn-table-wrapper">
-                <table class="fn-table">
+
+        @if (!Model.Activas.Any())
+        {
+            <div class="fn-v2-empty">
+                <p class="fn-v2-empty-title">No hay insumos en el stock mínimo.</p>
+                <p class="fn-v2-empty-text">Todas las existencias están por encima del mínimo configurado.</p>
+            </div>
+        }
+        else
+        {
+            <div class="fn-v2-table-wrap">
+                <table class="fn-v2-table">
                     <thead>
                         <tr>
-                            <th>Insumo</th>
-                            <th class="text-end">Cantidad actual</th>
-                            <th class="text-end">Stock mínimo</th>
-                            <th>Desde</th>
-                            <th></th>
+                            <th scope="col">Insumo</th>
+                            <th scope="col" class="fn-v2-right">Cantidad actual</th>
+                            <th scope="col" class="fn-v2-right">Stock mínimo</th>
+                            <th scope="col" class="fn-v2-right">Faltante</th>
+                            <th scope="col">En alerta desde</th>
+                            <th scope="col"><span class="visually-hidden">Acciones</span></th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach (var a in Model.Activas)
                         {
+                            var faltante = Math.Max(0, a.StockMinimo - a.StockActual);
                             <tr class="fn-fila-alerta">
                                 <td>
-                                    <strong>@a.Insumo</strong>
-                                    <div class="small fn-texto-alerta">⚠ Alerta: Stock por debajo del mínimo crítico</div>
+                                    <span class="fn-v2-strong">@a.Insumo</span>
+                                    <span class="fn-v2-sub fn-v2-alert-text">Alerta: stock por debajo del mínimo crítico</span>
                                 </td>
-                                <td class="text-end fw-bold">@Ui.CantidadConUnidad(a.StockActual, a.Unidad)</td>
-                                <td class="text-end">@Ui.CantidadConUnidad(a.StockMinimo, a.Unidad)</td>
-                                <td>@a.FechaAlerta.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
-                                <td class="text-end">
-                                    <a asp-action="Ingreso" asp-route-insumoId="@a.InsumoId" class="fn-btn fn-btn-primary">Reabastecer</a>
+                                <td class="fn-v2-right fn-v2-num fn-v2-strong">@Ui.CantidadConUnidad(a.StockActual, a.Unidad)</td>
+                                <td class="fn-v2-right fn-v2-num">@Ui.CantidadConUnidad(a.StockMinimo, a.Unidad)</td>
+                                <td class="fn-v2-right fn-v2-num">@(faltante > 0 ? Ui.CantidadConUnidad(faltante, a.Unidad) : "En el límite")</td>
+                                <td class="fn-v2-num fn-v2-muted">@a.FechaAlerta.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                                <td class="fn-v2-right">
+                                    <a asp-action="Ingreso" asp-route-insumoId="@a.InsumoId" class="fn-v2-row-action is-accent">Reabastecer</a>
                                 </td>
                             </tr>
                         }
                     </tbody>
                 </table>
             </div>
-        </div>
-    }
-</div>
+        }
+    </section>
 
-@if (Model.Resueltas.Any())
-{
-    <div class="fn-card">
-        <div class="fn-card-header">
-            <h2 class="fn-card-title">Resueltas recientemente</h2>
-        </div>
-        <div class="fn-card-body">
-            <div class="fn-table-wrapper">
-                <table class="fn-table">
+    @if (Model.Resueltas.Any())
+    {
+        <section class="fn-v2-section" aria-labelledby="titulo-resueltas">
+            <div class="fn-v2-section-head">
+                <h2 id="titulo-resueltas" class="fn-v2-section-title">Resueltas recientemente</h2>
+            </div>
+            <div class="fn-v2-table-wrap">
+                <table class="fn-v2-table">
                     <thead>
                         <tr>
-                            <th>Insumo</th>
-                            <th class="text-end">Llegó a</th>
-                            <th class="text-end">Mínimo</th>
-                            <th>Alerta</th>
-                            <th>Reabastecido</th>
+                            <th scope="col">Insumo</th>
+                            <th scope="col" class="fn-v2-right">Llegó a</th>
+                            <th scope="col" class="fn-v2-right">Mínimo</th>
+                            <th scope="col">Alerta</th>
+                            <th scope="col">Reabastecido</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach (var a in Model.Resueltas)
                         {
                             <tr>
-                                <td>
-                                    <a asp-action="Detalle" asp-route-id="@a.InsumoId" class="text-decoration-none">@a.Insumo</a>
-                                </td>
-                                <td class="text-end">@Ui.CantidadConUnidad(a.StockActual, a.Unidad)</td>
-                                <td class="text-end">@Ui.CantidadConUnidad(a.StockMinimo, a.Unidad)</td>
-                                <td>@a.FechaAlerta.ToLocalTime().ToString("dd/MM/yyyy")</td>
-                                <td>@(a.FechaResolucion?.ToLocalTime().ToString("dd/MM/yyyy") ?? "—")</td>
+                                <td><a asp-action="Detalle" asp-route-id="@a.InsumoId" class="fn-v2-name-link">@a.Insumo</a></td>
+                                <td class="fn-v2-right fn-v2-num">@Ui.CantidadConUnidad(a.StockActual, a.Unidad)</td>
+                                <td class="fn-v2-right fn-v2-num fn-v2-muted">@Ui.CantidadConUnidad(a.StockMinimo, a.Unidad)</td>
+                                <td class="fn-v2-num fn-v2-muted">@a.FechaAlerta.ToLocalTime().ToString("dd/MM/yyyy")</td>
+                                <td class="fn-v2-num">@(a.FechaResolucion?.ToLocalTime().ToString("dd/MM/yyyy") ?? "—")</td>
                             </tr>
                         }
                     </tbody>
                 </table>
             </div>
-        </div>
-    </div>
-}
+        </section>
+    }
+</div>

@@ -4,26 +4,23 @@
     ViewData["Title"] = "Editar gasto";
 }
 
-<div class="fn-page-header">
-    <div>
-        <h1 class="fn-page-title">Editar gasto</h1>
-        <p class="fn-page-subtitle">Corrige los datos del gasto. El cambio queda en la bitácora.</p>
-    </div>
-    <a asp-action="Index" class="fn-btn fn-btn-outline">Volver</a>
-</div>
+<div class="fn-v2">
 
-<div class="fn-card">
-    <div class="fn-card-body">
-        <form asp-action="Editar" asp-route-id="@Model.Id" method="post" novalidate enctype="multipart/form-data">
-            <input type="hidden" asp-for="Id" />
-            <partial name="_FormFields" model="Model" />
+    <header class="fn-v2-header">
+        <a asp-action="Index" class="fn-v2-back">Gastos</a>
+        <h1 class="fn-v2-title">Editar gasto</h1>
+        <p class="fn-v2-subtitle">Corrige los datos del gasto. El cambio queda en la bitácora.</p>
+    </header>
 
-            <div class="d-flex gap-2 mt-4">
-                <button type="submit" class="fn-btn fn-btn-primary">Guardar cambios</button>
-                <a asp-action="Index" class="fn-btn fn-btn-outline">Cancelar</a>
-            </div>
-        </form>
-    </div>
+    <form asp-action="Editar" asp-route-id="@Model.Id" method="post" novalidate enctype="multipart/form-data" class="fn-v2-form">
+        <input type="hidden" asp-for="Id" />
+        <partial name="_FormFields" model="Model" />
+
+        <div class="fn-v2-form-actions">
+            <button type="submit" class="fn-v2-btn fn-v2-btn-primary">Guardar cambios</button>
+            <a asp-action="Index" class="fn-v2-link">Cancelar</a>
+        </div>
+    </form>
 </div>
 
 @section Scripts {

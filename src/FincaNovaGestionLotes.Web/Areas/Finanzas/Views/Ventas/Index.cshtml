@@ -11,97 +11,106 @@
 
 @{
     ViewData["Title"] = "Ventas de café";
+    var hayFiltros = Model.Desde.HasValue || Model.Hasta.HasValue;
 }
 
-<div class="fn-page-header">
-    <div>
-        <h1 class="fn-page-title">Ventas de café</h1>
-        <p class="fn-page-subtitle">
-            Historial de las ventas de café con el comprador, la cantidad y el total de cada una.
-        </p>
-    </div>
-    <a asp-action="Crear" class="fn-btn fn-btn-primary">+ Registrar venta</a>
-</div>
+<div class="fn-v2">
 
-@if (TempData["Ok"] is string ok)
-{
-    <div class="alert alert-success border-0 shadow-sm">@ok</div>
-}
-
-<div class="fn-card">
-    <div class="fn-card-body">
-        <form method="get" asp-action="Index">
-            <div class="row g-3 align-items-end">
-                <div class="col-md-3">
-                    <label asp-for="Desde" class="fn-form-label">Desde</label>
-                    <input asp-for="Desde" type="date" class="fn-form-control" />
-                </div>
-                <div class="col-md-3">
-                    <label asp-for="Hasta" class="fn-form-label">Hasta</label>
-                    <input asp-for="Hasta" type="date" class="fn-form-control" />
-                </div>
-                <div class="col-md-6 d-flex gap-2">
-                    <button type="submit" class="fn-btn fn-btn-primary">Filtrar</button>
-                    <a asp-action="Index" class="fn-btn fn-btn-outline">Limpiar</a>
-                </div>
-            </div>
-            <span asp-validation-for="Hasta" class="text-danger small d-block mt-2"></span>
-        </form>
-    </div>
-</div>
-
-<div class="fn-card">
-    <div class="fn-card-header d-flex justify-content-between align-items-center">
-        <h2 class="fn-card-title">Ventas registradas</h2>
-        <span class="fn-count">@Model.Paginacion.Total venta(s) · Total vendido ₡@Model.TotalVendido.ToString("N2")</span>
-    </div>
-
-    @if (!Model.Resultados.Any())
-    {
-        <div class="fn-empty">
-            <div class="fn-empty-title">No hay ventas registradas.</div>
-            <div class="fn-empty-text">
-                @(Model.Desde.HasValue || Model.Hasta.HasValue
-                    ? "Ninguna venta coincide con el rango de fechas elegido."
-                    : "Registra la primera venta de café para empezar a llevar el control de los ingresos.")
-            </div>
+    <header class="fn-v2-header fn-v2-header-split">
+        <div>
+            <h1 class="fn-v2-title">Ventas de café</h1>
+            <p class="fn-v2-subtitle">Historial de las ventas con el comprador, la cantidad y el total de cada una.</p>
         </div>
-    }
-    else
+        <a asp-action="Crear" class="fn-v2-btn fn-v2-btn-primary">
+            <svg class="fn-v2-btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+            Registrar venta
+        </a>
+    </header>
+
+    @if (TempData["Ok"] is string ok)
     {
-        <div class="fn-card-body">
-            <div class="fn-table-wrapper">
-                <table class="fn-table">
+        <p class="fn-v2-flash" role="status">@ok</p>
+    }
+
+    <form method="get" asp-action="Index" class="fn-v2-toolbar" aria-label="Filtros">
+        <div class="fn-v2-field">
+            <label asp-for="Desde" class="fn-v2-label">Desde</label>
+            <input asp-for="Desde" type="date" class="fn-v2-control" />
+        </div>
+        <div class="fn-v2-field">
+            <label asp-for="Hasta" class="fn-v2-label">Hasta</label>
+            <input asp-for="Hasta" type="date" class="fn-v2-control" />
+        </div>
+        <div class="fn-v2-toolbar-actions">
+            <button type="submit" class="fn-v2-btn fn-v2-btn-secondary">Filtrar</button>
+            @if (hayFiltros)
+            {
+                <a asp-action="Index" class="fn-v2-link">Limpiar filtros</a>
+            }
+        </div>
+        <span asp-validation-for="Hasta" class="fn-v2-error"></span>
+    </form>
+
+    <section class="fn-v2-section" aria-labelledby="titulo-ventas">
+        <div class="fn-v2-section-head">
+            <h2 id="titulo-ventas" class="fn-v2-section-title">
+                @Model.Paginacion.Total @(Model.Paginacion.Total == 1 ? "venta" : "ventas")
+                @if (hayFiltros)
+                {
+                    <span class="fn-v2-meta">en el rango elegido</span>
+                }
+            </h2>
+            <span class="fn-v2-total">
+                <span class="fn-v2-meta">Total vendido</span>
+                <strong class="fn-v2-num">₡@Model.TotalVendido.ToString("N2")</strong>
+            </span>
+        </div>
+
+        @if (!Model.Resultados.Any())
+        {
+            <div class="fn-v2-empty">
+                <p class="fn-v2-empty-title">No hay ventas registradas.</p>
+                <p class="fn-v2-empty-text">
+                    @(hayFiltros
+                        ? "Ninguna venta coincide con el rango de fechas elegido."
+                        : "Registra la primera venta de café para empezar a llevar el control de los ingresos.")
+                </p>
+            </div>
+        }
+        else
+        {
+            <div class="fn-v2-table-wrap">
+                <table class="fn-v2-table">
                     <thead>
                         <tr>
-                            <th>Fecha</th>
-                            <th>Comprador</th>
-                            <th class="text-end">Cantidad</th>
-                            <th class="text-end">Precio unitario</th>
-                            <th class="text-end">Total</th>
-                            <th>Período</th>
-                            <th></th>
+                            <th scope="col">Fecha</th>
+                            <th scope="col">Comprador</th>
+                            <th scope="col">Período</th>
+                            <th scope="col" class="fn-v2-right">Cantidad</th>
+                            <th scope="col" class="fn-v2-right">Precio unitario</th>
+                            <th scope="col" class="fn-v2-right">Total</th>
+                            <th scope="col"><span class="visually-hidden">Acciones</span></th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach (var v in Model.Resultados)
                         {
                             <tr>
-                                <td>@v.Fecha.ToString("dd/MM/yyyy")</td>
-                                <td class="fw-bold">@v.Comprador</td>
-                                <td class="text-end">@v.Cantidad.ToString("0.##") @Unidad(v.Cantidad, v.Unidad)</td>
-                                <td class="text-end">₡@v.PrecioUnitario.ToString("N2")</td>
-                                <td class="text-end fw-bold">₡@v.Total.ToString("N2")</td>
-                                <td>@(v.Periodo ?? "—")</td>
-                                <td class="text-end">
-                                    <a asp-action="Editar" asp-route-id="@v.Id" class="fn-btn fn-btn-outline">Editar</a>
+                                <td class="fn-v2-num fn-v2-muted">@v.Fecha.ToString("dd/MM/yyyy")</td>
+                                <td class="fn-v2-strong">@v.Comprador</td>
+                                <td class="fn-v2-muted">@(v.Periodo ?? "—")</td>
+                                <td class="fn-v2-right fn-v2-num">@v.Cantidad.ToString("0.##") @Unidad(v.Cantidad, v.Unidad)</td>
+                                <td class="fn-v2-right fn-v2-num fn-v2-muted">₡@v.PrecioUnitario.ToString("N2")</td>
+                                <td class="fn-v2-right fn-v2-num fn-v2-strong">₡@v.Total.ToString("N2")</td>
+                                <td class="fn-v2-right">
+                                    <a asp-action="Editar" asp-route-id="@v.Id" class="fn-v2-row-action" aria-label="Editar venta a @v.Comprador del @v.Fecha.ToString("dd/MM/yyyy")">Editar</a>
                                 </td>
                             </tr>
                         }
                     </tbody>
                 </table>
             </div>
-        </div>
-        <partial name="_Paginacion" model="Model.Paginacion" />
-    }
+            <partial name="_Paginacion" model="Model.Paginacion" />
+        }
+    </section>
 </div>

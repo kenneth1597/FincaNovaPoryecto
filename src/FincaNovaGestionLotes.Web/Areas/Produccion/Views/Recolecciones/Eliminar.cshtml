@@ -4,46 +4,48 @@
     ViewData["Title"] = "Eliminar recolección";
 }
 
-<div class="fn-page-header">
-    <div>
-        <h1 class="fn-page-title">Eliminar recolección</h1>
-        <p class="fn-page-subtitle">Revisa los datos antes de confirmar. Esta acción no se puede deshacer.</p>
-    </div>
-    <a asp-action="Index" class="fn-btn fn-btn-outline">Volver</a>
-</div>
+<div class="fn-v2">
 
-<div class="fn-card">
-    <div class="fn-card-body">
-        <div class="alert alert-danger border-0 shadow-sm">
-            <strong>¿Seguro que quieres eliminar este registro?</strong>
-        </div>
+    <header class="fn-v2-header">
+        <a asp-action="Index" class="fn-v2-back">Control de recolecciones</a>
+        <h1 class="fn-v2-title">Eliminar recolección</h1>
+        <p class="fn-v2-subtitle">Revisa los datos antes de confirmar. Esta acción no se puede deshacer.</p>
+    </header>
 
-        <dl class="row mb-4">
-            <dt class="col-sm-3">Fecha</dt>
-            <dd class="col-sm-9">@Model.Fecha.ToString("dd/MM/yyyy")</dd>
+    <section class="fn-v2-confirm-card" aria-labelledby="titulo-confirmar">
+        <h2 id="titulo-confirmar" class="fn-v2-confirm-title">¿Seguro que quieres eliminar este registro?</h2>
 
-            <dt class="col-sm-3">Colaborador</dt>
-            <dd class="col-sm-9">@Model.Colaborador?.Nombre</dd>
-
-            <dt class="col-sm-3">Lote / terreno</dt>
-            <dd class="col-sm-9">@Model.Terreno?.Nombre</dd>
-
-            <dt class="col-sm-3">Período</dt>
-            <dd class="col-sm-9">@Model.PeriodoProductivo?.Nombre</dd>
-
-            <dt class="col-sm-3">Cajuelas</dt>
-            <dd class="col-sm-9">@Model.Cajuelas.ToString("N2")</dd>
-
-            <dt class="col-sm-3">Peso estimado</dt>
-            <dd class="col-sm-9">@Model.PesoEstimadoKg.ToString("N2") kg</dd>
+        <dl class="fn-v2-facts fn-v2-facts-3">
+            <div class="fn-v2-fact">
+                <dt>Colaborador</dt>
+                <dd>@(Model.Colaborador?.Nombre ?? "—")</dd>
+            </div>
+            <div class="fn-v2-fact">
+                <dt>Fecha</dt>
+                <dd class="fn-v2-num">@Model.Fecha.ToString("dd/MM/yyyy")</dd>
+            </div>
+            <div class="fn-v2-fact">
+                <dt>Lote / terreno</dt>
+                <dd>@(Model.Terreno?.Nombre ?? "—")</dd>
+            </div>
+            <div class="fn-v2-fact">
+                <dt>Período</dt>
+                <dd>@(Model.PeriodoProductivo?.Nombre ?? "—")</dd>
+            </div>
+            <div class="fn-v2-fact">
+                <dt>Cajuelas</dt>
+                <dd class="fn-v2-num">@Model.Cajuelas.ToString("N2")</dd>
+            </div>
+            <div class="fn-v2-fact">
+                <dt>Peso estimado</dt>
+                <dd class="fn-v2-num">@Model.PesoEstimadoKg.ToString("N2") kg</dd>
+            </div>
         </dl>
 
-        <form asp-action="Eliminar" method="post">
+        <form asp-action="Eliminar" method="post" class="fn-v2-form-actions">
             <input type="hidden" asp-for="Id" />
-            <div class="d-flex gap-2">
-                <button type="submit" class="fn-btn fn-btn-primary">Sí, eliminar</button>
-                <a asp-action="Index" class="fn-btn fn-btn-outline">Cancelar</a>
-            </div>
+            <button type="submit" class="fn-v2-btn fn-v2-btn-danger">Sí, eliminar</button>
+            <a asp-action="Index" class="fn-v2-link">Cancelar</a>
         </form>
-    </div>
+    </section>
 </div>
