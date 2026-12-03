@@ -31,8 +31,8 @@
         </div>
         <div class="fn-v2-toolbar-actions">
             <button type="submit" class="fn-v2-btn fn-v2-btn-primary">Filtrar</button>
-            <button type="submit" class="fn-v2-btn" formaction="@Url.Action("ExportarPdf")">PDF</button>
-            <button type="submit" class="fn-v2-btn" formaction="@Url.Action("ExportarExcel")">Excel</button>
+            <button type="submit" class="fn-v2-btn fn-v2-btn-secondary" formaction="@Url.Action("ExportarPdf")">Descargar PDF</button>
+            <button type="submit" class="fn-v2-btn fn-v2-btn-secondary" formaction="@Url.Action("ExportarExcel")">Descargar Excel</button>
             @if (hayFiltro)
             {
                 <a asp-action="Index" class="fn-v2-link">Ver todos los períodos</a>

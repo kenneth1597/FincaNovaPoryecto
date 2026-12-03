@@ -1,98 +1,159 @@
 ﻿@model FincaNovaGestionLotes.Web.Areas.Produccion.Models.ReporteProduccionViewModel
 @{
     ViewData["Title"] = "Reporte de producción por lote y período";
+    var filas = Model.Filas;
+    var totalRecolectado = filas.Sum(x => x.RecolectadoKg);
+    var totalSecado = filas.Sum(x => x.SecadoKg);
+    var totalProcesado = filas.Sum(x => x.ProcesadoKg);
+    // Merma solo sobre los lotes que ya tienen café procesado (igual que la columna "Merma total")
+    var conProcesado = filas.Where(x => x.RecolectadoKg > 0 && x.ProcesadoKg > 0).ToList();
+    var recolectadoConProcesado = conProcesado.Sum(x => x.RecolectadoKg);
+    var mermaTotal = recolectadoConProcesado > 0 ? (recolectadoConProcesado - conProcesado.Sum(x => x.ProcesadoKg)) / recolectadoConProcesado * 100 : (decimal?)null;
+    var hayFiltro = Model.TerrenoId.HasValue || Model.PeriodoProductivoId.HasValue || Model.Desde.HasValue || Model.Hasta.HasValue;
 }
 
-<h2>Producción por lote y período</h2>
+@functions {
+    // "F1-L1 — La abuela" → nombre y código por separado (solo presentación)
+    static (string Nombre, string Codigo) Partes(string terreno)
+    {
+        var i = terreno.IndexOf(" — ", StringComparison.Ordinal);
+        return i < 0 ? (terreno, "") : (terreno[(i + 3)..], terreno[..i]);
+    }
 
-<form method="get" class="row g-2 mb-3">
-    <div class="col-md-3">
-        <label asp-for="TerrenoId" class="form-label"></label>
-        <select asp-for="TerrenoId" asp-items="Model.Terrenos" class="form-select">
-            <option value="">Todos</option>
-        </select>
-    </div>
-    <div class="col-md-3">
-        <label asp-for="PeriodoProductivoId" class="form-label"></label>
-        <select asp-for="PeriodoProductivoId" asp-items="Model.Periodos" class="form-select">
-            <option value="">Todos</option>
-        </select>
-    </div>
-    <div class="col-md-2">
-        <label asp-for="Desde" class="form-label"></label>
-        <input asp-for="Desde" class="form-control" />
-    </div>
-    <div class="col-md-2">
-        <label asp-for="Hasta" class="form-label"></label>
-        <input asp-for="Hasta" class="form-control" />
-    </div>
-    <div class="col-md-2 d-flex align-items-end gap-1">
-        <button type="submit" class="btn btn-primary">Generar</button>
-        <button type="submit" class="btn btn-outline-danger"
-                formaction="@Url.Action("ExportarPdf")">
-            PDF
-        </button>
-        <button type="submit" class="btn btn-outline-success"
-                formaction="@Url.Action("ExportarExcel")">
-            Excel
-        </button>
-    </div>
-</form>
+    static string Pct(decimal? valor) => valor.HasValue ? valor.Value.ToString("N2") + " %" : "—";
+    static string Num(decimal? valor) => valor.HasValue ? valor.Value.ToString("N2") : "—";
+}
 
-@if (!Model.Filas.Any())
-{
-    <p class="text-muted">No hay datos para los filtros seleccionados.</p>
-}
-else
-{
-    <div class="table-responsive">
-        <table class="table table-sm table-striped align-middle">
-            <thead>
-                <tr>
-                    <th>Lote</th>
-                    <th>Período</th>
-                    <th class="text-end">Ha</th>
-                    <th class="text-end">Recolec.</th>
-                    <th class="text-end">Cajuelas</th>
-                    <th class="text-end">Recolectado kg</th>
-                    <th class="text-end">Secado kg</th>
-                    <th class="text-end">Procesado kg</th>
-                    <th class="text-end">Merma secado %</th>
-                    <th class="text-end">Merma total %</th>
-                    <th class="text-end">Kg/ha recol.</th>
-                    <th class="text-end">Kg/ha seco</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var f in Model.Filas)
-                {
-                    <tr>
-                        <td>@f.Terreno</td>
-                        <td>@f.PeriodoInicio.ToString("dd/MM/yyyy") – @(f.PeriodoFin?.ToString("dd/MM/yyyy") ?? "en curso")</td>
-                        <td class="text-end">@f.Hectareas.ToString("N2")</td>
-                        <td class="text-end">@f.Recolecciones</td>
-                        <td class="text-end">@f.Cajuelas.ToString("N2")</td>
-                        <td class="text-end">@f.RecolectadoKg.ToString("N2")</td>
-                        <td class="text-end">@f.SecadoKg.ToString("N2")</td>
-                        <td class="text-end">@f.ProcesadoKg.ToString("N2")</td>
-                        <td class="text-end">@(f.MermaSecadoPct?.ToString("N2") ?? "—")</td>
-                        <td class="text-end">@(f.MermaTotalPct?.ToString("N2") ?? "—")</td>
-                        <td class="text-end">@(f.RecolectadoKgPorHa?.ToString("N2") ?? "—")</td>
-                        <td class="text-end">@(f.SecadoKgPorHa?.ToString("N2") ?? "—")</td>
-                    </tr>
-                }
-            </tbody>
-            <tfoot>
-                <tr class="fw-bold">
-                    <td colspan="3">Total</td>
-                    <td class="text-end">@Model.Filas.Sum(x => x.Recolecciones)</td>
-                    <td class="text-end">@Model.Filas.Sum(x => x.Cajuelas).ToString("N2")</td>
-                    <td class="text-end">@Model.Filas.Sum(x => x.RecolectadoKg).ToString("N2")</td>
-                    <td class="text-end">@Model.Filas.Sum(x => x.SecadoKg).ToString("N2")</td>
-                    <td class="text-end">@Model.Filas.Sum(x => x.ProcesadoKg).ToString("N2")</td>
-                    <td colspan="4"></td>
-                </tr>
-            </tfoot>
-        </table>
-    </div>
-}
+<div class="fn-v2">
+
+    <header class="fn-v2-header fn-v2-header-split">
+        <div>
+            <h1 class="fn-v2-title">Reporte de producción</h1>
+            <p class="fn-v2-subtitle">Cuánto café se recolectó, secó y procesó en cada lote y período, con la merma y los kilos por hectárea.</p>
+        </div>
+        @if (filas.Any())
+        {
+            <div class="fn-v2-header-actions">
+                <button type="submit" form="filtroReporte" formaction="@Url.Action("ExportarPdf")" class="fn-v2-btn fn-v2-btn-secondary">Descargar PDF</button>
+                <button type="submit" form="filtroReporte" formaction="@Url.Action("ExportarExcel")" class="fn-v2-btn fn-v2-btn-secondary">Descargar Excel</button>
+            </div>
+        }
+    </header>
+
+    <form id="filtroReporte" method="get" asp-area="Produccion" asp-controller="Reportes" asp-action="ProduccionLotePeriodo" class="fn-v2-toolbar" aria-label="Filtros del reporte">
+        <div class="fn-v2-field fn-v2-field-wide">
+            <label asp-for="TerrenoId" class="fn-v2-label">Finca o lote</label>
+            <select asp-for="TerrenoId" asp-items="Model.Terrenos" class="fn-v2-control">
+                <option value="">Todos</option>
+            </select>
+        </div>
+        <div class="fn-v2-field fn-v2-field-wide">
+            <label asp-for="PeriodoProductivoId" class="fn-v2-label">Período productivo</label>
+            <select asp-for="PeriodoProductivoId" asp-items="Model.Periodos" class="fn-v2-control">
+                <option value="">Todos los períodos</option>
+            </select>
+        </div>
+        <div class="fn-v2-field">
+            <label asp-for="Desde" class="fn-v2-label">Desde</label>
+            <input asp-for="Desde" type="date" class="fn-v2-control" />
+        </div>
+        <div class="fn-v2-field">
+            <label asp-for="Hasta" class="fn-v2-label">Hasta</label>
+            <input asp-for="Hasta" type="date" class="fn-v2-control" />
+        </div>
+        <div class="fn-v2-toolbar-actions">
+            <button type="submit" class="fn-v2-btn fn-v2-btn-primary">Generar reporte</button>
+            @if (hayFiltro)
+            {
+                <a asp-area="Produccion" asp-controller="Reportes" asp-action="ProduccionLotePeriodo" class="fn-v2-link">Quitar filtros</a>
+            }
+        </div>
+    </form>
+
+    @if (!filas.Any())
+    {
+        <div class="fn-v2-empty">
+            <p class="fn-v2-empty-title">No hay datos para estos filtros.</p>
+            <p class="fn-v2-empty-text">Prueba con otro lote, período o rango de fechas.</p>
+        </div>
+    }
+    else
+    {
+        <section class="fn-v2-kpis" aria-label="Totales">
+            <div class="fn-v2-kpi">
+                <span class="fn-v2-kpi-label">Recolectado</span>
+                <span class="fn-v2-kpi-value fn-v2-num">@totalRecolectado.ToString("N2") kg</span>
+                <span class="fn-v2-kpi-note">@filas.Sum(x => x.Recolecciones) recolecciones · @filas.Sum(x => x.Cajuelas).ToString("N2") cajuelas</span>
+            </div>
+            <div class="fn-v2-kpi">
+                <span class="fn-v2-kpi-label">Después del secado</span>
+                <span class="fn-v2-kpi-value fn-v2-num">@totalSecado.ToString("N2") kg</span>
+                <span class="fn-v2-kpi-note">Peso del café seco</span>
+            </div>
+            <div class="fn-v2-kpi fn-v2-kpi-main">
+                <span class="fn-v2-kpi-label">Café procesado</span>
+                <span class="fn-v2-kpi-value fn-v2-num">@totalProcesado.ToString("N2") kg</span>
+                <span class="fn-v2-kpi-note">@(mermaTotal.HasValue ? "Merma total: " + mermaTotal.Value.ToString("N1") + " % en lotes ya procesados" : "Aún no hay datos para calcular la merma")</span>
+            </div>
+        </section>
+
+        <section class="fn-v2-section" aria-labelledby="titulo-detalle">
+            <div class="fn-v2-section-head">
+                <h2 id="titulo-detalle" class="fn-v2-section-title">Detalle por lote y período</h2>
+                <span class="fn-v2-meta">@filas.Count @(filas.Count == 1 ? "fila" : "filas")</span>
+            </div>
+            <div class="fn-v2-table-wrap">
+                <table class="fn-v2-table fn-v2-table-report">
+                    <thead>
+                        <tr>
+                            <th scope="col">Lote y período</th>
+                            <th scope="col" class="fn-v2-right">Hectáreas</th>
+                            <th scope="col" class="fn-v2-right">Recolecciones</th>
+                            <th scope="col" class="fn-v2-right">Cajuelas</th>
+                            <th scope="col" class="fn-v2-right">Recolectado (kg)</th>
+                            <th scope="col" class="fn-v2-right">Secado (kg)</th>
+                            <th scope="col" class="fn-v2-right">Procesado (kg)</th>
+                            <th scope="col" class="fn-v2-right">Merma secado</th>
+                            <th scope="col" class="fn-v2-right">Merma total</th>
+                            <th scope="col" class="fn-v2-right">Kg/ha recolectado</th>
+                            <th scope="col" class="fn-v2-right">Kg/ha seco</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var f in filas)
+                        {
+                            var (nombre, codigo) = Partes(f.Terreno);
+                            <tr>
+                                <td>
+                                    <span class="fn-v2-strong">@nombre</span>
+                                    <span class="fn-v2-sub">@codigo@(codigo.Length > 0 ? " · " : "")@f.PeriodoInicio.ToString("dd/MM/yyyy") – @(f.PeriodoFin?.ToString("dd/MM/yyyy") ?? "en curso")</span>
+                                </td>
+                                <td class="fn-v2-right fn-v2-num">@f.Hectareas.ToString("N2")</td>
+                                <td class="fn-v2-right fn-v2-num">@f.Recolecciones</td>
+                                <td class="fn-v2-right fn-v2-num">@f.Cajuelas.ToString("N2")</td>
+                                <td class="fn-v2-right fn-v2-num">@f.RecolectadoKg.ToString("N2")</td>
+                                <td class="fn-v2-right fn-v2-num">@f.SecadoKg.ToString("N2")</td>
+                                <td class="fn-v2-right fn-v2-num fn-v2-strong">@f.ProcesadoKg.ToString("N2")</td>
+                                <td class="fn-v2-right fn-v2-num fn-v2-muted">@Pct(f.MermaSecadoPct)</td>
+                                <td class="fn-v2-right fn-v2-num fn-v2-muted">@Pct(f.MermaTotalPct)</td>
+                                <td class="fn-v2-right fn-v2-num">@Num(f.RecolectadoKgPorHa)</td>
+                                <td class="fn-v2-right fn-v2-num">@Num(f.SecadoKgPorHa)</td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <th scope="row" colspan="2">Total</th>
+                            <td class="fn-v2-right fn-v2-num">@filas.Sum(x => x.Recolecciones)</td>
+                            <td class="fn-v2-right fn-v2-num">@filas.Sum(x => x.Cajuelas).ToString("N2")</td>
+                            <td class="fn-v2-right fn-v2-num">@totalRecolectado.ToString("N2")</td>
+                            <td class="fn-v2-right fn-v2-num">@totalSecado.ToString("N2")</td>
+                            <td class="fn-v2-right fn-v2-num">@totalProcesado.ToString("N2")</td>
+                            <td colspan="4"></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </section>
+    }
+</div>

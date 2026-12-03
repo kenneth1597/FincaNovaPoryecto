@@ -6815,3 +6815,24 @@ button.fn-v2-row-action {
         gap: 8px;
     }
 }
+
+/* =========================================================
+   REPORTE DE PRODUCCIÓN Y BARRA DE PÁGINAS
+   ========================================================= */
+/* Con 8 páginas en Producción, menos aire entre pestañas para que quepan todas */
+.fn-tabs {
+    gap: 18px;
+}
+
+/* Tabla ancha: números en una sola línea */
+.fn-v2-table-report td.fn-v2-num,
+.fn-v2-table-report tfoot td,
+.fn-v2-table-report .fn-v2-sub {
+    white-space: nowrap;
+}
+
+.fn-v2-table-report thead th,
+.fn-v2-table-report tbody td,
+.fn-v2-table-report tfoot > tr > * {
+    padding-inline: 12px;
+}
