@@ -1,4 +1,5 @@
 ﻿using ClosedXML.Excel;
+using FincaNovaGestionLotes.Web.Domain.Produccion;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
@@ -7,8 +8,9 @@ namespace FincaNovaGestionLotes.Web.Services.Reportes;
 
 /// <summary>
 /// HU 59/60: reporte de producción por lote y período en PDF y Excel.
-/// Los dos llevan el mismo contenido y orden: resumen, "en pocas palabras",
-/// tabla de lo recolectado, tabla de secado y procesado, y qué significa cada columna.
+/// Los dos llevan el mismo contenido y orden: indicadores, resumen ejecutivo,
+/// tabla de lo recolectado, tabla de secado y café oro con el rendimiento del ICAFE
+/// (kilos de café oro por fanega) y qué significa cada columna.
 /// </summary>
 public class ReporteProduccionExportService
 {
@@ -17,6 +19,8 @@ public class ReporteProduccionExportService
     private const string VerdeClaro = "#EAF1E1";
     private const string Linea = "#D9E2CF";
     private const string TextoSuave = "#5C5C5C";
+    private const string VerdeTexto = "#2E6B2E";
+    private const string RojoTexto = "#A33A2A";
 
     /// <summary>Totales de todas las filas, con los porcentajes calculados sobre el total (no promediados).</summary>
     private sealed class Totales
@@ -28,6 +32,9 @@ public class ReporteProduccionExportService
         public decimal? MermaTotalPct => RecolectadoKg > 0 && ProcesadoKg > 0 ? Math.Round((RecolectadoKg - ProcesadoKg) / RecolectadoKg * 100, 2) : null;
         public decimal? RecolectadoKgPorHa => Hectareas > 0 ? Math.Round(RecolectadoKg / Hectareas, 2) : null;
         public decimal? SecadoKgPorHa => Hectareas > 0 && SecadoKg > 0 ? Math.Round(SecadoKg / Hectareas, 2) : null;
+        public decimal? PerdidaTrillaPct => SecadoKg > 0 && ProcesadoKg > 0 ? Math.Round((SecadoKg - ProcesadoKg) / SecadoKg * 100, 2) : null;
+        public decimal Fanegas => ReferenciaIcafe.Fanegas(Cajuelas);
+        public decimal? KgOroPorFanega => ReferenciaIcafe.KgOroPorFanega(Cajuelas, ProcesadoKg);
 
         public static Totales De(List<ReporteProduccionFilaDto> filas) => new()
         {
@@ -43,11 +50,15 @@ public class ReporteProduccionExportService
 
     private static readonly (string Termino, string Significado)[] Glosario =
     {
+        ("Fanegas", "Cajuelas ÷ 20. Una fanega son 20 cajuelas (400 litros) de café en fruta."),
         ("Kilos recolectados", "Peso estimado del café en fruta: cajuelas × kilos por cajuela."),
         ("Kilos secos", "Peso del café después del secado."),
-        ("Pérdida al secar", "Cuánto peso se pierde del café en fruta al secarlo."),
-        ("Pérdida total", "Cuánto peso se pierde desde el café en fruta hasta el café procesado."),
-        ("Kilos por hectárea", "Rendimiento del lote: kilos ÷ hectáreas del lote.")
+        ("Pérdida al secar", "Cuánto peso se pierde del café en fruta al secarlo (pulpa, miel y agua)."),
+        ("Café oro", "Café ya trillado (procesado), listo para vender o tostar."),
+        ("Pérdida en la trilla", "Cuánto peso se pierde del café seco al trillarlo (cascarilla e impurezas)."),
+        ("Kg de café oro por fanega", "Rendimiento como lo mide el ICAFE: kilos de café oro ÷ fanegas."),
+        ("Contra el promedio", $"Kilos por fanega de más (+) o de menos (−) que el promedio nacional de {ReferenciaIcafe.KgOroPorFanegaNacional:0.00} kg ({ReferenciaIcafe.FuenteReferencia})."),
+        ("Kilos por hectárea", "Kilos de café en fruta ÷ hectáreas del lote.")
     };
 
     private static string Periodo(ReporteProduccionFilaDto f) =>
@@ -72,23 +83,35 @@ public class ReporteProduccionExportService
     private static string Kg(decimal v) => $"{v:N2} kg";
     private static string Pct(decimal? v) => v is { } p ? $"{p:0.0} %" : "—";
     private static string KgHa(decimal? v) => v is { } k ? $"{k:N2} kg" : "—";
+    private static string KgF(decimal? v) => v is { } k ? $"{k:N2} kg" : "—";
+    private static string Dif(decimal? v) => v is { } d ? (d >= 0 ? "+" : "−") + $"{Math.Abs(d):N2} kg" : "—";
+    private static decimal Nacional => ReferenciaIcafe.KgOroPorFanegaNacional;
+
+    private static string Comparacion(decimal? kgFanega) => kgFanega is not { } k ? "Falta café oro o cajuelas"
+        : k >= Nacional ? $"{k - Nacional:N1} kg más que el promedio ({Nacional:N1})"
+        : $"{Nacional - k:N1} kg menos que el promedio ({Nacional:N1})";
 
     /// <summary>Las mismas frases en el PDF y en el Excel.</summary>
     private static List<string> Explicacion(Totales t, int lotes)
     {
         var lineas = new List<string>
         {
-            $"Se recogieron {t.Cajuelas:#,##0.##} cajuelas en {t.Recolecciones} {(t.Recolecciones == 1 ? "recolección" : "recolecciones")} " +
-            $"de {lotes} {(lotes == 1 ? "finca o lote" : "fincas o lotes")}: unos {Kg(t.RecolectadoKg)} de café en fruta."
+            $"Recolección: {t.Cajuelas:#,##0.##} cajuelas ({t.Fanegas:N2} fanegas) en {t.Recolecciones} {(t.Recolecciones == 1 ? "recolección" : "recolecciones")} " +
+            $"de {lotes} {(lotes == 1 ? "finca o lote" : "fincas o lotes")}, equivalentes a {Kg(t.RecolectadoKg)} de café en fruta."
         };
         lineas.Add(t.SecadoKg > 0
-            ? $"Al secarlo quedaron {Kg(t.SecadoKg)}; se perdió el {Pct(t.MermaSecadoPct)} del peso."
-            : "Todavía no hay pesos de secado registrados.");
+            ? $"Secado: {Kg(t.SecadoKg)} de café seco, con una pérdida de peso del {Pct(t.MermaSecadoPct)} respecto a la fruta."
+            : "Secado: no se registran pesos de secado en el período.");
         lineas.Add(t.ProcesadoKg > 0
-            ? $"Ya procesado quedaron {Kg(t.ProcesadoKg)}; desde la fruta se perdió el {Pct(t.MermaTotalPct)} del peso."
-            : "Todavía no hay pesos de café procesado registrados.");
+            ? $"Trillado: {Kg(t.ProcesadoKg)} de café oro, con una pérdida del {Pct(t.PerdidaTrillaPct)} respecto al café seco."
+            : "Trillado: no se registran pesos de café procesado en el período.");
+        if (t.KgOroPorFanega is { } kf)
+            lineas.Add($"Rendimiento (metodología ICAFE): {kf:N2} kg de café oro por fanega, " +
+                       (kf >= Nacional
+                           ? $"{kf - Nacional:N2} kg por encima del promedio nacional ({Nacional:N2} kg)."
+                           : $"{Nacional - kf:N2} kg por debajo del promedio nacional ({Nacional:N2} kg)."));
         if (t.RecolectadoKgPorHa is { } kh)
-            lineas.Add($"Rendimiento: {Kg(kh)} de café en fruta por hectárea.");
+            lineas.Add($"Productividad: {Kg(kh)} de café en fruta por hectárea.");
         return lineas;
     }
 
@@ -131,18 +154,18 @@ public class ReporteProduccionExportService
                     col.Item().Row(row =>
                     {
                         row.Spacing(10);
-                        Kpi(row.RelativeItem(), "Cajuelas recolectadas", $"{tot.Cajuelas:#,##0.##}", $"{tot.Recolecciones} recolecciones");
-                        Kpi(row.RelativeItem(), "Kilos recolectados", Kg(tot.RecolectadoKg), "Café en fruta");
+                        Kpi(row.RelativeItem(), "Cajuelas recolectadas", $"{tot.Cajuelas:#,##0.##}", $"{tot.Fanegas:N2} fanegas · {Kg(tot.RecolectadoKg)}");
                         Kpi(row.RelativeItem(), "Kilos secos", Kg(tot.SecadoKg), $"Pérdida al secar: {Pct(tot.MermaSecadoPct)}");
-                        Kpi(row.RelativeItem(), "Kilos procesados", Kg(tot.ProcesadoKg), $"Pérdida total: {Pct(tot.MermaTotalPct)}");
+                        Kpi(row.RelativeItem(), "Café oro (trillado)", Kg(tot.ProcesadoKg), $"Pérdida en la trilla: {Pct(tot.PerdidaTrillaPct)}");
+                        Kpi(row.RelativeItem(), "Rendimiento", tot.KgOroPorFanega is { } kf ? $"{kf:N2} kg por fanega" : "—", Comparacion(tot.KgOroPorFanega));
                     });
 
-                    // En pocas palabras
+                    // Resumen ejecutivo
                     col.Item().Background(Colors.White).Border(1).BorderColor(Linea)
                         .BorderLeft(5).BorderColor(Cafe).Padding(10).Column(b =>
                         {
                             b.Spacing(3);
-                            b.Item().Text("En pocas palabras").FontSize(12).Bold().FontColor(Cafe);
+                            b.Item().Text("Resumen ejecutivo").FontSize(12).Bold().FontColor(Cafe);
                             foreach (var linea in Explicacion(tot, lotes))
                                 b.Item().Text("• " + linea);
                         });
@@ -160,6 +183,7 @@ public class ReporteProduccionExportService
                                 c.RelativeColumn(1.4f);  // Hectáreas
                                 c.RelativeColumn(1.5f);  // Recolecciones
                                 c.RelativeColumn(1.4f);  // Cajuelas
+                                c.RelativeColumn(1.3f);  // Fanegas
                                 c.RelativeColumn(1.9f);  // Kilos recolectados
                                 c.RelativeColumn(1.9f);  // Kilos por hectárea
                             });
@@ -170,6 +194,7 @@ public class ReporteProduccionExportService
                                 h.Cell().Element(Cabecera).AlignRight().Text("Hectáreas");
                                 h.Cell().Element(Cabecera).AlignRight().Text("Recolecciones");
                                 h.Cell().Element(Cabecera).AlignRight().Text("Cajuelas");
+                                h.Cell().Element(Cabecera).AlignRight().Text("Fanegas");
                                 h.Cell().Element(Cabecera).AlignRight().Text("Kilos recolectados");
                                 h.Cell().Element(Cabecera).AlignRight().Text("Kilos por hectárea");
                             });
@@ -180,6 +205,7 @@ public class ReporteProduccionExportService
                                 t.Cell().Element(Celda).AlignRight().Text($"{f.Hectareas:N2}");
                                 t.Cell().Element(Celda).AlignRight().Text($"{f.Recolecciones}");
                                 t.Cell().Element(Celda).AlignRight().Text($"{f.Cajuelas:#,##0.##}");
+                                t.Cell().Element(Celda).AlignRight().Text($"{f.Fanegas:N2}");
                                 t.Cell().Element(Celda).AlignRight().Text(Kg(f.RecolectadoKg));
                                 t.Cell().Element(Celda).AlignRight().Text(KgHa(f.RecolectadoKgPorHa));
                             }
@@ -187,27 +213,29 @@ public class ReporteProduccionExportService
                             t.Cell().Element(Total).AlignRight().Text($"{tot.Hectareas:N2}").Bold();
                             t.Cell().Element(Total).AlignRight().Text($"{tot.Recolecciones}").Bold();
                             t.Cell().Element(Total).AlignRight().Text($"{tot.Cajuelas:#,##0.##}").Bold();
+                            t.Cell().Element(Total).AlignRight().Text($"{tot.Fanegas:N2}").Bold();
                             t.Cell().Element(Total).AlignRight().Text(Kg(tot.RecolectadoKg)).Bold();
                             t.Cell().Element(Total).AlignRight().Text(KgHa(tot.RecolectadoKgPorHa)).Bold();
                         });
                     });
 
-                    // Tabla 2: secado y procesado
+                    // Tabla 2: secado, café oro y rendimiento ICAFE
                     col.Item().Column(sec =>
                     {
-                        sec.Item().PaddingBottom(5).Text("2. Secado y procesado").FontSize(13).Bold().FontColor(Cafe);
+                        sec.Item().PaddingBottom(5).Text("2. Secado, café oro y rendimiento").FontSize(13).Bold().FontColor(Cafe);
                         sec.Item().Table(t =>
                         {
                             t.ColumnsDefinition(c =>
                             {
                                 c.ConstantColumn(AnchoTerreno);
                                 c.ConstantColumn(AnchoPeriodo);
-                                c.RelativeColumn(1.9f);  // Kilos recolectados
-                                c.RelativeColumn(1.7f);  // Kilos secos
-                                c.RelativeColumn(1.5f);  // Pérdida al secar
-                                c.RelativeColumn(1.8f);  // Kilos procesados
-                                c.RelativeColumn(1.4f);  // Pérdida total
-                                c.RelativeColumn(1.9f);  // Kilos secos por hectárea
+                                c.RelativeColumn(1.8f);  // Kilos recolectados
+                                c.RelativeColumn(1.6f);  // Kilos secos
+                                c.RelativeColumn(1.3f);  // Pérdida al secar
+                                c.RelativeColumn(1.6f);  // Café oro
+                                c.RelativeColumn(1.3f);  // Pérdida en la trilla
+                                c.RelativeColumn(1.6f);  // Kg oro por fanega
+                                c.RelativeColumn(1.6f);  // Contra el promedio
                             });
                             t.Header(h =>
                             {
@@ -216,9 +244,10 @@ public class ReporteProduccionExportService
                                 h.Cell().Element(Cabecera).AlignRight().Text("Kilos recolectados");
                                 h.Cell().Element(Cabecera).AlignRight().Text("Kilos secos");
                                 h.Cell().Element(Cabecera).AlignRight().Text("Pérdida al secar");
-                                h.Cell().Element(Cabecera).AlignRight().Text("Kilos procesados");
-                                h.Cell().Element(Cabecera).AlignRight().Text("Pérdida total");
-                                h.Cell().Element(Cabecera).AlignRight().Text("Kilos secos por hectárea");
+                                h.Cell().Element(Cabecera).AlignRight().Text("Café oro");
+                                h.Cell().Element(Cabecera).AlignRight().Text("Pérdida en la trilla");
+                                h.Cell().Element(Cabecera).AlignRight().Text("Kg de café oro por fanega");
+                                h.Cell().Element(Cabecera).AlignRight().Text($"Contra el promedio ({Nacional:N2})");
                             });
                             foreach (var f in filas)
                             {
@@ -228,16 +257,19 @@ public class ReporteProduccionExportService
                                 t.Cell().Element(Celda).AlignRight().Text(f.SecadoKg > 0 ? Kg(f.SecadoKg) : "—");
                                 t.Cell().Element(Celda).AlignRight().Text(Pct(f.MermaSecadoPct));
                                 t.Cell().Element(Celda).AlignRight().Text(f.ProcesadoKg > 0 ? Kg(f.ProcesadoKg) : "—");
-                                t.Cell().Element(Celda).AlignRight().Text(Pct(f.MermaTotalPct));
-                                t.Cell().Element(Celda).AlignRight().Text(KgHa(f.SecadoKgPorHa));
+                                t.Cell().Element(Celda).AlignRight().Text(Pct(f.PerdidaTrillaPct));
+                                t.Cell().Element(Celda).AlignRight().Text(KgF(f.KgOroPorFanega)).SemiBold();
+                                t.Cell().Element(Celda).AlignRight().Text(Dif(f.DiferenciaNacional))
+                                    .FontColor(f.DiferenciaNacional is null ? TextoSuave : f.DiferenciaNacional >= 0 ? VerdeTexto : RojoTexto);
                             }
                             t.Cell().ColumnSpan(2).Element(Total).Text("Total").Bold();
                             t.Cell().Element(Total).AlignRight().Text(Kg(tot.RecolectadoKg)).Bold();
                             t.Cell().Element(Total).AlignRight().Text(Kg(tot.SecadoKg)).Bold();
                             t.Cell().Element(Total).AlignRight().Text(Pct(tot.MermaSecadoPct)).Bold();
                             t.Cell().Element(Total).AlignRight().Text(Kg(tot.ProcesadoKg)).Bold();
-                            t.Cell().Element(Total).AlignRight().Text(Pct(tot.MermaTotalPct)).Bold();
-                            t.Cell().Element(Total).AlignRight().Text(KgHa(tot.SecadoKgPorHa)).Bold();
+                            t.Cell().Element(Total).AlignRight().Text(Pct(tot.PerdidaTrillaPct)).Bold();
+                            t.Cell().Element(Total).AlignRight().Text(KgF(tot.KgOroPorFanega)).Bold();
+                            t.Cell().Element(Total).AlignRight().Text(Dif(tot.KgOroPorFanega - Nacional)).Bold();
                         });
                     });
 
@@ -314,7 +346,7 @@ public class ReporteProduccionExportService
     // =====================================================================
     // EXCEL (HU 60) — mismo contenido y orden que el PDF
     // =====================================================================
-    private const int Columnas = 9;
+    private const int Columnas = 10;
     private static readonly XLColor XCafe = XLColor.FromHtml(Cafe);
     private static readonly XLColor XVerdeClaro = XLColor.FromHtml(VerdeClaro);
     private static readonly XLColor XTextoSuave = XLColor.FromHtml(TextoSuave);
@@ -350,14 +382,18 @@ public class ReporteProduccionExportService
         }
 
         // Resumen
-        r = TituloSeccion(ws, r, "Resumen");
-        r = Dato(ws, r, "Cajuelas recolectadas", tot.Cajuelas, FormatoNumero, $"{tot.Recolecciones} recolecciones");
+        r = TituloSeccion(ws, r, "Indicadores principales");
+        r = Dato(ws, r, "Cajuelas recolectadas", tot.Cajuelas, FormatoNumero, $"{tot.Recolecciones} recolecciones · {tot.Fanegas:N2} fanegas");
         r = Dato(ws, r, "Kilos recolectados", tot.RecolectadoKg, FormatoKg, "Café en fruta");
         r = Dato(ws, r, "Kilos secos", tot.SecadoKg, FormatoKg, $"Pérdida al secar: {Pct(tot.MermaSecadoPct)}");
-        r = Dato(ws, r, "Kilos procesados", tot.ProcesadoKg, FormatoKg, $"Pérdida total: {Pct(tot.MermaTotalPct)}");
+        r = Dato(ws, r, "Café oro (trillado)", tot.ProcesadoKg, FormatoKg, $"Pérdida en la trilla: {Pct(tot.PerdidaTrillaPct)}");
+        if (tot.KgOroPorFanega is { } kfTot)
+            r = Dato(ws, r, "Rendimiento (kg oro por fanega)", kfTot, "#,##0.00 \"kg\"", Comparacion(kfTot));
+        else
+            r = Dato(ws, r, "Rendimiento (kg oro por fanega)", 0, "\"—\"", Comparacion(null));
 
-        // En pocas palabras
-        r = TituloSeccion(ws, r + 1, "En pocas palabras");
+        // Resumen ejecutivo
+        r = TituloSeccion(ws, r + 1, "Resumen ejecutivo");
         foreach (var linea in Explicacion(tot, lotes))
         {
             var rango = ws.Range(r, 1, r, Columnas).Merge();
@@ -370,7 +406,7 @@ public class ReporteProduccionExportService
         // Tabla 1
         r = TituloSeccion(ws, r + 1, "1. Lo recolectado");
         Encabezado(ws, r, ("Finca o lote", false), ("Nombre", false), ("Período", false), ("Hectáreas", true),
-            ("Recolecciones", true), ("Cajuelas", true), ("Kilos recolectados", true), ("Kilos por hectárea", true));
+            ("Recolecciones", true), ("Cajuelas", true), ("Fanegas", true), ("Kilos recolectados", true), ("Kilos por hectárea", true));
         int ini = r + 1;
         foreach (var f in filas)
         {
@@ -382,8 +418,9 @@ public class ReporteProduccionExportService
             ws.Cell(r, 4).Value = f.Hectareas;
             ws.Cell(r, 5).Value = f.Recolecciones;
             ws.Cell(r, 6).Value = f.Cajuelas;
-            ws.Cell(r, 7).Value = f.RecolectadoKg;
-            ws.Cell(r, 8).FormulaA1 = $"IF(D{r}>0,G{r}/D{r},\"—\")";
+            ws.Cell(r, 7).FormulaA1 = $"F{r}/{ReferenciaIcafe.CajuelasPorFanega:0}";
+            ws.Cell(r, 8).Value = f.RecolectadoKg;
+            ws.Cell(r, 9).FormulaA1 = $"IF(D{r}>0,H{r}/D{r},\"—\")";
             FilaDatos(ws, r);
         }
         r++;
@@ -391,24 +428,31 @@ public class ReporteProduccionExportService
         ws.Cell(r, 4).Value = tot.Hectareas;
         ws.Cell(r, 5).FormulaA1 = $"SUM(E{ini}:E{r - 1})";
         ws.Cell(r, 6).FormulaA1 = $"SUM(F{ini}:F{r - 1})";
-        ws.Cell(r, 7).FormulaA1 = $"SUM(G{ini}:G{r - 1})";
-        ws.Cell(r, 8).FormulaA1 = $"IF(D{r}>0,G{r}/D{r},\"—\")";
+        ws.Cell(r, 7).FormulaA1 = $"F{r}/{ReferenciaIcafe.CajuelasPorFanega:0}";
+        ws.Cell(r, 8).FormulaA1 = $"SUM(H{ini}:H{r - 1})";
+        ws.Cell(r, 9).FormulaA1 = $"IF(D{r}>0,H{r}/D{r},\"—\")";
         FilaTotal(ws, r);
         ws.Range(ini, 4, r, 4).Style.NumberFormat.Format = "#,##0.00";
         ws.Range(ini, 5, r, 5).Style.NumberFormat.Format = "#,##0";
         ws.Range(ini, 6, r, 6).Style.NumberFormat.Format = FormatoNumero;
-        ws.Range(ini, 7, r, 8).Style.NumberFormat.Format = FormatoKg;
+        ws.Range(ini, 7, r, 7).Style.NumberFormat.Format = "#,##0.00";
+        ws.Range(ini, 8, r, 9).Style.NumberFormat.Format = FormatoKg;
+        int finTabla1 = r;
 
-        // Tabla 2 (mismas tres primeras columnas que la tabla 1, para que queden alineadas)
-        r = TituloSeccion(ws, r + 2, "2. Secado y procesado");
+        // Tabla 2 (mismas tres primeras columnas que la tabla 1, para que queden alineadas).
+        // Las fanegas se toman de la tabla 1 (misma fila, mismo orden).
+        r = TituloSeccion(ws, r + 2, "2. Secado, café oro y rendimiento");
         Encabezado(ws, r, ("Finca o lote", false), ("Nombre", false), ("Período", false), ("Kilos recolectados", true),
-            ("Kilos secos", true), ("Pérdida al secar", true), ("Kilos procesados", true), ("Pérdida total", true),
-            ("Kilos secos por hectárea", true));
+            ("Kilos secos", true), ("Pérdida al secar", true), ("Café oro", true), ("Pérdida en la trilla", true),
+            ("Kg de café oro por fanega", true), ($"Contra el promedio ({Nacional:N2})", true));
         ini = r + 1;
+        int filaT1 = finTabla1 - filas.Count;   // primera fila de datos de la tabla 1
+        int i = 0;
         foreach (var f in filas)
         {
             r++;
             var (codigo, nombre) = PartesTerreno(f);
+            int fanegasT1 = filaT1 + i++;
             ws.Cell(r, 1).Value = codigo;
             ws.Cell(r, 2).Value = nombre;
             ws.Cell(r, 3).Value = $"{Periodo(f)} ({EstadoPeriodo(f).ToLowerInvariant()})";
@@ -416,8 +460,9 @@ public class ReporteProduccionExportService
             ws.Cell(r, 5).Value = f.SecadoKg;
             ws.Cell(r, 6).FormulaA1 = $"IF(AND(D{r}>0,E{r}>0),(D{r}-E{r})/D{r}*100,\"—\")";
             ws.Cell(r, 7).Value = f.ProcesadoKg;
-            ws.Cell(r, 8).FormulaA1 = $"IF(AND(D{r}>0,G{r}>0),(D{r}-G{r})/D{r}*100,\"—\")";
-            if (f.SecadoKgPorHa is { } kh) ws.Cell(r, 9).Value = kh; else ws.Cell(r, 9).Value = "—";
+            ws.Cell(r, 8).FormulaA1 = $"IF(AND(E{r}>0,G{r}>0),(E{r}-G{r})/E{r}*100,\"—\")";
+            ws.Cell(r, 9).FormulaA1 = $"IF(AND(G{fanegasT1}>0,G{r}>0),G{r}/G{fanegasT1},\"—\")";
+            ws.Cell(r, 10).FormulaA1 = $"IF(ISNUMBER(I{r}),I{r}-{Nacional.ToString(System.Globalization.CultureInfo.InvariantCulture)},\"—\")";
             FilaDatos(ws, r);
         }
         r++;
@@ -426,14 +471,17 @@ public class ReporteProduccionExportService
         ws.Cell(r, 5).FormulaA1 = $"SUM(E{ini}:E{r - 1})";
         ws.Cell(r, 6).FormulaA1 = $"IF(AND(D{r}>0,E{r}>0),(D{r}-E{r})/D{r}*100,\"—\")";
         ws.Cell(r, 7).FormulaA1 = $"SUM(G{ini}:G{r - 1})";
-        ws.Cell(r, 8).FormulaA1 = $"IF(AND(D{r}>0,G{r}>0),(D{r}-G{r})/D{r}*100,\"—\")";
-        if (tot.SecadoKgPorHa is { } th) ws.Cell(r, 9).Value = th; else ws.Cell(r, 9).Value = "—";
+        ws.Cell(r, 8).FormulaA1 = $"IF(AND(E{r}>0,G{r}>0),(E{r}-G{r})/E{r}*100,\"—\")";
+        ws.Cell(r, 9).FormulaA1 = $"IF(AND(G{finTabla1}>0,G{r}>0),G{r}/G{finTabla1},\"—\")";
+        ws.Cell(r, 10).FormulaA1 = $"IF(ISNUMBER(I{r}),I{r}-{Nacional.ToString(System.Globalization.CultureInfo.InvariantCulture)},\"—\")";
         FilaTotal(ws, r);
         ws.Range(ini, 4, r, 5).Style.NumberFormat.Format = FormatoKg;
         ws.Range(ini, 7, r, 7).Style.NumberFormat.Format = FormatoKg;
         ws.Range(ini, 9, r, 9).Style.NumberFormat.Format = FormatoKg;
+        ws.Range(ini, 10, r, 10).Style.NumberFormat.Format = "+#,##0.00 \"kg\";−#,##0.00 \"kg\";0.00 \"kg\"";
         ws.Range(ini, 6, r, 6).Style.NumberFormat.Format = FormatoPct;
         ws.Range(ini, 8, r, 8).Style.NumberFormat.Format = FormatoPct;
+        ws.Range(ini, 9, r, 9).Style.Font.Bold = true;
 
         // Glosario
         r = TituloSeccion(ws, r + 2, "¿Qué significa cada columna?");

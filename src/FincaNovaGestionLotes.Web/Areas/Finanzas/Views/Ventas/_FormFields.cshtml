@@ -1,4 +1,4 @@
-@model VentaFormViewModel
+﻿@model VentaFormViewModel
 
 <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
 
@@ -25,6 +25,8 @@
         <label asp-for="Cantidad" class="fn-form-label"></label>
         <input asp-for="Cantidad" type="number" step="0.01" min="0.01" data-msg-min="La cantidad debe ser mayor que cero." data-msg-number="Ingresa un número válido." data-msg-step="Usa como máximo dos decimales." class="fn-form-control" id="cantidad" />
         <span asp-validation-for="Cantidad" class="text-danger"></span>
+        <div class="form-text" id="disponibleVenta" role="status" aria-live="polite"
+             data-url="@Url.Action("Disponible", "Ventas", new { area = "Finanzas" })" data-id="@Model.Id"></div>
     </div>
 
     <div class="col-md-4">

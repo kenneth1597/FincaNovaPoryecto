@@ -18,6 +18,11 @@ namespace FincaNovaGestionLotes.Web.Models
 
         public string RolNombre { get; set; } = string.Empty;
 
+        /// <summary>Solo para usuarios ligados a un trabajador: sus cajuelas recolectadas.</summary>
+        [Microsoft.AspNetCore.Mvc.ModelBinding.BindNever]
+        [Microsoft.AspNetCore.Mvc.ModelBinding.Validation.ValidateNever]
+        public MisRecoleccionesViewModel? MisRecolecciones { get; set; }
+
         // Campos opcionales para cambio de contraseña desde el perfil
         [DataType(DataType.Password)]
         [Display(Name = "Contraseña Actual")]

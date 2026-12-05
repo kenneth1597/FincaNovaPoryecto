@@ -1,4 +1,5 @@
-﻿using FincaNovaGestionLotes.Web.Data;
+﻿using FincaNovaGestionLotes.Web.Domain.Produccion;
+using FincaNovaGestionLotes.Web.Data;
 using Microsoft.EntityFrameworkCore;
 
 namespace FincaNovaGestionLotes.Web.Services.Reportes;
@@ -35,6 +36,19 @@ public class ReporteProduccionFilaDto
 
     public decimal? SecadoKgPorHa =>
         Hectareas > 0 && SecadoKg > 0 ? Math.Round(SecadoKg / Hectareas, 2) : null;
+
+    /// <summary>Peso perdido en la trilla (cascarilla e impurezas) sobre el café seco.</summary>
+    public decimal? PerdidaTrillaPct =>
+        SecadoKg > 0 && ProcesadoKg > 0 ? Math.Round((SecadoKg - ProcesadoKg) / SecadoKg * 100, 2) : null;
+
+    /// <summary>Fanegas de fruta: cajuelas ÷ 20.</summary>
+    public decimal Fanegas => ReferenciaIcafe.Fanegas(Cajuelas);
+
+    /// <summary>Rendimiento ICAFE: kilos de café oro por fanega de fruta.</summary>
+    public decimal? KgOroPorFanega => ReferenciaIcafe.KgOroPorFanega(Cajuelas, ProcesadoKg);
+
+    /// <summary>Kilos por fanega de más (+) o de menos (−) que el promedio nacional.</summary>
+    public decimal? DiferenciaNacional => KgOroPorFanega - ReferenciaIcafe.KgOroPorFanegaNacional;
 }
 
 public class ReporteProduccionService

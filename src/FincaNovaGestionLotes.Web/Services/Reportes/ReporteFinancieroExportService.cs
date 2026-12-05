@@ -16,24 +16,28 @@ public class ReporteFinancieroExportService
         b < 0 ? "Pérdida" : b == 0 ? "Sin diferencia" : "Ganancia";
 
     // ---------------- TEXTO COMÚN ----------------
-    /// <summary>"En pocas palabras": las mismas frases en la pantalla, el PDF y el Excel.</summary>
+    /// <summary>"Resumen ejecutivo": las mismas frases en la pantalla, el PDF y el Excel.</summary>
     private static List<(string Texto, bool Negrita)> Explicacion(ReporteFinancieroViewModel vm)
     {
         var vendido = string.Join(" y ", vm.IngresosPorTipo.Select(f => $"{f.CantidadTexto} de {f.Nombre.ToLowerInvariant()}"));
         var lineas = new List<(string, bool)>
         {
             (vm.IngresosPorTipo.Count > 0
-                ? $"Entraron {Dinero(vm.TotalIngresos)} por vender {vendido}."
-                : $"Entraron {Dinero(vm.TotalIngresos)}; todavía no hay ventas registradas.", false),
-            ($"Salieron {Dinero(vm.TotalEgresos)}: {Dinero(vm.TotalRecoleccion)} pagando {vm.CajuelasPagadas:#,##0.##} cajuelas de recolección, " +
-             $"{Dinero(vm.TotalLabores)} en {vm.HorasLabores:#,##0.##} horas de labores y {Dinero(vm.TotalGastos)} en gastos (insumos, transporte, servicios…).", false)
+                ? $"Ingresos: {Dinero(vm.TotalIngresos)} por la venta de {vendido}."
+                : $"Ingresos: {Dinero(vm.TotalIngresos)}. No se registran ventas en el período.", false),
+            ($"Egresos: {Dinero(vm.TotalEgresos)}, compuestos por {Dinero(vm.TotalRecoleccion)} en pago de recolección ({vm.CajuelasPagadas:#,##0.##} cajuelas), " +
+             $"{Dinero(vm.TotalLabores)} en mano de obra de labores ({vm.HorasLabores:#,##0.##} horas) y {Dinero(vm.TotalGastos)} en gastos operativos (insumos, transporte y servicios).", false)
         };
         if (vm.PorPagar > 0)
-            lineas.Add(($"De esos egresos, {Dinero(vm.PorPagar)} todavía están por pagar a los trabajadores.", false));
-        lineas.Add(($"Resultado: {Resultado(vm.Balance).ToLowerInvariant()} de {Dinero(Math.Abs(vm.Balance))}.", true));
-        lineas.Add(($"Cajuelas: {vm.CajuelasRecolectadas:#,##0.##} recolectadas · {vm.CajuelasPagadas:#,##0.##} pagadas a recolectores · {vm.CajuelasVendidas:#,##0.##} vendidas.", false));
+            lineas.Add(($"Pendiente de pago a trabajadores: {Dinero(vm.PorPagar)}.", false));
+        lineas.Add((ResultadoFormal(vm.Balance), true));
+        lineas.Add(($"Cajuelas: {vm.CajuelasRecolectadas:#,##0.##} recolectadas, {vm.CajuelasPagadas:#,##0.##} pagadas a recolectores y {vm.CajuelasVendidas:#,##0.##} vendidas.", false));
         return lineas;
     }
+
+    private static string ResultadoFormal(decimal b) =>
+        b == 0 ? "Resultado del período: sin diferencia entre ingresos y egresos."
+               : $"Resultado del período: {Resultado(b).ToLowerInvariant()} de {Dinero(Math.Abs(b))}.";
 
     private static string DetalleGasto(MovimientoFinanciero g) =>
         g.Insumos is null ? g.Detalle ?? "" : $"{g.Detalle} · Se compró: {g.Insumos}";
@@ -69,13 +73,13 @@ public class ReporteFinancieroExportService
 
         // Resumen
         int r = 4;
-        r = TituloSeccion(ws, r, "Resumen");
+        r = TituloSeccion(ws, r, "Indicadores principales");
         r = Renglon(ws, r, "Ingresos", "Ventas de café", vm.TotalIngresos, VerdeIngreso);
         r = Renglon(ws, r, "Egresos", "Gastos, recolección y labores", vm.TotalEgresos, RojoEgreso);
         r = Renglon(ws, r, "Balance", Resultado(vm.Balance), vm.Balance, vm.Balance < 0 ? RojoEgreso : VerdeIngreso, true);
 
-        // En pocas palabras
-        r = TituloSeccion(ws, r + 1, "En pocas palabras");
+        // Resumen ejecutivo
+        r = TituloSeccion(ws, r + 1, "Resumen ejecutivo");
         foreach (var (texto, negrita) in Explicacion(vm))
         {
             var rango = ws.Range(r, 1, r, ColumnasReporte).Merge();
@@ -331,7 +335,7 @@ public class ReporteFinancieroExportService
                     col.Item().Border(0.5f).BorderColor(Colors.Grey.Lighten1).Padding(8).Column(b =>
                     {
                         b.Spacing(3);
-                        b.Item().Text("En pocas palabras").FontSize(11).Bold();
+                        b.Item().Text("Resumen ejecutivo").FontSize(11).Bold();
                         foreach (var (texto, negrita) in Explicacion(vm))
                         {
                             var t = b.Item().Text("• " + texto);

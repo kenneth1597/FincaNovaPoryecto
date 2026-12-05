@@ -1,4 +1,4 @@
-@using FincaNovaGestionLotes.Web.Areas.Finanzas.Models
+﻿@using FincaNovaGestionLotes.Web.Areas.Finanzas.Models
 @model ReporteFinancieroViewModel
 
 @{
@@ -218,24 +218,24 @@
         </section>
 
         <section class="fn-v2-section fn-balance-explicado" aria-labelledby="titulo-explicacion">
-            <h2 id="titulo-explicacion" class="fn-v2-section-title">En pocas palabras</h2>
+            <h2 id="titulo-explicacion" class="fn-v2-section-title">Resumen ejecutivo</h2>
             <ul class="fn-balance-lista">
                 <li>
-                    <strong>Entraron <span class="fn-monto-ingreso">@Dinero(Model.TotalIngresos)</span></strong>
-                    @(Model.IngresosPorTipo.Any() ? $"por vender {vendido}." : "porque todavía no hay ventas registradas.")
+                    <strong>Ingresos: <span class="fn-monto-ingreso">@Dinero(Model.TotalIngresos)</span></strong>
+                    @(Model.IngresosPorTipo.Any() ? $"por la venta de {vendido}." : "(no se registran ventas en el período).")
                 </li>
                 <li>
-                    <strong>Salieron <span class="fn-monto-egreso">@Dinero(Model.TotalEgresos)</span>:</strong>
-                    @Dinero(Model.TotalRecoleccion) pagando @Model.CajuelasPagadas.ToString("#,##0.##") cajuelas de recolección,
-                    @Dinero(Model.TotalLabores) en @Model.HorasLabores.ToString("#,##0.##") horas de labores
-                    y @Dinero(Model.TotalGastos) en gastos (insumos, transporte, servicios…).
+                    <strong>Egresos: <span class="fn-monto-egreso">@Dinero(Model.TotalEgresos)</span>,</strong>
+                    compuestos por @Dinero(Model.TotalRecoleccion) en pago de recolección (@Model.CajuelasPagadas.ToString("#,##0.##") cajuelas),
+                    @Dinero(Model.TotalLabores) en mano de obra de labores (@Model.HorasLabores.ToString("#,##0.##") horas)
+                    y @Dinero(Model.TotalGastos) en gastos operativos (insumos, transporte y servicios).
                 </li>
                 @if (Model.PorPagar > 0)
                 {
-                    <li>De esos egresos, <strong class="fn-monto-egreso">@Dinero(Model.PorPagar)</strong> todavía están <strong>por pagar</strong> a los trabajadores.</li>
+                    <li><strong>Pendiente de pago a trabajadores:</strong> <strong class="fn-monto-egreso">@Dinero(Model.PorPagar)</strong>.</li>
                 }
                 <li>
-                    <strong>Resultado: @TextoResultado(Model.Balance).ToLowerInvariant() de @Dinero(Math.Abs(Model.Balance)).</strong>
+                    <strong>@(Model.Balance == 0 ? "Resultado del período: sin diferencia entre ingresos y egresos." : $"Resultado del período: {TextoResultado(Model.Balance).ToLowerInvariant()} de {Dinero(Math.Abs(Model.Balance))}.")</strong>
                 </li>
             </ul>
         </section>

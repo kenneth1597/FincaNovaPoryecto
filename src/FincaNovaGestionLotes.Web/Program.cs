@@ -1,4 +1,4 @@
-using FincaNovaGestionLotes.Web.Data;
+﻿using FincaNovaGestionLotes.Web.Data;
 using FincaNovaGestionLotes.Web.Services.Auditoria;
 using Microsoft.EntityFrameworkCore;
 using FincaNovaGestionLotes.Web.Services;
@@ -14,6 +14,8 @@ QuestPDF.Settings.License = LicenseType.Community;
 builder.Services.AddControllersWithViews(options =>
 {
     options.Filters.Add<RequiereSesionFilter>();
+    options.Filters.Add<RangoFechasFilter>();
+    options.ModelMetadataDetailsProviders.Add(new MensajesValidacionEspanol());
 
     var mensajes = options.ModelBindingMessageProvider;
     mensajes.SetValueMustBeANumberAccessor(campo => $"{campo} debe ser un número.");
@@ -43,6 +45,8 @@ builder.Services.AddScoped<ReporteProduccionExportService>();
 builder.Services.AddScoped<ReporteFinancieroExportService>();
 builder.Services.AddScoped<CostoProduccionService>();
 builder.Services.AddScoped<MovimientosFinancierosService>();
+builder.Services.AddScoped<FincaNovaGestionLotes.Web.Services.Pagos.PagosTrabajadoresService>();
+builder.Services.AddScoped<FincaNovaGestionLotes.Web.Services.Ventas.DisponibilidadCafeService>();
 
 builder.Services.Configure<ParametrosJornada>(builder.Configuration.GetSection("Jornada"));
 

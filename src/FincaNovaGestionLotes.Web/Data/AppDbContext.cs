@@ -1,4 +1,4 @@
-using FincaNovaGestionLotes.Web.Domain;
+﻿using FincaNovaGestionLotes.Web.Domain;
 using FincaNovaGestionLotes.Web.Domain.Auditoria;
 using FincaNovaGestionLotes.Web.Domain.Terrenos;
 using FincaNovaGestionLotes.Web.Domain.Usuarios;
@@ -360,6 +360,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             });
             e.Property(r => r.MontoPago)
                 .HasComputedColumnSql("[Cajuelas] * [TarifaCajuela]", stored: true);
+            // Las recolecciones eliminadas no se muestran ni cuentan en ningún cálculo.
+            e.HasQueryFilter(r => !r.Eliminado);
+            e.Property(r => r.Eliminado).HasDefaultValue(false);
             e.HasIndex(r => new { r.PeriodoProductivoId, r.Fecha });
             e.HasIndex(r => new { r.ColaboradorId, r.Fecha });
             e.HasIndex(r => new { r.TerrenoId, r.Fecha });

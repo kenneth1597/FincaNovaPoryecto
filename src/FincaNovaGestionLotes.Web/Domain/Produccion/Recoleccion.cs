@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 using FincaNovaGestionLotes.Web.Domain.Colaboradores;
 using FincaNovaGestionLotes.Web.Domain.Common;
 using FincaNovaGestionLotes.Web.Domain.Terrenos;
@@ -34,7 +34,7 @@ public class Recoleccion : AuditableEntity
     /// <summary>Precio pagado por cajuela en esta recolección; puede variar dentro del mismo período.
     /// Los registros anteriores a este campo quedan en 0 hasta que se les asigne la tarifa.</summary>
     [Display(Name = "Precio por cajuela")]
-    [Range(0, 1000000, ErrorMessage = "El precio por cajuela no puede pasar de ₡1 000 000.")]
+    [Range(0, 1000000, ErrorMessage = "El precio por cajuela debe ser mayor a cero y no pasar de ₡1 000 000.")]
     public decimal TarifaCajuela { get; set; }
 
     /// <summary>Columna calculada en la base: Cajuelas * TarifaCajuela.</summary>
@@ -45,4 +45,10 @@ public class Recoleccion : AuditableEntity
 
     [StringLength(150)]
     public string? RegistradoPor { get; set; }
+
+    /// <summary>
+    /// Eliminación lógica: la recolección deja de contar en la app pero queda en la base
+    /// (con quién y cuándo la eliminó en ModificadoPor/FechaModificacion y en la bitácora).
+    /// </summary>
+    public bool Eliminado { get; set; }
 }

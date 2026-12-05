@@ -5,11 +5,23 @@
     var totalRecolectado = items.Sum(x => x.PesoRecolectadoKg);
     var totalSecado = items.Sum(x => x.PesoSecadoKg);
     var totalProcesado = items.Sum(x => x.PesoProcesadoKg);
-    var rendSecado = totalRecolectado > 0 ? totalSecado / totalRecolectado * 100 : 0;
-    var rendProcesado = totalRecolectado > 0 ? totalProcesado / totalRecolectado * 100 : 0;
+    var totalCajuelas = items.Sum(x => x.Cajuelas);
+    var totalFanegas = FincaNovaGestionLotes.Web.Domain.Produccion.ReferenciaIcafe.Fanegas(totalCajuelas);
+    var totalKgFanega = FincaNovaGestionLotes.Web.Domain.Produccion.ReferenciaIcafe.KgOroPorFanega(totalCajuelas, totalProcesado);
+    var nacional = FincaNovaGestionLotes.Web.Domain.Produccion.ReferenciaIcafe.KgOroPorFanegaNacional;
+    decimal? perdidaSecado = totalRecolectado > 0 && totalSecado > 0 ? (totalRecolectado - totalSecado) / totalRecolectado * 100 : null;
+    decimal? perdidaTrilla = totalSecado > 0 && totalProcesado > 0 ? (totalSecado - totalProcesado) / totalSecado * 100 : null;
     var maximo = items.Count == 0 ? 0 : items.Max(x => Math.Max(x.PesoRecolectadoKg, Math.Max(x.PesoSecadoKg, x.PesoProcesadoKg)));
     var inv = System.Globalization.CultureInfo.InvariantCulture;
     string Ancho(decimal valor) => (maximo > 0 ? valor / maximo * 100 : 0).ToString("0.##", inv) + "%";
+    string Comparacion(decimal? kgFanega)
+    {
+        if (kgFanega is null) return "";
+        var dif = kgFanega.Value - nacional;
+        return dif >= 0
+            ? $"{dif:N1} kg más que el promedio nacional ({nacional:N1})"
+            : $"{-dif:N1} kg menos que el promedio nacional ({nacional:N1})";
+    }
 }
 
 <div class="fn-v2">
@@ -17,7 +29,7 @@
     <header class="fn-v2-header fn-v2-header-split">
         <div>
             <h1 class="fn-v2-title">Rendimiento por lote</h1>
-            <p class="fn-v2-subtitle">Cuánto café queda de lo recolectado después del secado y del procesado.</p>
+            <p class="fn-v2-subtitle">Cuántos kilos de café oro (ya trillado) salen de cada fanega de café en fruta, como lo mide el ICAFE.</p>
         </div>
         <div class="fn-v2-header-actions">
             <a asp-area="Produccion" asp-controller="PesosSecado" asp-action="Crear" class="fn-v2-btn fn-v2-btn-secondary">Registrar peso de secado</a>
@@ -52,23 +64,46 @@
     }
     else
     {
-        <section class="fn-v2-kpis" aria-label="Totales">
+        <section class="fn-v2-kpis fn-v2-kpis-4" aria-label="Totales">
             <div class="fn-v2-kpi">
                 <span class="fn-v2-kpi-label">Recolectado</span>
-                <span class="fn-v2-kpi-value fn-v2-num">@totalRecolectado.ToString("N2") kg</span>
-                <span class="fn-v2-kpi-note">Peso estimado de las recolecciones</span>
+                <span class="fn-v2-kpi-value fn-v2-num">@totalCajuelas.ToString("#,##0.##") cajuelas</span>
+                <span class="fn-v2-kpi-note">@totalFanegas.ToString("N2") fanegas · @totalRecolectado.ToString("N0") kg de fruta</span>
             </div>
             <div class="fn-v2-kpi">
                 <span class="fn-v2-kpi-label">Después del secado</span>
                 <span class="fn-v2-kpi-value fn-v2-num">@totalSecado.ToString("N2") kg</span>
-                <span class="fn-v2-kpi-note">@(totalRecolectado > 0 ? rendSecado.ToString("N1") + " % de lo recolectado" : "Sin recolecciones para comparar")</span>
+                <span class="fn-v2-kpi-note">@(perdidaSecado is null ? "Sin peso de secado" : "Se perdió el " + perdidaSecado.Value.ToString("N1") + " % al secar")</span>
+            </div>
+            <div class="fn-v2-kpi">
+                <span class="fn-v2-kpi-label">Café oro (trillado)</span>
+                <span class="fn-v2-kpi-value fn-v2-num">@totalProcesado.ToString("N2") kg</span>
+                <span class="fn-v2-kpi-note">@(perdidaTrilla is null ? "Sin peso procesado" : "Se perdió el " + perdidaTrilla.Value.ToString("N1") + " % en la trilla")</span>
             </div>
             <div class="fn-v2-kpi fn-v2-kpi-main">
-                <span class="fn-v2-kpi-label">Café procesado</span>
-                <span class="fn-v2-kpi-value fn-v2-num">@totalProcesado.ToString("N2") kg</span>
-                <span class="fn-v2-kpi-note">@(totalRecolectado > 0 ? "Rendimiento final: " + rendProcesado.ToString("N1") + " %" : "Sin recolecciones para comparar")</span>
+                <span class="fn-v2-kpi-label">Rendimiento</span>
+                @if (totalKgFanega is decimal kgf)
+                {
+                    <span class="fn-v2-kpi-value fn-v2-num">@kgf.ToString("N2") kg por fanega</span>
+                    <span class="fn-v2-status @(kgf >= nacional ? "fn-v2-status-good" : "fn-v2-status-bad")">@(kgf >= nacional ? "Por encima del promedio" : "Por debajo del promedio")</span>
+                    <span class="fn-v2-kpi-note">@Comparacion(kgf)</span>
+                }
+                else
+                {
+                    <span class="fn-v2-kpi-value fn-v2-muted">—</span>
+                    <span class="fn-v2-kpi-note">Falta registrar cajuelas o café procesado</span>
+                }
             </div>
         </section>
+
+        <div class="fn-balance-explicado fn-rend-explicacion">
+            <strong>¿Cómo se calcula?</strong>
+            <ul class="fn-balance-lista">
+                <li><strong>Fanegas</strong> = cajuelas ÷ 20 (1 fanega = 20 cajuelas = 400 litros).</li>
+                <li><strong>Rendimiento</strong> = kilos de café oro ÷ fanegas. Así lo mide el ICAFE.</li>
+                <li>Se compara con el <strong>promedio nacional: @nacional.ToString("N2") kg de café oro por fanega</strong> (@FincaNovaGestionLotes.Web.Domain.Produccion.ReferenciaIcafe.FuenteReferencia). Si el lote da más, está rindiendo bien.</li>
+            </ul>
+        </div>
 
         <section class="fn-v2-section" aria-labelledby="titulo-comparativo">
             <div class="fn-v2-section-head">
@@ -76,7 +111,7 @@
                 <ul class="fn-v2-yield-legend" aria-label="Leyenda">
                     <li><span class="fn-v2-yield-key is-recolectado" aria-hidden="true"></span>Recolectado</li>
                     <li><span class="fn-v2-yield-key is-secado" aria-hidden="true"></span>Secado</li>
-                    <li><span class="fn-v2-yield-key is-procesado" aria-hidden="true"></span>Procesado</li>
+                    <li><span class="fn-v2-yield-key is-procesado" aria-hidden="true"></span>Café oro</li>
                 </ul>
             </div>
 
@@ -100,21 +135,22 @@
                                 <span class="fn-v2-yield-value fn-v2-num">@item.PesoSecadoKg.ToString("N2") kg</span>
                             </div>
                             <div class="fn-v2-yield-bar">
-                                <span class="fn-v2-yield-label">Procesado</span>
+                                <span class="fn-v2-yield-label">Café oro</span>
                                 <span class="fn-v2-yield-track" aria-hidden="true"><span class="fn-v2-yield-fill is-procesado" style="width: @Ancho(item.PesoProcesadoKg)"></span></span>
                                 <span class="fn-v2-yield-value fn-v2-num">@item.PesoProcesadoKg.ToString("N2") kg</span>
                             </div>
                         </div>
                         <div class="fn-v2-yield-pct">
-                            @if (item.PesoRecolectadoKg > 0)
+                            @if (item.KgOroPorFanega is decimal kgLote)
                             {
-                                <span class="fn-v2-yield-pct-value fn-v2-num">@item.RendimientoProcesadoPorcentaje.ToString("N1") %</span>
-                                <span class="fn-v2-meta">rendimiento final</span>
+                                <span class="fn-v2-yield-pct-value fn-v2-num">@kgLote.ToString("N1")</span>
+                                <span class="fn-v2-meta">kg de café oro por fanega</span>
+                                <span class="fn-v2-status @(kgLote >= nacional ? "fn-v2-status-good" : "fn-v2-status-bad")">@(kgLote >= nacional ? "Sobre el promedio" : "Bajo el promedio")</span>
                             }
                             else
                             {
                                 <span class="fn-v2-yield-pct-value fn-v2-muted">—</span>
-                                <span class="fn-v2-meta">sin recolección</span>
+                                <span class="fn-v2-meta">@(item.Cajuelas > 0 ? "falta el café procesado" : "sin recolección")</span>
                             }
                         </div>
                     </li>
@@ -131,11 +167,15 @@
                     <thead>
                         <tr>
                             <th scope="col">Lote</th>
-                            <th scope="col" class="fn-v2-right">Recolectado</th>
-                            <th scope="col" class="fn-v2-right">Secado</th>
-                            <th scope="col" class="fn-v2-right">Procesado</th>
-                            <th scope="col" class="fn-v2-right">Rend. secado</th>
-                            <th scope="col" class="fn-v2-right">Rend. final</th>
+                            <th scope="col" class="fn-v2-right">Cajuelas</th>
+                            <th scope="col" class="fn-v2-right">Fanegas</th>
+                            <th scope="col" class="fn-v2-right">Fruta</th>
+                            <th scope="col" class="fn-v2-right">Seco</th>
+                            <th scope="col" class="fn-v2-right">Café oro</th>
+                            <th scope="col" class="fn-v2-right">Pérdida al secar</th>
+                            <th scope="col" class="fn-v2-right">Pérdida en trilla</th>
+                            <th scope="col" class="fn-v2-right">Kg oro por fanega</th>
+                            <th scope="col" class="fn-v2-right">Contra el promedio (@nacional.ToString("N1"))</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -146,17 +186,20 @@
                                     <span class="fn-v2-strong">@item.Nombre</span>
                                     <span class="fn-v2-sub">@item.Codigo</span>
                                 </td>
+                                <td class="fn-v2-right fn-v2-num">@item.Cajuelas.ToString("#,##0.##")</td>
+                                <td class="fn-v2-right fn-v2-num">@item.Fanegas.ToString("N2")</td>
                                 <td class="fn-v2-right fn-v2-num">@item.PesoRecolectadoKg.ToString("N2") kg</td>
                                 <td class="fn-v2-right fn-v2-num">@item.PesoSecadoKg.ToString("N2") kg</td>
                                 <td class="fn-v2-right fn-v2-num">@item.PesoProcesadoKg.ToString("N2") kg</td>
-                                @if (item.PesoRecolectadoKg > 0)
+                                <td class="fn-v2-right fn-v2-num fn-v2-muted">@(item.PerdidaSecadoPorcentaje is decimal ps ? ps.ToString("N1") + " %" : "—")</td>
+                                <td class="fn-v2-right fn-v2-num fn-v2-muted">@(item.PerdidaTrillaPorcentaje is decimal pt ? pt.ToString("N1") + " %" : "—")</td>
+                                <td class="fn-v2-right fn-v2-num fn-v2-strong">@(item.KgOroPorFanega is decimal k ? k.ToString("N2") : "—")</td>
+                                @if (item.DiferenciaNacional is decimal dif)
                                 {
-                                    <td class="fn-v2-right fn-v2-num fn-v2-muted">@item.RendimientoSecadoPorcentaje.ToString("N2") %</td>
-                                    <td class="fn-v2-right fn-v2-num fn-v2-strong">@item.RendimientoProcesadoPorcentaje.ToString("N2") %</td>
+                                    <td class="fn-v2-right fn-v2-num @(dif >= 0 ? "fn-monto-ingreso" : "fn-monto-egreso")">@(dif >= 0 ? "+" : "−")@Math.Abs(dif).ToString("N2") kg</td>
                                 }
                                 else
                                 {
-                                    <td class="fn-v2-right fn-v2-muted">—</td>
                                     <td class="fn-v2-right fn-v2-muted">—</td>
                                 }
                             </tr>
