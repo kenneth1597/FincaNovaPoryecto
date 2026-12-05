@@ -101,13 +101,31 @@ public class RendimientoLoteItemViewModel
     public decimal PesoSecadoKg { get; set; }
     public decimal PesoProcesadoKg { get; set; }
 
-    public decimal RendimientoSecadoPorcentaje => PesoRecolectadoKg > 0
-        ? Math.Round((PesoSecadoKg / PesoRecolectadoKg) * 100, 2)
-        : 0;
+    /// <summary>Cajuelas de fruta recolectadas (base del cálculo del ICAFE).</summary>
+    public decimal Cajuelas { get; set; }
 
-    public decimal RendimientoProcesadoPorcentaje => PesoRecolectadoKg > 0
-        ? Math.Round((PesoProcesadoKg / PesoRecolectadoKg) * 100, 2)
-        : 0;
+    public decimal Fanegas => ReferenciaIcafe.Fanegas(Cajuelas);
+
+    /// <summary>Rendimiento ICAFE: kilos de café oro por fanega de fruta.</summary>
+    public decimal? KgOroPorFanega => ReferenciaIcafe.KgOroPorFanega(Cajuelas, PesoProcesadoKg);
+
+    /// <summary>Kilos por fanega de más (+) o de menos (−) contra el promedio nacional.</summary>
+    public decimal? DiferenciaNacional => KgOroPorFanega - ReferenciaIcafe.KgOroPorFanegaNacional;
+
+    /// <summary>Peso del café oro sobre el peso de la fruta (dato de apoyo).</summary>
+    public decimal? PorcentajeOroSobreFruta => PesoRecolectadoKg > 0 && PesoProcesadoKg > 0
+        ? Math.Round(PesoProcesadoKg / PesoRecolectadoKg * 100, 1)
+        : null;
+
+    /// <summary>Peso que se perdió al secar (pulpa, mucílago y agua), sobre la fruta.</summary>
+    public decimal? PerdidaSecadoPorcentaje => PesoRecolectadoKg > 0 && PesoSecadoKg > 0
+        ? Math.Round((PesoRecolectadoKg - PesoSecadoKg) / PesoRecolectadoKg * 100, 1)
+        : null;
+
+    /// <summary>Peso que se perdió en la trilla (cascarilla e impurezas), sobre el pergamino seco.</summary>
+    public decimal? PerdidaTrillaPorcentaje => PesoSecadoKg > 0 && PesoProcesadoKg > 0
+        ? Math.Round((PesoSecadoKg - PesoProcesadoKg) / PesoSecadoKg * 100, 1)
+        : null;
 }
 
 public class RendimientoLoteFiltroViewModel

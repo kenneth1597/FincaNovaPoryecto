@@ -23,7 +23,7 @@
         </div>
         <div class="fn-v2-header-actions">
             <a asp-action="ConsultaPeriodo" class="fn-v2-btn fn-v2-btn-secondary">Total por período</a>
-            <a asp-action="CalcularPagos" class="fn-v2-btn fn-v2-btn-secondary">Calcular pago a trabajadores</a>
+            <a asp-area="Finanzas" asp-controller="PagosTrabajadores" asp-action="Index" class="fn-v2-btn fn-v2-btn-secondary">Pago a trabajadores</a>
             <a asp-action="Crear" class="fn-v2-btn fn-v2-btn-primary">
                 <svg class="fn-v2-btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
                 Registrar recolección
@@ -31,6 +31,10 @@
         </div>
     </header>
 
+    @if (TempData["Error"] is string errorPago)
+    {
+        <p class="fn-v2-flash is-error" role="alert">@errorPago</p>
+    }
     @if (TempData["Ok"] is string ok)
     {
         <p class="fn-v2-flash" role="status">@ok</p>

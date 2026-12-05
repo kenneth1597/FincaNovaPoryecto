@@ -16,6 +16,9 @@
         AccionAuditoria.Modificar => ("Modificó", "fn-v2-status-info"),
         AccionAuditoria.Inactivar => ("Inactivó", "fn-v2-status-warn"),
         AccionAuditoria.Eliminar => ("Eliminó", "fn-v2-status-bad"),
+        AccionAuditoria.IniciarSesion => ("Inició sesión", "fn-v2-status-info"),
+        AccionAuditoria.CerrarSesion => ("Cerró sesión", "fn-v2-status-neutral"),
+        AccionAuditoria.IntentoFallido => ("Intento fallido", "fn-v2-status-warn"),
         _ => (a.ToString(), "fn-v2-status-neutral")
     };
 

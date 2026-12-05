@@ -48,14 +48,16 @@ public class BitacoraController : Controller
 
         if (desde.HasValue)
         {
+            // La bitácora guarda la hora en UTC; el filtro se escribe en días de Costa Rica.
+            var desdeUtc = desde.Value.Date.ToUniversalTime();
             query = query.Where(x =>
-                x.FechaHora >= desde.Value);
+                x.FechaHora >= desdeUtc);
         }
 
         if (hasta.HasValue)
         {
             var fechaHasta =
-                hasta.Value.Date.AddDays(1);
+                hasta.Value.Date.AddDays(1).ToUniversalTime();
 
             query = query.Where(x =>
                 x.FechaHora < fechaHasta);

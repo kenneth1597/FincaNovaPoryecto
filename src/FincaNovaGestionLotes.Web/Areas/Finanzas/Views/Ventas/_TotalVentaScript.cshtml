@@ -1,4 +1,4 @@
-<script>
+﻿<script>
     // Muestra el total (cantidad × precio unitario) mientras se escribe.
     (function () {
         const cantidad = document.getElementById('cantidad');
@@ -13,5 +13,54 @@
         cantidad.addEventListener('input', calcular);
         precio.addEventListener('input', calcular);
         calcular();
+    })();
+
+    // Punto 8: muestra cuánto café queda para vender y no deja pasar más que eso.
+    (function () {
+        const aviso = document.getElementById('disponibleVenta');
+        if (!aviso) return;
+        const cantidad = document.getElementById('cantidad');
+        const campos = ['TipoCafe', 'Unidad', 'PeriodoProductivoId', 'Fecha']
+            .map(function (n) { return document.querySelector('[name="' + n + '"]'); })
+            .filter(Boolean);
+        let disponible = null, unidad = '', errorUnidad = false;
+
+        function revisar() {
+            const valor = parseFloat(cantidad.value);
+            let mensaje = '';
+            if (errorUnidad) mensaje = aviso.textContent;
+            else if (disponible !== null && !isNaN(valor) && valor > disponible)
+                mensaje = 'No puede vender más de ' + disponible.toLocaleString('es-CR') + ' ' + unidad + '.';
+            cantidad.setCustomValidity(mensaje);
+            aviso.classList.toggle('text-danger', mensaje !== '');
+        }
+
+        async function consultar() {
+            const v = function (n) { const e = document.querySelector('[name="' + n + '"]'); return e ? e.value : ''; };
+            const q = new URLSearchParams({ tipo: v('TipoCafe'), unidad: v('Unidad'), periodoId: v('PeriodoProductivoId'),
+                                            fecha: v('Fecha'), id: aviso.dataset.id || '0' });
+            try {
+                const r = await fetch(aviso.dataset.url + '?' + q.toString(), { headers: { 'Accept': 'application/json' } });
+                if (!r.ok) return;
+                const d = await r.json();
+                disponible = d.error ? null : d.disponible;
+                unidad = d.unidad;
+                errorUnidad = d.error;
+                aviso.textContent = d.texto;
+                revisar();
+            } catch (e) { /* sin aviso: el servidor valida igual */ }
+        }
+
+        // El formulario usa novalidate: se frena el envío aquí si la cantidad pasa de lo disponible.
+        cantidad.form.addEventListener('submit', function (e) {
+            revisar();
+            if (cantidad.validationMessage) {
+                e.preventDefault();
+                cantidad.focus();
+            }
+        });
+        campos.forEach(function (c) { c.addEventListener('change', consultar); });
+        cantidad.addEventListener('input', revisar);
+        consultar();
     })();
 </script>

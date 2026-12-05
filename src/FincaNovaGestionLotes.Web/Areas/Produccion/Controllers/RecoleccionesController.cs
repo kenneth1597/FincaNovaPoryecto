@@ -102,6 +102,8 @@ public class RecoleccionesController : Controller
             return NotFound();
         }
 
+        if (await YaPagadaAsync(id.Value)) return AvisoPagada();
+
         var recoleccion = await _context.Recolecciones.FindAsync(id);
         if (recoleccion == null)
         {
@@ -121,6 +123,8 @@ public class RecoleccionesController : Controller
         {
             return NotFound();
         }
+
+        if (await YaPagadaAsync(id)) return AvisoPagada();
 
         ModelState.Remove(nameof(Recoleccion.Colaborador));
         ModelState.Remove(nameof(Recoleccion.Terreno));
@@ -181,6 +185,8 @@ public class RecoleccionesController : Controller
             return NotFound();
         }
 
+        if (await YaPagadaAsync(id.Value)) return AvisoPagada();
+
         var recoleccion = await _context.Recolecciones
             .Include(r => r.Colaborador)
             .Include(r => r.Terreno)
@@ -200,11 +206,16 @@ public class RecoleccionesController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> EliminarConfirmed(int id)
     {
+        if (await YaPagadaAsync(id)) return AvisoPagada();
+
         var recoleccion = await _context.Recolecciones.FindAsync(id);
         if (recoleccion != null)
         {
             var antes = Resumen(recoleccion);
-            _context.Recolecciones.Remove(recoleccion);
+            // Eliminación lógica: queda en la base para la auditoría.
+            recoleccion.Eliminado = true;
+            recoleccion.ModificadoPor = HttpContext.Session.GetString("UsuarioNombre");
+            recoleccion.FechaModificacion = DateTime.Now;
             await _context.SaveChangesAsync();
             await _audit.RegistrarAsync(AccionAuditoria.Eliminar, nameof(Recoleccion), id.ToString(),
                 "Eliminación de una recolección", antes);
@@ -284,60 +295,24 @@ public class RecoleccionesController : Controller
 
 
 
-    // GET: Produccion/Recolecciones/CalcularPagos
-    // Cada recolección se paga con el precio por cajuela que se anotó al registrarla.
-    public async Task<IActionResult> CalcularPagos(DateTime? fechaInicio, DateTime? fechaFin)
+    // Una recolección que ya se le pagó al trabajador no se cambia ni se borra:
+    // primero hay que anular el pago en Finanzas → Pagos a trabajadores.
+    private Task<bool> YaPagadaAsync(int id) =>
+        _context.PagoDetalles.AnyAsync(pd => pd.RecoleccionId == id);
+
+    private IActionResult AvisoPagada()
     {
-        // Sin fechas se muestra la semana en curso (de lunes a hoy).
-        var hoy = DateTime.Today;
-        var lunes = hoy.AddDays(-(((int)hoy.DayOfWeek + 6) % 7));
-        var inicio = (fechaInicio ?? lunes).Date;
-        var fin = (fechaFin ?? hoy).Date;
-        if (fin < inicio) (inicio, fin) = (fin, inicio);
-        var finExclusivo = fin.AddDays(1);
-
-        var recolecciones = await _context.Recolecciones.AsNoTracking()
-            .Where(r => r.Fecha >= inicio && r.Fecha < finExclusivo)
-            .Select(r => new
-            {
-                r.ColaboradorId,
-                Nombre = r.Colaborador.Nombre,
-                r.Cajuelas,
-                r.PesoEstimadoKg,
-                r.TarifaCajuela,
-                r.MontoPago
-            })
-            .ToListAsync();
-
-        var model = new PagoRecoleccionesViewModel
-        {
-            FechaInicio = inicio,
-            FechaFin = fin,
-            Filas = recolecciones
-                .GroupBy(r => new { r.ColaboradorId, r.Nombre })
-                .Select(g =>
-                {
-                    var conPrecio = g.Where(r => r.TarifaCajuela > 0).ToList();
-                    var cajuelasConPrecio = conPrecio.Sum(r => r.Cajuelas);
-                    var monto = conPrecio.Sum(r => r.MontoPago);
-                    return new PagoColaboradorFila
-                    {
-                        ColaboradorId = g.Key.ColaboradorId,
-                        Nombre = g.Key.Nombre,
-                        Recolecciones = g.Count(),
-                        Cajuelas = g.Sum(r => r.Cajuelas),
-                        Kilos = g.Sum(r => r.PesoEstimadoKg),
-                        Monto = monto,
-                        TarifaMinima = conPrecio.Count > 0 ? conPrecio.Min(r => r.TarifaCajuela) : 0,
-                        TarifaMaxima = conPrecio.Count > 0 ? conPrecio.Max(r => r.TarifaCajuela) : 0,
-                        TarifaPromedio = cajuelasConPrecio > 0 ? Math.Round(monto / cajuelasConPrecio, 2) : null,
-                        SinPrecio = g.Count() - conPrecio.Count
-                    };
-                })
-                .OrderBy(f => f.Nombre)
-                .ToList()
-        };
-
-        return View(model);
+        TempData["Error"] = "Esa recolección ya se le pagó al trabajador. Para cambiarla o eliminarla, primero anule el pago en Finanzas → Pagos a trabajadores.";
+        return RedirectToAction(nameof(Index));
     }
+
+    // GET: Produccion/Recolecciones/CalcularPagos
+    // El pago a trabajadores ahora está en Finanzas (recolección y labores, con registro de pagos).
+    public IActionResult CalcularPagos(DateTime? fechaInicio, DateTime? fechaFin) =>
+        RedirectToAction("Index", "PagosTrabajadores", new
+        {
+            area = "Finanzas",
+            desde = fechaInicio?.ToString("yyyy-MM-dd"),
+            hasta = fechaFin?.ToString("yyyy-MM-dd")
+        });
 }

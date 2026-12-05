@@ -1612,6 +1612,11 @@ namespace FincaNovaGestionLotes.Web.Data.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
 
+                    b.Property<bool>("Eliminado")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
                     b.Property<DateTime>("Fecha")
                         .HasColumnType("datetime2");
 

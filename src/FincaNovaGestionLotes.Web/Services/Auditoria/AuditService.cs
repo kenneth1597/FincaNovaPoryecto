@@ -1,4 +1,4 @@
-using FincaNovaGestionLotes.Web.Data;
+﻿using FincaNovaGestionLotes.Web.Data;
 using FincaNovaGestionLotes.Web.Domain;
 using FincaNovaGestionLotes.Web.Domain.Auditoria;
 
@@ -16,14 +16,16 @@ public class AuditService : IAuditService
     }
 
     public async Task RegistrarAsync(AccionAuditoria accion, string entidad, string entidadId, string descripcion,
-        string? valorAnterior = null, string? valorNuevo = null)
+        string? valorAnterior = null, string? valorNuevo = null, string? usuario = null)
     {
         var http = _httpContextAccessor.HttpContext;
         _db.AuditLogs.Add(new AuditLog
         {
+            // Se guarda en UTC; la bitácora lo muestra en hora de Costa Rica.
             FechaHora = DateTime.UtcNow,
             UsuarioId = http?.Session.GetInt32("UsuarioId"),
-            Usuario = http?.Session.GetString("UsuarioNombre")
+            Usuario = usuario
+                      ?? http?.Session.GetString("UsuarioNombre")
                       ?? http?.User?.Identity?.Name,
             DireccionIp = http?.Connection.RemoteIpAddress?.ToString(),
             Modulo = http?.GetRouteValue("area")?.ToString() ?? http?.GetRouteValue("controller")?.ToString(),

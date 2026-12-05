@@ -1,4 +1,4 @@
-namespace FincaNovaGestionLotes.Web.Domain;
+﻿namespace FincaNovaGestionLotes.Web.Domain;
 
 
 public enum TipoTerreno
@@ -61,7 +61,11 @@ public enum AccionAuditoria
     Crear = 1,
     Modificar = 2,
     Inactivar = 3,
-    Eliminar = 4
+    Eliminar = 4,
+    IniciarSesion = 5,
+    CerrarSesion = 6,
+    /// <summary>Intento de inicio de sesión con correo o contraseña incorrectos.</summary>
+    IntentoFallido = 7
 }
 
 public enum TipoMovimientoInventario

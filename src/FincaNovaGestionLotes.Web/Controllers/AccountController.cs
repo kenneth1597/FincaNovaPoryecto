@@ -12,6 +12,7 @@ using FincaNovaGestionLotes.Web.Filters;
 using FincaNovaGestionLotes.Web.Domain;
 using FincaNovaGestionLotes.Web.Services.Auditoria;
 using FincaNovaGestionLotes.Web.ViewSupport;
+using FincaNovaGestionLotes.Web.Services.Pagos;
 
 namespace FincaNovaGestionLotes.Web.Controllers;
 
@@ -20,12 +21,14 @@ public class AccountController : Controller
     private readonly AppDbContext _context;
     private readonly IEmailService _emailService;
     private readonly IAuditService _audit;
+    private readonly PagosTrabajadoresService _pagos;
 
-    public AccountController(AppDbContext context, IEmailService emailService, IAuditService audit)
+    public AccountController(AppDbContext context, IEmailService emailService, IAuditService audit, PagosTrabajadoresService pagos)
     {
         _context = context;
         _emailService = emailService;
         _audit = audit;
+        _pagos = pagos;
     }
 
     #region Login
@@ -52,6 +55,9 @@ public class AccountController : Controller
         // 1. Verificar si el usuario existe
         if (usuario == null)
         {
+            await _audit.RegistrarAsync(AccionAuditoria.IntentoFallido, nameof(Usuario), "",
+                $"Intento de inicio de sesión con un correo no registrado o inactivo: {model.Email.Trim()}",
+                usuario: model.Email.Trim());
             ModelState.AddModelError(string.Empty, "Credenciales incorrectas.");
             return View(model);
         }
@@ -68,6 +74,8 @@ public class AccountController : Controller
         {
             // Incrementar el contador de intentos fallidos
             usuario.IntentosFallidos++;
+            await _audit.RegistrarAsync(AccionAuditoria.IntentoFallido, nameof(Usuario), usuario.Id.ToString(),
+                $"Contraseña incorrecta al iniciar sesión ({usuario.IntentosFallidos} de 3)", usuario: usuario.Nombre);
 
             if (usuario.IntentosFallidos >= 3)
             {
@@ -77,7 +85,7 @@ public class AccountController : Controller
 
                 await _audit.RegistrarAsync(AccionAuditoria.Inactivar, nameof(Usuario), usuario.Id.ToString(),
                     $"Bloqueo automático de {usuario.Email} por 3 intentos fallidos de inicio de sesión",
-                    "Bloqueado: No", "Bloqueado: Sí");
+                    "Bloqueado: No", "Bloqueado: Sí", usuario: usuario.Nombre);
 
                 TempData["ErrorMessage"] = "Has superado el límite de 3 intentos fallidos. Tu cuenta ha sido bloqueada; restablece tu contraseña para recuperar el acceso.";
                 return RedirectToAction("ForgotPassword");
@@ -103,6 +111,9 @@ public class AccountController : Controller
         HttpContext.Session.SetString("UsuarioNombre", usuario.Nombre);
         HttpContext.Session.SetInt32("UsuarioId", usuario.Id);
         HttpContext.Session.SetString("UsuarioRol", usuario.Rol);
+
+        await _audit.RegistrarAsync(AccionAuditoria.IniciarSesion, nameof(Usuario), usuario.Id.ToString(),
+            $"Inicio de sesión de {usuario.Email} ({usuario.Rol})");
 
         return RedirectToAction("Index", "Home");
     }
@@ -236,8 +247,12 @@ public class AccountController : Controller
     #region Logout
     [HttpGet]
     [PermitirSinSesion]
-    public IActionResult Logout()
+    public async Task<IActionResult> Logout()
     {
+        // Se registra antes de limpiar la sesión, para saber quién salió.
+        if (HttpContext.Session.GetInt32("UsuarioId") is int id)
+            await _audit.RegistrarAsync(AccionAuditoria.CerrarSesion, nameof(Usuario), id.ToString(),
+                $"Cierre de sesión de {HttpContext.Session.GetString("UsuarioNombre")}");
         HttpContext.Session.Clear();
         return RedirectToAction("Login", "Account");
     }
@@ -268,7 +283,7 @@ public class AccountController : Controller
     #region Mi Perfil
 
     [HttpGet]
-    public async Task<IActionResult> Perfil()
+    public async Task<IActionResult> Perfil(DateTime? desde, DateTime? hasta)
     {
         // Obtener el ID del usuario desde la Sesión
         var usuarioId = HttpContext.Session.GetInt32("UsuarioId");
@@ -293,6 +308,7 @@ public class AccountController : Controller
             RolNombre = string.IsNullOrEmpty(usuario.Rol) ? "Sin Rol" : usuario.Rol
         };
 
+        model.MisRecolecciones = await MisRecoleccionesAsync(usuario.Id, desde, hasta);
         return View(model);
     }
 
@@ -341,6 +357,7 @@ public class AccountController : Controller
 
         if (!ModelState.IsValid)
         {
+            model.MisRecolecciones = await MisRecoleccionesAsync(usuario.Id, null, null);
             return View(model);
         }
 
@@ -368,6 +385,45 @@ public class AccountController : Controller
 
         TempData["SuccessMessage"] = "Tu perfil ha sido actualizado correctamente.";
         return RedirectToAction("Perfil");
+    }
+
+    /// <summary>
+    /// Si la cuenta es de un trabajador (Colaborador ligado al usuario), su historial de
+    /// cajuelas día por día; por defecto las últimas dos semanas. Null si no es trabajador.
+    /// </summary>
+    private async Task<MisRecoleccionesViewModel?> MisRecoleccionesAsync(int usuarioId, DateTime? desde, DateTime? hasta)
+    {
+        var colaboradorId = await _context.Colaboradores.AsNoTracking()
+            .Where(c => c.UsuarioId == usuarioId)
+            .Select(c => (int?)c.Id)
+            .FirstOrDefaultAsync();
+        if (colaboradorId is null) return null;
+
+        var fin = (hasta ?? DateTime.Today).Date;
+        var inicio = (desde ?? fin.AddDays(-13)).Date;
+        if (inicio > fin) (inicio, fin) = (fin, inicio);
+
+        var lineas = (await _pagos.LineasAsync(inicio, fin, colaboradorId, incluirSinPrecio: true))
+            .Where(l => l.Tipo == TipoTrabajoPago.Recoleccion)
+            .ToList();
+
+        var vm = new MisRecoleccionesViewModel
+        {
+            Desde = inicio,
+            Hasta = fin,
+            MuestraDiasVacios = (fin - inicio).TotalDays <= 62
+        };
+        var porDia = lineas.GroupBy(l => l.Fecha.Date).ToDictionary(g => g.Key, g => g.ToList());
+        if (vm.MuestraDiasVacios)
+        {
+            for (var dia = fin; dia >= inicio; dia = dia.AddDays(-1))
+                vm.Dias.Add((dia, porDia.GetValueOrDefault(dia) ?? new List<LineaPago>()));
+        }
+        else
+        {
+            vm.Dias = porDia.OrderByDescending(kv => kv.Key).Select(kv => (kv.Key, kv.Value)).ToList();
+        }
+        return vm;
     }
 
     #endregion

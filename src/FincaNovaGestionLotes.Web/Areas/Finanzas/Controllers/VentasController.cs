@@ -1,9 +1,10 @@
-using FincaNovaGestionLotes.Web.Areas.Finanzas.Models;
+﻿using FincaNovaGestionLotes.Web.Areas.Finanzas.Models;
 using FincaNovaGestionLotes.Web.Data;
 using FincaNovaGestionLotes.Web.Domain;
 using FincaNovaGestionLotes.Web.Domain.Finanzas;
 using FincaNovaGestionLotes.Web.Filters;
 using FincaNovaGestionLotes.Web.Services.Auditoria;
+using FincaNovaGestionLotes.Web.Services.Ventas;
 using FincaNovaGestionLotes.Web.ViewSupport;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -17,11 +18,13 @@ public class VentasController : Controller
 {
     private readonly AppDbContext _db;
     private readonly IAuditService _audit;
+    private readonly DisponibilidadCafeService _disponible;
 
-    public VentasController(AppDbContext db, IAuditService audit)
+    public VentasController(AppDbContext db, IAuditService audit, DisponibilidadCafeService disponible)
     {
         _db = db;
         _audit = audit;
+        _disponible = disponible;
     }
 
     private string UsuarioActual => HttpContext.Session.GetString("UsuarioNombre") ?? "Administrador";
@@ -181,12 +184,45 @@ public class VentasController : Controller
     // Reglas que no caben en las anotaciones del modelo.
     private async Task ValidarAsync(VentaFormViewModel model)
     {
+        await ValidarDisponibleAsync(model);
+
         if (model.Fecha is { } fecha && fecha.Date > DateTime.Today)
             ModelState.AddModelError(nameof(model.Fecha), "La fecha de la venta no puede ser futura.");
 
         if (model.PeriodoProductivoId is { } periodoId &&
             !await _db.PeriodosProductivos.AnyAsync(p => p.Id == periodoId))
             ModelState.AddModelError(nameof(model.PeriodoProductivoId), "El período seleccionado no existe.");
+    }
+
+    // Punto 8: no se vende más café del que se tiene (lo producido menos lo ya vendido en el período).
+    private async Task ValidarDisponibleAsync(VentaFormViewModel model)
+    {
+        if (model.Fecha is null || model.Cantidad is not { } cantidad || cantidad <= 0) return;
+
+        var d = await _disponible.CalcularAsync(model.TipoCafe, model.Unidad, model.PeriodoProductivoId, model.Fecha.Value, model.Id);
+        if (d.Error is not null)
+        {
+            ModelState.AddModelError(nameof(model.Unidad), d.Error);
+            return;
+        }
+        if (cantidad > d.Disponible)
+        {
+            ModelState.AddModelError(nameof(model.Cantidad), d.Disponible <= 0
+                ? $"No hay café para vender. {d.Resumen}"
+                : $"No puede vender más de {d.Disponible:#,##0.##} {d.Unidad}. {d.Resumen}");
+            return;
+        }
+
+        // La venta queda en el período contra el que se validó.
+        model.PeriodoProductivoId ??= d.PeriodoId;
+    }
+
+    // Lo que queda para vender, para mostrarlo en el formulario mientras se escribe.
+    [HttpGet]
+    public async Task<IActionResult> Disponible(TipoCafeVenta tipo, UnidadVentaCafe unidad, int? periodoId, DateTime? fecha, int id = 0)
+    {
+        var d = await _disponible.CalcularAsync(tipo, unidad, periodoId, fecha ?? DateTime.Today, id);
+        return Json(new { disponible = d.Disponible, unidad = d.Unidad, texto = d.Error ?? d.Resumen, error = d.Error is not null });
     }
 
     private async Task CargarPeriodosAsync(VentaFormViewModel model)

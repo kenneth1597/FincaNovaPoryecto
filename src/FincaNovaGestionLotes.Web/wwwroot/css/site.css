@@ -7501,3 +7501,138 @@ body,
     max-width: 760px;
 }
 .fn-v2 .fn-confirmar-eliminar .fn-v2-form-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 18px; }
+
+/* =========================================================
+   Cifras grandes en las tarjetas de resumen: el número se achica
+   según el ancho de la tarjeta para que nunca se cruce con la de al
+   lado (ej. ₡1,500,080,010.00 en un celular).
+   ========================================================= */
+.fn-v2-kpi {
+    min-width: 0;
+    container-type: inline-size;
+}
+
+.fn-v2-kpi-value,
+.fn-v2-kpi-main .fn-v2-kpi-value,
+.fn-v2-kpis-5 .fn-v2-kpi-main .fn-v2-kpi-value {
+    font-size: clamp(16px, 10cqi, 28px);
+    font-variant-numeric: tabular-nums;
+}
+
+@supports not (font-size: 1cqi) {
+    .fn-v2-kpi-value,
+    .fn-v2-kpi-main .fn-v2-kpi-value {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+}
+
+@media (max-width: 900px) {
+    .fn-v2-kpis:not(.fn-v2-kpis-5) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+        .fn-v2-kpis:not(.fn-v2-kpis-5) .fn-v2-kpi + .fn-v2-kpi {
+            border-left: 0;
+            border-top: 1px solid var(--v2-line);
+        }
+
+    .fn-v2-kpis:not(.fn-v2-kpis-5) .fn-v2-kpi-value {
+        font-size: clamp(16px, 9cqi, 30px);
+    }
+}
+
+/* Aviso cuando el servidor corrige un filtro de fechas */
+.fn-aviso-fechas {
+    margin: 0 0 16px;
+    padding: 12px 16px;
+    border: 1px solid #E3C77A;
+    border-left: 4px solid #B8860B;
+    border-radius: 8px;
+    background: #FFF8E1;
+    color: #5A4300;
+    font-size: 15px;
+    font-weight: 500;
+}
+
+/* Totales al pie de la tabla de movimientos: en el celular la tabla se
+   desplaza a lo ancho y el monto quedaba escondido a la derecha. Se
+   pone el monto junto a su título para que siempre se vea. */
+@media (max-width: 760px) {
+    .fn-v2 .fn-tfoot-movil tfoot tr {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 4px 12px;
+        position: sticky;
+        left: 0;
+        width: calc(100vw - 32px);
+        max-width: 100%;
+        box-sizing: border-box;
+        padding: 10px 12px;
+        border-top: 1px solid var(--v2-line);
+    }
+
+    .fn-v2 .fn-tfoot-movil tfoot th,
+    .fn-v2 .fn-tfoot-movil tfoot td {
+        display: block;
+        padding: 0 !important;
+        border: 0 !important;
+        text-align: left !important;
+    }
+
+    .fn-v2 .fn-tfoot-movil tfoot td {
+        font-size: 17px;
+        font-weight: 700;
+    }
+}
+
+/* Rendimiento por lote: cuatro tarjetas (la última es el rendimiento ICAFE) */
+.fn-v2-kpis.fn-v2-kpis-4 {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.3fr);
+}
+
+@media (max-width: 1100px) {
+    .fn-v2-kpis.fn-v2-kpis-4 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+        .fn-v2-kpis-4 .fn-v2-kpi:nth-child(3) { border-left: 0; }
+        .fn-v2-kpis-4 .fn-v2-kpi:nth-child(n+3) { border-top: 1px solid var(--v2-line); }
+}
+
+@media (max-width: 600px) {
+    .fn-v2-kpis.fn-v2-kpis-4 {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+        .fn-v2-kpis-4 .fn-v2-kpi + .fn-v2-kpi {
+            border-left: 0;
+            border-top: 1px solid var(--v2-line);
+        }
+}
+
+.fn-rend-explicacion {
+    margin: -12px 0 28px;
+}
+
+.fn-v2-yield-pct .fn-v2-status {
+    justify-self: end;
+    align-self: flex-end;
+}
+
+/* Pagos a trabajadores: una sección por trabajador con su desglose por día */
+.fn-pago-trabajador { margin-top: 1.25rem; }
+.fn-pago-check { width: 2.25rem; text-align: center; }
+.fn-pago-check input { width: 1.1rem; height: 1.1rem; cursor: pointer; }
+.fn-pago-acciones { display: flex; flex-wrap: wrap; gap: .75rem; align-items: flex-end; justify-content: flex-end; margin-top: .75rem; }
+.fn-pago-obs { flex: 1 1 260px; max-width: 420px; }
+.fn-pago-btn[disabled] { opacity: .5; cursor: not-allowed; }
+@media (max-width: 600px) {
+    .fn-pago-acciones { flex-direction: column; align-items: stretch; }
+    .fn-pago-obs { max-width: none; }
+}
+
+/* Mis recolecciones (perfil del trabajador) */
+.fn-dia-vacio td { color: var(--fn-muted, #8a8a8a); font-style: italic; }
+.fn-pago-dia-total td { font-size: .85rem; color: var(--fn-muted, #6b6b6b); background: rgba(0,0,0,.02); padding-top: .35rem; padding-bottom: .35rem; }

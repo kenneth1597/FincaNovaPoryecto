@@ -1,4 +1,4 @@
-@using Microsoft.AspNetCore.Http
+﻿@using Microsoft.AspNetCore.Http
 @inject FincaNovaGestionLotes.Web.Data.AppDbContext Db
 @{
     var usuarioNombre = Context.Session.GetString("UsuarioNombre");
@@ -56,6 +56,8 @@
             "<path d='M7 3h8l4 4v14H7z'/><path d='M15 3v4h4'/><path d='M10 12h6'/><path d='M10 16h6'/>", true),
         ("Finanzas", "Costo de producción", "Finanzas", "CostoCajuela", "Index", null,
             "<circle cx='12' cy='12' r='9'/><path d='M12 7v10'/><path d='M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .8-3 2s1.3 1.7 3 2 3 .8 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5'/>", true),
+        ("Finanzas", "Pagos a trabajadores", "Finanzas", "PagosTrabajadores", "Index", null,
+            "<circle cx='9' cy='8' r='3.5'/><path d='M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6'/><path d='M17 8h4'/><path d='M19 6v4'/><path d='M16 14h5'/>", true),
         ("Finanzas", "Gastos", "Finanzas", "Gastos", "Index", null,
             "<path d='M6 3h12v18l-3-2-3 2-3-2-3 2V3z'/><path d='M9 8h6'/><path d='M9 12h6'/>", true),
         ("Finanzas", "Ventas de café", "Finanzas", "Ventas", "Index", null,
@@ -232,6 +234,10 @@
                 }
 
                 <main class="fn-content" id="contenido" tabindex="-1">
+                    @if (ViewData["AvisoFechas"] is string avisoFechas)
+                    {
+                        <div class="fn-aviso-fechas" role="status">@avisoFechas</div>
+                    }
                     @RenderBody()
                 </main>
 
@@ -271,6 +277,7 @@
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/lib/jquery-validation/dist/jquery.validate.min.js"></script>
     <script src="~/lib/jquery-validation-unobtrusive/jquery.validate.unobtrusive.min.js"></script>
+    <script src="~/js/validacion-es.js" asp-append-version="true"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
 
     @await RenderSectionAsync("Scripts", required: false)

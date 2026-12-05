@@ -70,6 +70,121 @@
             <a asp-controller="Home" asp-action="Index" class="fn-v2-link">Cancelar</a>
         </div>
     </form>
+
+    @if (Model.MisRecolecciones is { } mr)
+    {
+        var cultura = System.Globalization.CultureInfo.GetCultureInfo("es-CR");
+        <section class="fn-v2-section" id="mis-recolecciones" aria-labelledby="titulo-mis-recolecciones">
+            <div class="fn-v2-section-head">
+                <h2 id="titulo-mis-recolecciones" class="fn-v2-section-title">Mis recolecciones</h2>
+            </div>
+            <p class="fn-v2-meta">Las cajuelas que usted recolectó, día por día, y si ya se le pagaron.</p>
+
+            <form method="get" asp-action="Perfil" asp-fragment="mis-recolecciones" class="fn-v2-toolbar" aria-label="Rango de fechas">
+                <div class="fn-v2-field">
+                    <label for="desde" class="fn-v2-label">Desde</label>
+                    <input id="desde" type="date" name="desde" class="fn-v2-control" value="@mr.Desde.ToString("yyyy-MM-dd")" />
+                </div>
+                <div class="fn-v2-field">
+                    <label for="hasta" class="fn-v2-label">Hasta</label>
+                    <input id="hasta" type="date" name="hasta" class="fn-v2-control" value="@mr.Hasta.ToString("yyyy-MM-dd")" />
+                </div>
+                <div class="fn-v2-toolbar-actions">
+                    <button type="submit" class="fn-v2-btn fn-v2-btn-primary">Ver</button>
+                </div>
+            </form>
+
+            <section class="fn-v2-kpis" aria-label="Resumen de mis recolecciones">
+                <div class="fn-v2-kpi fn-v2-kpi-main">
+                    <span class="fn-v2-kpi-label">Cajuelas</span>
+                    <span class="fn-v2-kpi-value fn-v2-num">@mr.TotalCajuelas.ToString("#,##0.##")</span>
+                    <span class="fn-v2-kpi-note">@mr.DiasTrabajados @(mr.DiasTrabajados == 1 ? "día recolectando" : "días recolectando")</span>
+                </div>
+                <div class="fn-v2-kpi">
+                    <span class="fn-v2-kpi-label">Ya pagado</span>
+                    <span class="fn-v2-kpi-value fn-v2-num">₡@mr.Pagado.ToString("N2")</span>
+                    <span class="fn-v2-kpi-note">De ₡@mr.TotalMonto.ToString("N2") en el rango</span>
+                </div>
+                <div class="fn-v2-kpi">
+                    <span class="fn-v2-kpi-label">Por pagar</span>
+                    <span class="fn-v2-kpi-value fn-v2-num">₡@mr.PorPagar.ToString("N2")</span>
+                    <span class="fn-v2-kpi-note">Pendiente de pago</span>
+                </div>
+            </section>
+
+            @if (!mr.Dias.Any())
+            {
+                <div class="fn-v2-empty">
+                    <p class="fn-v2-empty-title">No hay recolecciones en esas fechas.</p>
+                </div>
+            }
+            else
+            {
+                <div class="fn-v2-table-wrap">
+                    <table class="fn-v2-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Día</th>
+                                <th scope="col" class="fn-v2-right">Cajuelas</th>
+                                <th scope="col">Lote</th>
+                                <th scope="col" class="fn-v2-right">Precio por cajuela</th>
+                                <th scope="col" class="fn-v2-right">Monto</th>
+                                <th scope="col">Estado</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var (fecha, lineas) in mr.Dias)
+                            {
+                                var nombreDia = cultura.TextInfo.ToTitleCase(fecha.ToString("dddd", cultura));
+                                if (lineas.Count == 0)
+                                {
+                                    <tr class="fn-dia-vacio">
+                                        <td><span>@nombreDia</span> <div class="fn-v2-sub">@fecha.ToString("dd/MM/yyyy")</div></td>
+                                        <td colspan="5">No recolectó</td>
+                                    </tr>
+                                    continue;
+                                }
+                                foreach (var l in lineas)
+                                {
+                                    <tr>
+                                        <td><span class="fn-v2-strong">@nombreDia</span> <div class="fn-v2-sub">@fecha.ToString("dd/MM/yyyy")</div></td>
+                                        <td class="fn-v2-right fn-v2-num fn-v2-strong">@l.Cajuelas.ToString("#,##0.##")</td>
+                                        <td class="fn-v2-muted">@l.Lote</td>
+                                        <td class="fn-v2-right fn-v2-num fn-v2-muted">@(l.Monto > 0 ? "₡" + (l.Monto / l.Cajuelas).ToString("N0") : "Sin precio")</td>
+                                        <td class="fn-v2-right fn-v2-num">₡@l.Monto.ToString("N2")</td>
+                                        <td>
+                                            @if (l.Monto <= 0)
+                                            {
+                                                <span class="fn-v2-muted">Falta el precio</span>
+                                            }
+                                            else if (l.Pagado)
+                                            {
+                                                <span class="fn-v2-status fn-v2-status-good">Pagado @l.FechaPago?.ToString("dd/MM")</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="fn-v2-status fn-v2-status-warn">Por pagar</span>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <th scope="row">Total</th>
+                                <td class="fn-v2-right fn-v2-num">@mr.TotalCajuelas.ToString("#,##0.##")</td>
+                                <td></td>
+                                <td></td>
+                                <td class="fn-v2-right fn-v2-num">₡@mr.TotalMonto.ToString("N2")</td>
+                                <td></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            }
+        </section>
+    }
 </div>
 
 @section Scripts {

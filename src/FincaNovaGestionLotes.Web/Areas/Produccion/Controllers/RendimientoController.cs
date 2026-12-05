@@ -56,8 +56,8 @@ public class RendimientoController : Controller
 
         var recoleccionesPorLote = await recoleccionesQuery
             .GroupBy(r => r.TerrenoId)
-            .Select(g => new { TerrenoId = g.Key, Total = g.Sum(x => x.PesoEstimadoKg) })
-            .ToDictionaryAsync(x => x.TerrenoId, x => x.Total);
+            .Select(g => new { TerrenoId = g.Key, Kg = g.Sum(x => x.PesoEstimadoKg), Cajuelas = g.Sum(x => x.Cajuelas) })
+            .ToDictionaryAsync(x => x.TerrenoId, x => (x.Kg, x.Cajuelas));
 
         var secadoPorLote = await secadoQuery
             .GroupBy(s => s.TerrenoId)
@@ -81,7 +81,8 @@ public class RendimientoController : Controller
             Codigo = l.Codigo,
             Nombre = l.Nombre,
             Tipo = l.Tipo,
-            PesoRecolectadoKg = recoleccionesPorLote.GetValueOrDefault(l.Id),
+            PesoRecolectadoKg = recoleccionesPorLote.GetValueOrDefault(l.Id).Kg,
+            Cajuelas = recoleccionesPorLote.GetValueOrDefault(l.Id).Cajuelas,
             PesoSecadoKg = secadoPorLote.GetValueOrDefault(l.Id),
             PesoProcesadoKg = procesadoPorLote.GetValueOrDefault(l.Id)
         }).ToList();

@@ -1,0 +1,353 @@
+@model FincaNovaGestionLotes.Web.Areas.Finanzas.Models.PagosTrabajadoresViewModel
+@using FincaNovaGestionLotes.Web.Services.Pagos
+
+@{
+    ViewData["Title"] = "Pagos a trabajadores";
+    var cultura = System.Globalization.CultureInfo.GetCultureInfo("es-CR");
+    var desdeTxt = Model.Desde?.ToString("yyyy-MM-dd");
+    var hastaTxt = Model.Hasta?.ToString("yyyy-MM-dd");
+}
+
+@functions {
+    static string Iniciales(string? nombre) => string.Concat((nombre ?? "")
+        .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+        .Take(2)
+        .Select(p => char.ToUpper(p[0])));
+}
+
+<div class="fn-v2">
+
+    <header class="fn-v2-header">
+        <h1 class="fn-v2-title">Pagos a trabajadores</h1>
+        <p class="fn-v2-subtitle">Lo que se le debe a cada trabajador, día por día: recolección de café (por cajuela) y labores (por jornada u horas). Al registrar un pago, esos trabajos pasan a «Pagado».</p>
+    </header>
+
+    @if (TempData["SuccessMessage"] is string ok)
+    {
+        <p class="fn-v2-flash" role="status">@ok</p>
+    }
+    @if (TempData["ErrorMessage"] is string err)
+    {
+        <p class="fn-v2-flash is-error" role="alert">@err</p>
+    }
+
+    <form method="get" asp-action="Index" class="fn-v2-toolbar" aria-label="Filtros">
+        <div class="fn-v2-field">
+            <label for="desde" class="fn-v2-label">Desde</label>
+            <input id="desde" type="date" name="desde" class="fn-v2-control" value="@desdeTxt" />
+        </div>
+        <div class="fn-v2-field">
+            <label for="hasta" class="fn-v2-label">Hasta</label>
+            <input id="hasta" type="date" name="hasta" class="fn-v2-control" value="@hastaTxt" />
+        </div>
+        <div class="fn-v2-field">
+            <label for="colaboradorId" class="fn-v2-label">Trabajador</label>
+            <select id="colaboradorId" name="colaboradorId" class="fn-v2-control">
+                <option value="">Todos</option>
+                @foreach (var t in Model.Trabajadores)
+                {
+                    <option value="@t.Id" selected="@(Model.ColaboradorId == t.Id)">@t.Nombre</option>
+                }
+            </select>
+        </div>
+        <div class="fn-v2-field">
+            <label for="mostrar" class="fn-v2-label">Mostrar</label>
+            <select id="mostrar" name="mostrar" class="fn-v2-control">
+                <option value="pendientes" selected="@(Model.Mostrar == "pendientes")">Por pagar</option>
+                <option value="pagados" selected="@(Model.Mostrar == "pagados")">Pagados</option>
+                <option value="todos" selected="@(Model.Mostrar == "todos")">Todo</option>
+            </select>
+        </div>
+        <div class="fn-v2-toolbar-actions">
+            <button type="submit" class="fn-v2-btn fn-v2-btn-primary">Filtrar</button>
+            <a asp-action="Index" class="fn-v2-btn fn-v2-btn-secondary">Limpiar</a>
+        </div>
+    </form>
+
+    <p class="fn-v2-meta" role="status">
+        @if (Model.Desde is null)
+        {
+            <span>Todo el trabajo hasta el <strong>@Model.Hasta?.ToString("dd/MM/yyyy")</strong>.</span>
+        }
+        else
+        {
+            <span>Del <strong>@Model.Desde?.ToString("dd/MM/yyyy")</strong> al <strong>@Model.Hasta?.ToString("dd/MM/yyyy")</strong>.</span>
+        }
+    </p>
+
+    @if (Model.SinPrecio > 0)
+    {
+        <p class="fn-v2-flash is-error" role="alert"><span>
+            @Model.SinPrecio @(Model.SinPrecio == 1 ? "recolección no tiene" : "recolecciones no tienen") precio por cajuela y @(Model.SinPrecio == 1 ? "no aparece" : "no aparecen") aquí.
+            Asígnele el precio en <a asp-area="Produccion" asp-controller="Recolecciones" asp-action="Index">Recolecciones</a>.
+        </span></p>
+    }
+
+    <section class="fn-v2-kpis" aria-label="Resumen">
+        <div class="fn-v2-kpi fn-v2-kpi-main">
+            <span class="fn-v2-kpi-label">Por pagar</span>
+            <span class="fn-v2-kpi-value fn-v2-num">₡@Model.TotalPorPagar.ToString("N2")</span>
+            <span class="fn-v2-kpi-note">@Model.TrabajadoresConSaldo @(Model.TrabajadoresConSaldo == 1 ? "trabajador con saldo" : "trabajadores con saldo")</span>
+        </div>
+        <div class="fn-v2-kpi">
+            <span class="fn-v2-kpi-label">Pagado</span>
+            <span class="fn-v2-kpi-value fn-v2-num">₡@Model.TotalPagado.ToString("N2")</span>
+            <span class="fn-v2-kpi-note">@(Model.Mostrar == "pendientes" ? "Elija «Pagados» o «Todo» para verlo" : "Trabajos ya pagados en el rango")</span>
+        </div>
+        <div class="fn-v2-kpi">
+            <span class="fn-v2-kpi-label">Pagos registrados</span>
+            <span class="fn-v2-kpi-value fn-v2-num">@Model.Pagos.Count</span>
+            <span class="fn-v2-kpi-note">₡@Model.Pagos.Sum(p => p.MontoTotal).ToString("N2") en total</span>
+        </div>
+    </section>
+
+    @if (!Model.Grupos.Any())
+    {
+        <div class="fn-v2-empty">
+            <p class="fn-v2-empty-title">@(Model.Mostrar == "pendientes" ? "No hay nada por pagar en ese rango." : "No hay trabajos en ese rango.")</p>
+            <p class="fn-v2-empty-text">Cambie las fechas o el filtro y presione «Filtrar».</p>
+        </div>
+    }
+
+    @foreach (var g in Model.Grupos)
+    {
+        var formId = $"pago-{g.ColaboradorId}";
+        var hayPendientes = g.PorPagar > 0;
+        <section class="fn-v2-section fn-pago-trabajador" aria-labelledby="t-@g.ColaboradorId">
+            <div class="fn-v2-section-head">
+                <h2 id="t-@g.ColaboradorId" class="fn-v2-section-title">
+                    <span class="fn-v2-person">
+                        <span class="fn-v2-avatar" aria-hidden="true">@Iniciales(g.Trabajador)</span>
+                        <span>@g.Trabajador</span>
+                    </span>
+                </h2>
+                <span class="fn-v2-muted">@g.Lineas.Count @(g.Lineas.Count == 1 ? "día de trabajo" : "días de trabajo")</span>
+            </div>
+
+            <form method="post" asp-action="RegistrarPago" id="@formId" class="fn-pago-form"
+                  data-trabajador="@g.Trabajador">
+                <input type="hidden" name="colaboradorId" value="@g.ColaboradorId" />
+                <input type="hidden" name="desde" value="@desdeTxt" />
+                <input type="hidden" name="hasta" value="@hastaTxt" />
+                <input type="hidden" name="mostrar" value="@Model.Mostrar" />
+                <input type="hidden" name="filtroColaboradorId" value="@Model.ColaboradorId" />
+
+                <div class="fn-v2-table-wrap">
+                    <table class="fn-v2-table">
+                        <thead>
+                            <tr>
+                                @if (hayPendientes)
+                                {
+                                    <th scope="col" class="fn-pago-check">
+                                        <input type="checkbox" class="fn-pago-todos" checked aria-label="Marcar todos los pendientes de @g.Trabajador" />
+                                    </th>
+                                }
+                                <th scope="col">Día</th>
+                                <th scope="col">Trabajo</th>
+                                <th scope="col">Detalle</th>
+                                <th scope="col">Lote</th>
+                                <th scope="col" class="fn-v2-right">Pago del día</th>
+                                <th scope="col">Estado</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var dia in g.Lineas.GroupBy(x => x.Fecha))
+                            {
+                            foreach (var l in dia)
+                            {
+                                <tr>
+                                    @if (hayPendientes)
+                                    {
+                                        <td class="fn-pago-check">
+                                            @if (!l.Pagado)
+                                            {
+                                                <input type="checkbox" name="claves" value="@l.Clave" checked
+                                                       data-monto="@l.Monto.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                                                       aria-label="Pagar @l.Trabajo del @l.Fecha.ToString("dd/MM/yyyy")" />
+                                            }
+                                        </td>
+                                    }
+                                    <td class="fn-v2-nowrap">
+                                        <span class="fn-v2-strong">@cultura.TextInfo.ToTitleCase(l.Fecha.ToString("dddd", cultura))</span>
+                                        <div class="fn-v2-sub">@l.Fecha.ToString("dd/MM/yyyy")</div>
+                                    </td>
+                                    <td>@l.Trabajo</td>
+                                    <td class="fn-v2-muted">@l.Detalle</td>
+                                    <td class="fn-v2-muted">@l.Lote</td>
+                                    <td class="fn-v2-right fn-v2-num fn-v2-strong">₡@l.Monto.ToString("N2")</td>
+                                    <td>
+                                        @if (l.Pagado)
+                                        {
+                                            <span class="fn-v2-status fn-v2-status-good">Pagado @l.FechaPago?.ToString("dd/MM")</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="fn-v2-status fn-v2-status-warn">Por pagar</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                            if (dia.Count() > 1)
+                            {
+                                <tr class="fn-pago-dia-total">
+                                    <td colspan="@(hayPendientes ? 5 : 4)" class="fn-v2-right">Total del @dia.Key.ToString("dddd dd/MM", cultura)</td>
+                                    <td class="fn-v2-right fn-v2-num fn-v2-strong">₡@dia.Sum(x => x.Monto).ToString("N2")</td>
+                                    <td></td>
+                                </tr>
+                            }
+                            }
+                        </tbody>
+                        <tfoot>
+                            @if (g.PorPagarRecoleccion > 0)
+                            {
+                                <tr>
+                                    <th scope="row" colspan="@(hayPendientes ? 5 : 4)">Recolección por pagar (@g.Lineas.Where(l => !l.Pagado).Sum(l => l.Cajuelas).ToString("#,##0.##") cajuelas)</th>
+                                    <td class="fn-v2-right fn-v2-num">₡@g.PorPagarRecoleccion.ToString("N2")</td>
+                                    <td></td>
+                                </tr>
+                            }
+                            @if (g.PorPagarLabores > 0)
+                            {
+                                <tr>
+                                    <th scope="row" colspan="@(hayPendientes ? 5 : 4)">Labores por pagar (@g.JornadasPorPagar.ToString("#,##0.##") jornadas)</th>
+                                    <td class="fn-v2-right fn-v2-num">₡@g.PorPagarLabores.ToString("N2")</td>
+                                    <td></td>
+                                </tr>
+                            }
+                            @if (g.Pagado > 0)
+                            {
+                                <tr>
+                                    <th scope="row" colspan="@(hayPendientes ? 5 : 4)">Ya pagado</th>
+                                    <td class="fn-v2-right fn-v2-num">₡@g.Pagado.ToString("N2")</td>
+                                    <td></td>
+                                </tr>
+                            }
+                            <tr>
+                                <th scope="row" colspan="@(hayPendientes ? 5 : 4)">Total por pagar</th>
+                                <td class="fn-v2-right fn-v2-num fn-v2-strong">₡@g.PorPagar.ToString("N2")</td>
+                                <td></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+                @if (hayPendientes)
+                {
+                    <div class="fn-pago-acciones">
+                        <div class="fn-v2-field fn-pago-obs">
+                            <label for="obs-@g.ColaboradorId" class="fn-v2-label">Nota del pago (opcional)</label>
+                            <input id="obs-@g.ColaboradorId" name="observaciones" maxlength="500" class="fn-v2-control"
+                                   placeholder="Ej.: pagado en efectivo" />
+                        </div>
+                        <button type="submit" class="fn-v2-btn fn-v2-btn-primary fn-pago-btn">
+                            Registrar pago de <span class="fn-pago-total">₡@g.PorPagar.ToString("N2")</span>
+                        </button>
+                    </div>
+                }
+            </form>
+        </section>
+    }
+
+    @if (Model.Pagos.Any())
+    {
+        <section class="fn-v2-section" aria-labelledby="titulo-registrados">
+            <div class="fn-v2-section-head">
+                <h2 id="titulo-registrados" class="fn-v2-section-title">Pagos registrados</h2>
+            </div>
+            <div class="fn-v2-table-wrap">
+                <table class="fn-v2-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Fecha de pago</th>
+                            <th scope="col">Trabajador</th>
+                            <th scope="col">Trabajo pagado</th>
+                            <th scope="col" class="fn-v2-right">Monto</th>
+                            <th scope="col">Registró</th>
+                            <th scope="col"><span class="visually-hidden">Acciones</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var p in Model.Pagos)
+                        {
+                            <tr>
+                                <td class="fn-v2-nowrap">@p.FechaPago.ToString("dd/MM/yyyy")</td>
+                                <td class="fn-v2-strong">@p.Trabajador</td>
+                                <td class="fn-v2-muted">
+                                    Del @p.FechaInicio.ToString("dd/MM") al @p.FechaFin.ToString("dd/MM/yyyy")
+                                    <div class="fn-v2-sub">
+                                        @if (p.TotalCajuelas > 0) { <span>@p.TotalCajuelas.ToString("#,##0.##") cajuelas</span> }
+                                        @if (p.TotalCajuelas > 0 && p.TotalJornadas > 0) { <span> · </span> }
+                                        @if (p.TotalJornadas > 0) { <span>@p.TotalJornadas.ToString("#,##0.##") jornadas</span> }
+                                    </div>
+                                    @if (!string.IsNullOrWhiteSpace(p.Observaciones))
+                                    {
+                                        <div class="fn-v2-sub">@p.Observaciones</div>
+                                    }
+                                </td>
+                                <td class="fn-v2-right fn-v2-num fn-v2-strong">₡@p.MontoTotal.ToString("N2")</td>
+                                <td class="fn-v2-muted">@p.RegistradoPor</td>
+                                <td class="fn-v2-right">
+                                    <form method="post" asp-action="Anular" class="fn-pago-anular"
+                                          data-confirmar="¿Anular el pago de ₡@p.MontoTotal.ToString("N2") a @p.Trabajador? Sus trabajos volverán a «Por pagar».">
+                                        <input type="hidden" name="id" value="@p.Id" />
+                                        <input type="hidden" name="desde" value="@desdeTxt" />
+                                        <input type="hidden" name="hasta" value="@hastaTxt" />
+                                        <input type="hidden" name="mostrar" value="@Model.Mostrar" />
+                                        <input type="hidden" name="filtroColaboradorId" value="@Model.ColaboradorId" />
+                                        <button type="submit" class="fn-v2-btn fn-v2-btn-secondary fn-v2-btn-sm">Anular</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            var formato = new Intl.NumberFormat('es-CR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+            document.querySelectorAll('.fn-pago-form').forEach(function (form) {
+                var casillas = form.querySelectorAll('input[name="claves"]');
+                var todos = form.querySelector('.fn-pago-todos');
+                var total = form.querySelector('.fn-pago-total');
+                var boton = form.querySelector('.fn-pago-btn');
+                if (!boton) return;
+
+                function sumar() {
+                    var suma = 0, marcadas = 0;
+                    casillas.forEach(function (c) {
+                        if (c.checked) { suma += parseFloat(c.dataset.monto) || 0; marcadas++; }
+                    });
+                    total.textContent = '₡' + formato.format(suma);
+                    boton.disabled = marcadas === 0;
+                    if (todos) todos.checked = marcadas === casillas.length;
+                    return suma;
+                }
+
+                casillas.forEach(function (c) { c.addEventListener('change', sumar); });
+                if (todos) todos.addEventListener('change', function () {
+                    casillas.forEach(function (c) { c.checked = todos.checked; });
+                    sumar();
+                });
+
+                form.addEventListener('submit', function (e) {
+                    var suma = sumar();
+                    if (!confirm('¿Registrar el pago de ₡' + formato.format(suma) + ' a ' + form.dataset.trabajador + '?')) {
+                        e.preventDefault();
+                    }
+                });
+            });
+
+            document.querySelectorAll('.fn-pago-anular').forEach(function (form) {
+                form.addEventListener('submit', function (e) {
+                    if (!confirm(form.dataset.confirmar)) e.preventDefault();
+                });
+            });
+        })();
+    </script>
+}
