@@ -12,41 +12,10 @@
         <p class="fn-v2-subtitle">Registra un período productivo y asigna las fincas y lotes que participan.</p>
     </header>
 
-    <form asp-action="Crear" method="post" class="fn-v2-form">
+    <form asp-action="Crear" method="post" class="fn-v2-form" data-fechas-futuras>
         <div asp-validation-summary="ModelOnly" class="fn-v2-flash is-error" role="alert"></div>
 
-        <fieldset class="fn-v2-fieldset">
-            <legend>Datos del período</legend>
-            <div class="row g-3">
-                <div class="col-md-6">
-                    <label asp-for="Nombre" class="form-label"></label>
-                    <input asp-for="Nombre" class="form-control" placeholder="Ej. Cosecha 2026-2027" />
-                    <span asp-validation-for="Nombre" class="text-danger"></span>
-                </div>
-
-                <div class="col-md-3">
-                    <label asp-for="FechaInicio" class="form-label"></label>
-                    <input asp-for="FechaInicio" type="date" class="form-control" />
-                    <span asp-validation-for="FechaInicio" class="text-danger"></span>
-                </div>
-
-                <div class="col-md-3">
-                    <label asp-for="FechaFin" class="form-label"></label>
-                    <input asp-for="FechaFin" type="date" class="form-control" aria-describedby="ayudaFechaFin" />
-                    <span asp-validation-for="FechaFin" class="text-danger"></span>
-                </div>
-
-                <div class="col-12 mt-1">
-                    <div class="form-text mt-0" id="ayudaFechaFin">Puedes dejar vacía la fecha de fin si el período continúa abierto.</div>
-                </div>
-
-                <div class="col-12">
-                    <label asp-for="Observaciones" class="form-label"></label>
-                    <textarea asp-for="Observaciones" class="form-control" rows="2"></textarea>
-                    <span asp-validation-for="Observaciones" class="text-danger"></span>
-                </div>
-            </div>
-        </fieldset>
+        <partial name="_DatosPeriodo" model="Model" />
 
         <partial name="_TerrenosSeleccion" model="(Model.Terrenos, Model.TerrenoIds)" />
 

@@ -5,19 +5,19 @@
     <div class="row g-3">
         <div class="col-md-6">
             <label asp-for="Nombre" class="form-label"></label>
-            <input asp-for="Nombre" class="form-control" autocomplete="name" />
+            <input asp-for="Nombre" class="form-control" autocomplete="off" />
             <span asp-validation-for="Nombre" class="text-danger"></span>
         </div>
 
         <div class="col-md-3">
             <label asp-for="Identificacion" class="form-label"></label>
-            <input asp-for="Identificacion" class="form-control" placeholder="Ej. 1-2345-6789" />
+            <input asp-for="Identificacion" class="form-control" placeholder="Ej. 1-2345-6789…" autocomplete="off" spellcheck="false" />
             <span asp-validation-for="Identificacion" class="text-danger"></span>
         </div>
 
         <div class="col-md-3">
             <label asp-for="Telefono" class="form-label"></label>
-            <input asp-for="Telefono" class="form-control" placeholder="Ej. 8888-8888" autocomplete="tel" />
+            <input asp-for="Telefono" type="tel" class="form-control" placeholder="Ej. 8888-8888…" autocomplete="off" />
             <span asp-validation-for="Telefono" class="text-danger"></span>
         </div>
     </div>
@@ -28,7 +28,7 @@
     <div class="row g-3">
         <div class="col-md-6">
             <label asp-for="Cargo" class="form-label"></label>
-            <input asp-for="Cargo" class="form-control" list="cargos" placeholder="Ej. Recolector" />
+            <input asp-for="Cargo" class="form-control" list="cargos" placeholder="Ej. Recolector…" />
             <datalist id="cargos">
                 <option value="Peón agrícola" />
                 <option value="Recolector" />
@@ -40,7 +40,7 @@
 
         <div class="col-md-3">
             <label asp-for="TarifaJornada" class="form-label"></label>
-            <input asp-for="TarifaJornada" type="number" step="0.01" min="0.01" class="form-control"
+            <input asp-for="TarifaJornada" type="number" inputmode="decimal" step="0.01" min="0.01" class="form-control"
                    data-msg-min="La tarifa debe ser mayor a cero."
                    data-msg-number="Escribe la tarifa con números."
                    data-msg-step="Usa como máximo dos decimales." />

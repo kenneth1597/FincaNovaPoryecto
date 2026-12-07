@@ -35,9 +35,9 @@ public class MensajesValidacionEspanol : IValidationMetadataProvider
                 MaxLengthAttribute => "«{0}» no puede pasar de {1} caracteres.",
                 MinLengthAttribute => "«{0}» debe tener al menos {1} caracteres.",
                 RangeAttribute => "«{0}» debe estar entre {1} y {2}.",
-                EmailAddressAttribute => "Escriba un correo válido.",
-                PhoneAttribute => "Escriba un teléfono válido.",
-                UrlAttribute => "Escriba una dirección web válida.",
+                EmailAddressAttribute => "Escribe un correo válido.",
+                PhoneAttribute => "Escribe un teléfono válido.",
+                UrlAttribute => "Escribe una dirección web válida.",
                 CompareAttribute => "«{0}» no coincide con «{1}».",
                 RegularExpressionAttribute => "El formato de «{0}» no es válido.",
                 _ => "«{0}» no es válido."

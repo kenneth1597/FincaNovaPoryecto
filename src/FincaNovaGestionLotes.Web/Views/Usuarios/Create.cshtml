@@ -20,13 +20,13 @@
             <div class="row g-3">
                 <div class="col-12">
                     <label asp-for="Nombre" class="form-label">Nombre completo</label>
-                    <input asp-for="Nombre" class="form-control" autocomplete="name" />
+                    <input asp-for="Nombre" class="form-control" autocomplete="off" />
                     <span asp-validation-for="Nombre" class="text-danger"></span>
                 </div>
 
                 <div class="col-12">
                     <label asp-for="Email" class="form-label">Correo electrónico</label>
-                    <input asp-for="Email" class="form-control" autocomplete="email" placeholder="nombre@correo.com" />
+                    <input asp-for="Email" type="email" class="form-control" autocomplete="off" placeholder="nombre@correo.com" spellcheck="false" />
                     <span asp-validation-for="Email" class="text-danger"></span>
                 </div>
             </div>
@@ -37,14 +37,15 @@
             <div class="row g-3">
                 <div class="col-md-6">
                     <label asp-for="Password" class="form-label">Contraseña</label>
-                    <input asp-for="Password" type="password" class="form-control" autocomplete="new-password" />
+                    <input asp-for="Password" type="password" class="form-control" autocomplete="new-password" aria-describedby="ayudaClave" />
+                    <div class="form-text" id="ayudaClave">@FincaNovaGestionLotes.Web.Services.Seguridad.PoliticaContrasena.Ayuda</div>
                     <span asp-validation-for="Password" class="text-danger"></span>
                 </div>
 
                 <div class="col-md-6">
                     <label asp-for="Rol" class="form-label">Rol del usuario</label>
                     <select asp-for="Rol" class="form-select">
-                        @foreach (var rol in Roles.Todos)
+                        @foreach (var rol in Roles.Todos.Where(r => r != Roles.Duenio || ViewBag.PuedeManejarDuenos == true))
                         {
                             <option value="@rol">@rol</option>
                         }

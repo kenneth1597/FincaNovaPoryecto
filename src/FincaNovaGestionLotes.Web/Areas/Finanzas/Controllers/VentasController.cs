@@ -33,7 +33,8 @@ public class VentasController : Controller
     [HttpGet]
     public async Task<IActionResult> Index(VentaFiltroViewModel filtro)
     {
-        var query = _db.Ventas.AsNoTracking().AsQueryable();
+        // La lista también muestra las anuladas, marcadas; el total no las suma.
+        var query = _db.Ventas.IgnoreQueryFilters().AsNoTracking();
 
         // Con el rango al revés no se muestran datos: solo el aviso.
         var rangoInvalido = filtro.Desde.HasValue && filtro.Hasta.HasValue && filtro.Desde > filtro.Hasta;
@@ -49,7 +50,8 @@ public class VentasController : Controller
         if (filtro.Hasta.HasValue)
             query = query.Where(v => v.Fecha <= filtro.Hasta.Value.Date);
 
-        filtro.TotalVendido = await query.SumAsync(v => (decimal?)v.Total) ?? 0;
+        filtro.TotalVendido = await query.Where(v => !v.Anulado).SumAsync(v => (decimal?)v.Total) ?? 0;
+        filtro.Anuladas = await query.CountAsync(v => v.Anulado);
 
         var (resultados, paginacion) = await query
             .OrderByDescending(v => v.Fecha)
@@ -64,7 +66,11 @@ public class VentasController : Controller
                 TipoCafe = v.TipoCafe,
                 PrecioUnitario = v.PrecioUnitario,
                 Total = v.Total,
-                Periodo = v.PeriodoProductivo != null ? v.PeriodoProductivo.Nombre : null
+                Periodo = v.PeriodoProductivo != null ? v.PeriodoProductivo.Nombre : null,
+                Anulado = v.Anulado,
+                MotivoAnulacion = v.MotivoAnulacion,
+                AnuladoPor = v.AnuladoPor,
+                FechaAnulacion = v.FechaAnulacion
             })
             .PaginarAsync(filtro.Pagina);
 
@@ -85,7 +91,11 @@ public class VentasController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Crear(VentaFormViewModel model)
     {
-        await ValidarAsync(model);
+        // El café disponible se revisa y se descuenta en el mismo turno: dos ventas a la vez no pueden usar el mismo café.
+        await using var transaccion = await _db.Database.BeginTransactionAsync();
+        await _db.Database.EsperarTurnoAsync(TurnoExclusivo.Cafe);
+
+        await ValidarAsync(model, actual: null);
 
         if (!ModelState.IsValid)
         {
@@ -109,6 +119,7 @@ public class VentasController : Controller
 
         _db.Ventas.Add(venta);
         await _db.SaveChangesAsync();
+        await transaccion.CommitAsync();
 
         await _audit.RegistrarAsync(AccionAuditoria.Crear, nameof(Venta), venta.Id.ToString(),
             $"Venta de {venta.Cantidad:0.##} {venta.Unidad.ToString().ToLower()}(s) de café a {venta.Comprador}",
@@ -146,10 +157,14 @@ public class VentasController : Controller
     {
         if (id != model.Id) return NotFound();
 
+        // El café disponible se revisa y se descuenta en el mismo turno: dos ventas a la vez no pueden usar el mismo café.
+        await using var transaccion = await _db.Database.BeginTransactionAsync();
+        await _db.Database.EsperarTurnoAsync(TurnoExclusivo.Cafe);
+
         var venta = await _db.Ventas.FirstOrDefaultAsync(v => v.Id == id);
         if (venta is null) return NotFound();
 
-        await ValidarAsync(model);
+        await ValidarAsync(model, venta);
 
         if (!ModelState.IsValid)
         {
@@ -171,6 +186,7 @@ public class VentasController : Controller
         venta.FechaModificacion = DateTime.Now;
 
         await _db.SaveChangesAsync();
+        await transaccion.CommitAsync();
 
         await _audit.RegistrarAsync(AccionAuditoria.Modificar, nameof(Venta), venta.Id.ToString(),
             $"Actualización de la venta a {venta.Comprador}",
@@ -182,16 +198,53 @@ public class VentasController : Controller
     }
 
     // Reglas que no caben en las anotaciones del modelo.
-    private async Task ValidarAsync(VentaFormViewModel model)
+    private async Task ValidarAsync(VentaFormViewModel model, Venta? actual)
     {
         await ValidarDisponibleAsync(model);
 
-        if (model.Fecha is { } fecha && fecha.Date > DateTime.Today)
-            ModelState.AddModelError(nameof(model.Fecha), "La fecha de la venta no puede ser futura.");
+        if (model.PeriodoProductivoId is not { } periodoId) return;
 
-        if (model.PeriodoProductivoId is { } periodoId &&
-            !await _db.PeriodosProductivos.AnyAsync(p => p.Id == periodoId))
+        var periodo = await _db.PeriodosProductivos.AsNoTracking()
+            .Where(p => p.Id == periodoId).Select(p => new { p.Nombre, p.FechaInicio }).FirstOrDefaultAsync();
+        if (periodo is null)
             ModelState.AddModelError(nameof(model.PeriodoProductivoId), "El período seleccionado no existe.");
+        // Después de terminar sí se vende: el café se seca y se guarda.
+        else if (model.Fecha is { } fecha && fecha.Date >= Validaciones.FechaMinima && fecha.Date < periodo.FechaInicio.Date &&
+                 !(periodoId == actual?.PeriodoProductivoId && fecha.Date == actual.Fecha.Date))
+            ModelState.AddModelError(nameof(model.Fecha),
+                $"No se puede vender café de «{periodo.Nombre}» antes de que empiece ({periodo.FechaInicio:dd/MM/yyyy}).");
+    }
+
+    // Para ventas anotadas por error: no se borra, queda anulada con su motivo y el café vuelve a estar disponible.
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Anular(int id, string? motivo)
+    {
+        // La anulación y su registro en la bitácora se guardan juntos, en el mismo turno que las demás ventas.
+        await using var transaccion = await _db.Database.BeginTransactionAsync();
+        await _db.Database.EsperarTurnoAsync(TurnoExclusivo.Cafe);
+
+        var venta = await _db.Ventas.IgnoreQueryFilters().FirstOrDefaultAsync(v => v.Id == id);
+        if (venta is null) return NotFound();
+
+        motivo = motivo?.ReplaceLineEndings(" ").Trim();
+        if ((venta.Anulado ? "Esa venta ya estaba anulada." : Validaciones.ErrorMotivoAnulacion(motivo)) is { } error)
+        {
+            TempData["Error"] = error;
+            return RedirectToAction(nameof(Index));
+        }
+
+        venta.Anular(motivo!, UsuarioActual);
+        await _db.SaveChangesAsync();
+        await _audit.RegistrarAsync(AccionAuditoria.Anular, nameof(Venta), id.ToString(),
+            $"Anulación de la venta a {venta.Comprador} por ₡{venta.Total:N2}",
+            valorAnterior: $"Fecha: {venta.Fecha:dd/MM/yyyy}; Comprador: {venta.Comprador}; Cantidad: {venta.Cantidad:0.##} {venta.Unidad}; " +
+                           $"Tipo: {Ui.TipoCafeTexto(venta.TipoCafe)}; Precio: ₡{venta.PrecioUnitario:N2}; Total: ₡{venta.Total:N2}",
+            valorNuevo: $"Anulada. Motivo: {motivo}");
+        await transaccion.CommitAsync();
+
+        TempData["Ok"] = $"Se anuló la venta a {venta.Comprador} del {venta.Fecha:dd/MM/yyyy}. Ese café vuelve a quedar disponible.";
+        return RedirectToAction(nameof(Index));
     }
 
     // Punto 8: no se vende más café del que se tiene (lo producido menos lo ya vendido en el período).
@@ -209,7 +262,7 @@ public class VentasController : Controller
         {
             ModelState.AddModelError(nameof(model.Cantidad), d.Disponible <= 0
                 ? $"No hay café para vender. {d.Resumen}"
-                : $"No puede vender más de {d.Disponible:#,##0.##} {d.Unidad}. {d.Resumen}");
+                : $"No puedes vender más de {d.Disponible:#,##0.##} {d.Unidad}. {d.Resumen}");
             return;
         }
 

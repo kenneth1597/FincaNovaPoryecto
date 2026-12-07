@@ -5,7 +5,7 @@
     // Ids únicos: el ícono aparece varias veces en la misma página.
     var id = Guid.NewGuid().ToString("N")[..8];
 }
-<svg width="@size" height="@size" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Grano de café" class="fn-bean-icon">
+<svg width="@size" height="@size" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="fn-bean-icon">
     <defs>
         <radialGradient id="grano-@id" cx="38%" cy="30%" r="75%">
             <stop offset="0" stop-color="#A9744F" />

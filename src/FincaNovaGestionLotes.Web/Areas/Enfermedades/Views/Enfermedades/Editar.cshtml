@@ -49,7 +49,7 @@
 
                 <div class="col-md-3">
                     <label asp-for="FechaDeteccion" class="form-label"></label>
-                    <input asp-for="FechaDeteccion" type="date" class="form-control" />
+                    <input asp-for="FechaDeteccion" type="date" max="@DateTime.Today.ToString("yyyy-MM-dd")" data-msg-max="La fecha no puede ser futura." class="form-control" />
                     <span asp-validation-for="FechaDeteccion" class="text-danger"></span>
                 </div>
 

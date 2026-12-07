@@ -6,8 +6,10 @@
         const total = document.getElementById('totalVenta');
 
         function calcular() {
-            const valor = (parseFloat(cantidad.value) || 0) * (parseFloat(precio.value) || 0);
-            total.textContent = '₡' + valor.toLocaleString('es-CR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            // Con una cantidad o un precio que no son válidos no hay total que mostrar.
+            const c = parseFloat(cantidad.value), p = parseFloat(precio.value);
+            const valor = c > 0 && p > 0 ? c * p : 0;
+            total.textContent = '₡' + valor.toLocaleString('es-CR', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' });
         }
 
         cantidad.addEventListener('input', calcular);
@@ -30,7 +32,7 @@
             let mensaje = '';
             if (errorUnidad) mensaje = aviso.textContent;
             else if (disponible !== null && !isNaN(valor) && valor > disponible)
-                mensaje = 'No puede vender más de ' + disponible.toLocaleString('es-CR') + ' ' + unidad + '.';
+                mensaje = 'No puedes vender más de ' + disponible.toLocaleString('es-CR', { useGrouping: 'always' }) + ' ' + unidad + '.';
             cantidad.setCustomValidity(mensaje);
             aviso.classList.toggle('text-danger', mensaje !== '');
         }

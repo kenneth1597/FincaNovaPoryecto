@@ -2,7 +2,7 @@
    FincaNova · Script completo de la base de datos FincaUSER
    ---------------------------------------------------------------------
    Generado con: dotnet ef migrations script --idempotent
-   Incluye las 21 migraciones (hasta TipoCafeVenta).
+   Incluye las 24 migraciones (hasta AnulacionGastosVentas).
 
    Es idempotente: se puede ejecutar sobre una base vacía o sobre una
    FincaUSER existente; solo aplica las migraciones que falten.
@@ -3692,6 +3692,12 @@ BEGIN
 END;
 GO
 
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+GO
+
 IF NOT EXISTS (
     SELECT * FROM [__EFMigrationsHistory]
     WHERE [MigrationId] = N'20261203224118_TipoCafeVenta'
@@ -3708,6 +3714,198 @@ IF NOT EXISTS (
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N'20261203224118_TipoCafeVenta', N'8.0.11');
+END;
+GO
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261205050254_RecoleccionEliminacionLogica'
+)
+BEGIN
+    ALTER TABLE [Recolecciones] ADD [Eliminado] bit NOT NULL DEFAULT CAST(0 AS bit);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261205050254_RecoleccionEliminacionLogica'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261205050254_RecoleccionEliminacionLogica', N'8.0.11');
+END;
+GO
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261206234142_HoraRecoleccionYHumedadCafe'
+)
+BEGIN
+    ALTER TABLE [Recolecciones] ADD [Hora] time(0) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261206234142_HoraRecoleccionYHumedadCafe'
+)
+BEGIN
+    ALTER TABLE [PesosProcesado] ADD [HumedadPorcentaje] decimal(18,2) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261206234142_HoraRecoleccionYHumedadCafe'
+)
+BEGIN
+    ALTER TABLE [AlertasStock] ADD [MotivoResolucion] nvarchar(60) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261206234142_HoraRecoleccionYHumedadCafe'
+)
+BEGIN
+    EXEC(N'ALTER TABLE [PesosProcesado] ADD [PesoBaseKg] AS CAST([PesoKg] * (100 - COALESCE([HumedadPorcentaje], 11)) / 89 AS decimal(18,2)) PERSISTED');
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261206234142_HoraRecoleccionYHumedadCafe'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [UX_Recolecciones_MismaEntrega] ON [Recolecciones] ([ColaboradorId], [Fecha], [Hora], [Cajuelas]) WHERE [Eliminado] = 0 AND [Hora] IS NOT NULL');
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261206234142_HoraRecoleccionYHumedadCafe'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261206234142_HoraRecoleccionYHumedadCafe', N'8.0.11');
+END;
+GO
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207035700_AnulacionGastosVentas'
+)
+BEGIN
+    ALTER TABLE [Ventas] ADD [Anulado] bit NOT NULL DEFAULT CAST(0 AS bit);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207035700_AnulacionGastosVentas'
+)
+BEGIN
+    ALTER TABLE [Ventas] ADD [AnuladoPor] nvarchar(150) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207035700_AnulacionGastosVentas'
+)
+BEGIN
+    ALTER TABLE [Ventas] ADD [FechaAnulacion] datetime2 NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207035700_AnulacionGastosVentas'
+)
+BEGIN
+    ALTER TABLE [Ventas] ADD [MotivoAnulacion] nvarchar(500) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207035700_AnulacionGastosVentas'
+)
+BEGIN
+    ALTER TABLE [Gastos] ADD [Anulado] bit NOT NULL DEFAULT CAST(0 AS bit);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207035700_AnulacionGastosVentas'
+)
+BEGIN
+    ALTER TABLE [Gastos] ADD [AnuladoPor] nvarchar(150) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207035700_AnulacionGastosVentas'
+)
+BEGIN
+    ALTER TABLE [Gastos] ADD [FechaAnulacion] datetime2 NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207035700_AnulacionGastosVentas'
+)
+BEGIN
+    ALTER TABLE [Gastos] ADD [MotivoAnulacion] nvarchar(500) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207035700_AnulacionGastosVentas'
+)
+BEGIN
+    EXEC(N'ALTER TABLE [Ventas] ADD CONSTRAINT [CK_Ventas_Anulacion] CHECK ([Anulado] = 0 OR ([MotivoAnulacion] IS NOT NULL AND [MotivoAnulacion] <> ''''))');
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207035700_AnulacionGastosVentas'
+)
+BEGIN
+    EXEC(N'ALTER TABLE [Gastos] ADD CONSTRAINT [CK_Gastos_Anulacion] CHECK ([Anulado] = 0 OR ([MotivoAnulacion] IS NOT NULL AND [MotivoAnulacion] <> ''''))');
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207035700_AnulacionGastosVentas'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261207035700_AnulacionGastosVentas', N'8.0.11');
 END;
 GO
 

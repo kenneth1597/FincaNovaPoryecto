@@ -125,7 +125,7 @@ public class ColaboradorFormViewModel
     [Display(Name = "Cargo")]
     public string Cargo { get; set; } = string.Empty;
 
-    [Range(0.01, 10000000, ErrorMessage = "La tarifa por jornada debe ser mayor a cero.")]
+    [Range(0.01, 10000000, ErrorMessage = "La tarifa por jornada debe ser mayor a cero y como máximo ₡10 000 000.")]
     [Display(Name = "Tarifa por jornada (₡)")]
     public decimal TarifaJornada { get; set; }
 

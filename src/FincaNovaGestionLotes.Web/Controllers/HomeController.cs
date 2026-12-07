@@ -17,9 +17,11 @@ public class HomeController : Controller
 
     private readonly AppDbContext _db;
     private readonly CostoProduccionService _costos;
+    private readonly MovimientosFinancierosService _movimientos;
 
-    public HomeController(AppDbContext db, CostoProduccionService costos)
+    public HomeController(AppDbContext db, CostoProduccionService costos, MovimientosFinancierosService movimientos)
     {
+        _movimientos = movimientos;
         _db = db;
         _costos = costos;
     }
@@ -33,13 +35,15 @@ public class HomeController : Controller
 
         var model = new InicioViewModel();
 
+        // La cosecha en curso; si no hay, la última que empezó; y si ninguna ha empezado, la próxima.
+        var hoy = DateTime.Today;
         var periodo = await _db.PeriodosProductivos.AsNoTracking()
-                          .Where(p => !p.Cerrado)
-                          .OrderByDescending(p => p.FechaInicio)
-                          .FirstOrDefaultAsync()
-                      ?? await _db.PeriodosProductivos.AsNoTracking()
-                          .OrderByDescending(p => p.FechaInicio)
-                          .FirstOrDefaultAsync();
+            .OrderBy(p => p.FechaInicio > hoy)
+            .ThenBy(p => p.FechaInicio > hoy ? p.FechaInicio : DateTime.MinValue)
+            .ThenBy(p => p.Cerrado)
+            .ThenBy(p => p.FechaFin != null && p.FechaFin < hoy)
+            .ThenByDescending(p => p.FechaInicio)
+            .FirstOrDefaultAsync();
 
         if (periodo is not null)
         {
@@ -63,13 +67,10 @@ public class HomeController : Controller
             model.Cajuelas = recolecciones.Sum(r => r.Cajuelas);
             model.PesoKg = recolecciones.Sum(r => r.PesoEstimadoKg);
 
-            model.Ingresos = await _db.Ventas.AsNoTracking()
-                .Where(v => v.PeriodoProductivoId == periodo.Id)
-                .SumAsync(v => (decimal?)v.Total) ?? 0;
-
-            model.Gastos = await _db.Gastos.AsNoTracking()
-                .Where(g => g.PeriodoProductivoId == periodo.Id)
-                .SumAsync(g => (decimal?)g.Monto) ?? 0;
+            // Las mismas cuentas de Control financiero.
+            var movimientos = await _movimientos.ObtenerAsync(null, null, periodo.Id);
+            model.Ingresos = movimientos.Where(m => m.EsIngreso).Sum(m => m.Monto);
+            model.Egresos = movimientos.Where(m => !m.EsIngreso).Sum(m => m.Monto);
 
             model.CostoPorCajuela = (await _costos.GenerarAsync(periodo.Id, null)).FirstOrDefault()?.CostoPorCajuela;
 
@@ -96,7 +97,7 @@ public class HomeController : Controller
             if ((finCalendario - inicioCalendario).Days / 7 + 1 > SemanasDelCalendario)
                 inicioCalendario = finCalendario.AddDays(1 - 7 * SemanasDelCalendario);
 
-            model.Dias = Enumerable.Range(0, (finCalendario - inicioCalendario).Days + 1)
+            model.Dias = Enumerable.Range(0, Math.Max(0, (finCalendario - inicioCalendario).Days + 1))
                 .Select(d => inicioCalendario.AddDays(d))
                 .Select(f => new DiaCajuelasViewModel
                 {
@@ -156,9 +157,13 @@ public class HomeController : Controller
     }
 
     [PermitirSinSesion]
+    [IgnoreAntiforgeryToken]
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
-    public IActionResult Error()
+    public IActionResult Error(int? codigo)
     {
+        if (codigo == StatusCodes.Status404NotFound)
+            return View("NoEncontrada");
+
         return View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
     }
 }

@@ -508,6 +508,15 @@ namespace FincaNovaGestionLotes.Web.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<bool>("Anulado")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<string>("AnuladoPor")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
                     b.Property<int>("CategoriaGastoId")
                         .HasColumnType("int");
 
@@ -523,6 +532,9 @@ namespace FincaNovaGestionLotes.Web.Data.Migrations
                     b.Property<DateTime>("Fecha")
                         .HasColumnType("datetime2");
 
+                    b.Property<DateTime?>("FechaAnulacion")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime>("FechaCreacion")
                         .HasColumnType("datetime2");
 
@@ -536,6 +548,10 @@ namespace FincaNovaGestionLotes.Web.Data.Migrations
                     b.Property<decimal>("Monto")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("MotivoAnulacion")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
 
                     b.Property<int?>("PeriodoProductivoId")
                         .HasColumnType("int");
@@ -563,6 +579,8 @@ namespace FincaNovaGestionLotes.Web.Data.Migrations
 
                     b.ToTable("Gastos", t =>
                         {
+                            t.HasCheckConstraint("CK_Gastos_Anulacion", "[Anulado] = 0 OR ([MotivoAnulacion] IS NOT NULL AND [MotivoAnulacion] <> '')");
+
                             t.HasCheckConstraint("CK_Gastos_Monto", "[Monto] > 0");
                         });
                 });
@@ -574,6 +592,15 @@ namespace FincaNovaGestionLotes.Web.Data.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Anulado")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<string>("AnuladoPor")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
 
                     b.Property<decimal>("Cantidad")
                         .HasPrecision(18, 2)
@@ -591,6 +618,9 @@ namespace FincaNovaGestionLotes.Web.Data.Migrations
                     b.Property<DateTime>("Fecha")
                         .HasColumnType("datetime2");
 
+                    b.Property<DateTime?>("FechaAnulacion")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime>("FechaCreacion")
                         .HasColumnType("datetime2");
 
@@ -600,6 +630,10 @@ namespace FincaNovaGestionLotes.Web.Data.Migrations
                     b.Property<string>("ModificadoPor")
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("MotivoAnulacion")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
 
                     b.Property<string>("Observaciones")
                         .HasMaxLength(500)
@@ -636,6 +670,8 @@ namespace FincaNovaGestionLotes.Web.Data.Migrations
 
                     b.ToTable("Ventas", t =>
                         {
+                            t.HasCheckConstraint("CK_Ventas_Anulacion", "[Anulado] = 0 OR ([MotivoAnulacion] IS NOT NULL AND [MotivoAnulacion] <> '')");
+
                             t.HasCheckConstraint("CK_Ventas_Cantidad", "[Cantidad] > 0");
 
                             t.HasCheckConstraint("CK_Ventas_PrecioUnitario", "[PrecioUnitario] > 0");
@@ -675,6 +711,10 @@ namespace FincaNovaGestionLotes.Web.Data.Migrations
                     b.Property<string>("ModificadoPor")
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("MotivoResolucion")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
 
                     b.Property<decimal>("StockAlMomento")
                         .HasPrecision(18, 2)
@@ -1504,6 +1544,10 @@ namespace FincaNovaGestionLotes.Web.Data.Migrations
                     b.Property<DateTime?>("FechaModificacion")
                         .HasColumnType("datetime2");
 
+                    b.Property<decimal?>("HumedadPorcentaje")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<string>("ModificadoPor")
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
@@ -1514,6 +1558,12 @@ namespace FincaNovaGestionLotes.Web.Data.Migrations
 
                     b.Property<int>("PeriodoProductivoId")
                         .HasColumnType("int");
+
+                    b.Property<decimal>("PesoBaseKg")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasComputedColumnSql("CAST([PesoKg] * (100 - COALESCE([HumedadPorcentaje], 11)) / 89 AS decimal(18,2))", true);
 
                     b.Property<decimal>("PesoKg")
                         .HasPrecision(18, 2)
@@ -1626,6 +1676,9 @@ namespace FincaNovaGestionLotes.Web.Data.Migrations
                     b.Property<DateTime?>("FechaModificacion")
                         .HasColumnType("datetime2");
 
+                    b.Property<TimeOnly?>("Hora")
+                        .HasColumnType("time(0)");
+
                     b.Property<decimal>("KgPorCajuela")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
@@ -1673,6 +1726,11 @@ namespace FincaNovaGestionLotes.Web.Data.Migrations
                     b.HasIndex("PeriodoProductivoId", "TerrenoId");
 
                     b.HasIndex("TerrenoId", "Fecha");
+
+                    b.HasIndex("ColaboradorId", "Fecha", "Hora", "Cajuelas")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Recolecciones_MismaEntrega")
+                        .HasFilter("[Eliminado] = 0 AND [Hora] IS NOT NULL");
 
                     b.ToTable("Recolecciones", null, t =>
                         {

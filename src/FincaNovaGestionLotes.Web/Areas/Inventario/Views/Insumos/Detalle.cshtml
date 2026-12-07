@@ -26,6 +26,7 @@
                 <a asp-action="Editar" asp-route-id="@Model.Id" class="fn-v2-btn fn-v2-btn-secondary">Editar</a>
                 @if (Model.Activo)
                 {
+                    <a asp-action="Ajustar" asp-route-id="@Model.Id" class="fn-v2-btn fn-v2-btn-secondary">Ajustar existencias</a>
                     <a asp-action="Ingreso" asp-route-insumoId="@Model.Id" class="fn-v2-btn fn-v2-btn-primary">Registrar ingreso</a>
                     <a asp-action="Eliminar" asp-route-id="@Model.Id" class="fn-v2-btn fn-v2-btn-danger">Eliminar</a>
                 }
@@ -44,10 +45,18 @@
         <p class="fn-v2-flash" role="status">@ok</p>
     }
 
+    @if (Model.Activo && Model.Vencimiento is { Vencido: true } vencido)
+    {
+        <p class="fn-v2-note fn-v2-note-bad fn-v2-labor-aviso" role="alert">
+            <strong>Hay producto vencido:</strong>
+            @Ui.CantidadConUnidad(vencido.CantidadVencida, Model.Unidad), desde el @vencido.Fecha.ToString("dd/MM/yyyy"). Si lo desechas, anótalo en «Ajustar existencias».
+        </p>
+    }
+
     @if (Model.BajoMinimo)
     {
         <p class="fn-v2-note fn-v2-note-bad fn-v2-labor-aviso" role="alert">
-            <strong>Existencias por debajo del mínimo.</strong>
+            <strong>@(Model.StockActual == Model.StockMinimo ? "Las existencias llegaron al mínimo." : "Existencias por debajo del mínimo.")</strong>
             Quedan @Ui.CantidadConUnidad(Model.StockActual, Model.Unidad); el mínimo es @Ui.CantidadConUnidad(Model.StockMinimo, Model.Unidad).
         </p>
     }
@@ -58,7 +67,7 @@
             <span class="fn-v2-kpi-value fn-v2-num @(Model.BajoMinimo ? "fn-v2-kpi-bad" : "")">@Ui.CantidadConUnidad(Model.StockActual, Model.Unidad)</span>
             @if (Model.BajoMinimo)
             {
-                <span class="fn-v2-kpi-note">Por debajo del mínimo</span>
+                <span class="fn-v2-kpi-note">@(Model.StockActual == Model.StockMinimo ? "En el mínimo" : "Por debajo del mínimo")</span>
             }
         </div>
         <div class="fn-v2-kpi">

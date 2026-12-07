@@ -16,6 +16,7 @@ namespace FincaNovaGestionLotes.Web.Areas.Inventario.Controllers;
 public class InsumosController : Controller
 {
     private const string MensajeVencimiento = "Para insumos químicos es obligatorio registrar la fecha de caducidad";
+    private const string PrefijoAjuste = "Ajuste: ";
 
     private readonly AppDbContext _db;
     private readonly IAuditService _audit;
@@ -39,7 +40,8 @@ public class InsumosController : Controller
         if (!string.IsNullOrWhiteSpace(filtro.Q))
         {
             var texto = filtro.Q.Trim();
-            query = query.Where(i => i.Nombre.Contains(texto) || i.CategoriaInsumo.Nombre.Contains(texto));
+            query = query.Where(i => EF.Functions.Collate(i.Nombre, Validaciones.SinTildes).Contains(texto) ||
+                                     EF.Functions.Collate(i.CategoriaInsumo.Nombre, Validaciones.SinTildes).Contains(texto));
         }
 
         if (filtro.CategoriaId.HasValue)
@@ -55,7 +57,6 @@ public class InsumosController : Controller
         if (filtro.SoloBajoMinimo)
             query = query.Where(i => i.Activo && i.StockMinimo > 0 && i.StockActual <= i.StockMinimo);
 
-        var hoy = DateTime.Today;
         var (resultados, paginacion) = await query
             // Los que están bajo el mínimo primero, para que se vean de inmediato.
             .OrderByDescending(i => i.Activo && i.StockMinimo > 0 && i.StockActual <= i.StockMinimo)
@@ -68,12 +69,13 @@ public class InsumosController : Controller
                 Unidad = i.UnidadMedida.Nombre,
                 StockActual = i.StockActual,
                 StockMinimo = i.StockMinimo,
-                Activo = i.Activo,
-                ProximoVencimiento = i.Movimientos
-                    .Where(m => m.Tipo == TipoMovimientoInventario.Entrada && m.FechaVencimiento >= hoy)
-                    .Min(m => m.FechaVencimiento)
+                Activo = i.Activo
             })
             .PaginarAsync(filtro.Pagina);
+
+        var vencimientos = await _inventario.VencimientosAsync();
+        foreach (var i in resultados)
+            i.Vencimiento = vencimientos.GetValueOrDefault(i.Id);
 
         filtro.Resultados = resultados;
         filtro.Paginacion = paginacion;
@@ -123,6 +125,8 @@ public class InsumosController : Controller
                     ? "Tratamiento de " + m.ProductoTratamiento.TratamientoEnfermedad.Enfermedad.Nombre
                     : m.LaborInsumo != null
                         ? "Labor en " + m.LaborInsumo.Labor.Terreno.Codigo
+                        : m.Observaciones != null && m.Observaciones.StartsWith(PrefijoAjuste) ? "Conteo físico"
+                        : m.Observaciones != null && m.Observaciones.StartsWith("Devolución") ? "Devolución"
                         : m.Tipo == TipoMovimientoInventario.Entrada ? "Ingreso al inventario" : null,
                 Observaciones = m.Observaciones,
                 RegistradoPor = m.RegistradoPor
@@ -132,6 +136,7 @@ public class InsumosController : Controller
         vm.Movimientos = movimientos;
         vm.Paginacion = paginacion;
         vm.EsAdmin = EsAdmin;
+        vm.Vencimiento = (await _inventario.VencimientosAsync()).GetValueOrDefault(id);
         return View(vm);
     }
 
@@ -162,19 +167,20 @@ public class InsumosController : Controller
             var nombre = model.Nombre?.Trim();
             if (string.IsNullOrEmpty(nombre))
                 ModelState.AddModelError(nameof(model.Nombre), "El nombre del insumo es obligatorio.");
-            else if (await _db.Insumos.AnyAsync(i => i.Nombre == nombre))
-                ModelState.AddModelError(nameof(model.Nombre),
-                    "Ya existe un insumo con ese nombre. Selecciónelo en «Insumo existente».");
+            else if (await RepetidoAsync(nombre) is { } repetido)
+                ModelState.AddModelError(nameof(model.Nombre), repetido.Activo
+                    ? $"Ya existe «{repetido.Nombre}». Selecciónalo en «Insumo existente»."
+                    : $"«{repetido.Nombre}» está entre los insumos eliminados. Devuélvelo a la lista y registra ahí el ingreso.");
 
             var categoria = model.CategoriaInsumoId is { } catId
                 ? await _db.CategoriasInsumo.FirstOrDefaultAsync(c => c.Id == catId && c.Activo)
                 : null;
             if (categoria is null)
-                ModelState.AddModelError(nameof(model.CategoriaInsumoId), "Seleccione el tipo de insumo.");
+                ModelState.AddModelError(nameof(model.CategoriaInsumoId), "Selecciona el tipo de insumo.");
 
             if (model.UnidadMedidaId is not { } unidadId ||
                 !await _db.UnidadesMedida.AnyAsync(u => u.Id == unidadId && u.Activo))
-                ModelState.AddModelError(nameof(model.UnidadMedidaId), "Seleccione la unidad de medida.");
+                ModelState.AddModelError(nameof(model.UnidadMedidaId), "Selecciona la unidad de medida.");
 
             requiereVencimiento = categoria?.RequiereVencimiento ?? false;
 
@@ -197,21 +203,18 @@ public class InsumosController : Controller
                 ? await _db.Insumos.Include(i => i.CategoriaInsumo).FirstOrDefaultAsync(i => i.Id == id && i.Activo)
                 : null;
             if (insumo is null)
-                ModelState.AddModelError(nameof(model.InsumoId), "Seleccione el insumo que ingresa.");
+                ModelState.AddModelError(nameof(model.InsumoId), "Selecciona el insumo que ingresa.");
 
             requiereVencimiento = insumo?.CategoriaInsumo.RequiereVencimiento ?? false;
         }
 
         // HU-22 esc. 2: los químicos no se guardan sin fecha de caducidad.
         if (requiereVencimiento && model.FechaVencimiento is null)
-            ModelState.AddModelError(string.Empty, MensajeVencimiento);
+            ModelState.AddModelError(nameof(model.FechaVencimiento), MensajeVencimiento);
 
         if (model.FechaVencimiento is { } vence && model.Fecha is { } ingreso && vence.Date < ingreso.Date)
             ModelState.AddModelError(nameof(model.FechaVencimiento),
                 "La fecha de vencimiento no puede ser anterior a la fecha de ingreso.");
-
-        if (model.Fecha is { } fecha && fecha.Date > DateTime.Today)
-            ModelState.AddModelError(nameof(model.Fecha), "La fecha de ingreso no puede ser futura.");
 
         if (!ModelState.IsValid)
         {
@@ -278,19 +281,20 @@ public class InsumosController : Controller
         var insumo = await _db.Insumos.FirstOrDefaultAsync(i => i.Id == model.Id);
         if (insumo is null) return NotFound();
 
-        var nombre = model.Nombre.Trim();
-        if (await _db.Insumos.AnyAsync(i => i.Nombre == nombre && i.Id != model.Id))
-            ModelState.AddModelError(nameof(model.Nombre), "Ya existe otro insumo con ese nombre.");
+        var nombre = model.Nombre?.Trim() ?? string.Empty;
+        if (nombre.Length > 0 && await RepetidoAsync(nombre, model.Id) is { } repetido)
+            ModelState.AddModelError(nameof(model.Nombre),
+                $"Ya existe otro insumo con ese nombre: «{repetido.Nombre}»{(repetido.Activo ? "" : " (eliminado)")}.");
 
         if (model.CategoriaInsumoId is { } catId && !await _db.CategoriasInsumo.AnyAsync(c => c.Id == catId))
-            ModelState.AddModelError(nameof(model.CategoriaInsumoId), "Seleccione el tipo de insumo.");
+            ModelState.AddModelError(nameof(model.CategoriaInsumoId), "Selecciona el tipo de insumo.");
 
         var tieneMovimientos = await _db.MovimientosInventario.AnyAsync(m => m.InsumoId == insumo.Id);
         if (tieneMovimientos && model.UnidadMedidaId != insumo.UnidadMedidaId)
             ModelState.AddModelError(nameof(model.UnidadMedidaId),
                 "No se puede cambiar la unidad de un insumo que ya tiene movimientos.");
         else if (model.UnidadMedidaId is { } uniId && !await _db.UnidadesMedida.AnyAsync(u => u.Id == uniId))
-            ModelState.AddModelError(nameof(model.UnidadMedidaId), "Seleccione la unidad de medida.");
+            ModelState.AddModelError(nameof(model.UnidadMedidaId), "Selecciona la unidad de medida.");
 
         if (!ModelState.IsValid)
         {
@@ -327,6 +331,69 @@ public class InsumosController : Controller
 
         TempData["Ok"] = $"Insumo «{insumo.Nombre}» actualizado.";
         return RedirectToAction(nameof(Detalle), new { id = insumo.Id });
+    }
+
+    private Task<Insumo?> RepetidoAsync(string nombre, int exceptoId = 0) =>
+        _db.Insumos.AsNoTracking().FirstOrDefaultAsync(i =>
+            i.Id != exceptoId && EF.Functions.Collate(i.Nombre, Validaciones.SinTildes) == nombre);
+
+    // Corrige las existencias cuando el conteo físico no coincide (derrame, pérdida, error al anotar).
+    [HttpGet]
+    [RequiereRol(Roles.Administrador, Roles.Duenio)]
+    public async Task<IActionResult> Ajustar(int id)
+    {
+        var insumo = await _db.Insumos.AsNoTracking().Include(i => i.UnidadMedida).FirstOrDefaultAsync(i => i.Id == id && i.Activo);
+        if (insumo is null) return NotFound();
+        return View(DatosDe(insumo, new AjusteFormViewModel()));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [RequiereRol(Roles.Administrador, Roles.Duenio)]
+    public async Task<IActionResult> Ajustar(int id, AjusteFormViewModel model)
+    {
+        var insumo = await _db.Insumos.Include(i => i.UnidadMedida).FirstOrDefaultAsync(i => i.Id == id && i.Activo);
+        if (insumo is null) return NotFound();
+
+        var antes = insumo.StockActual;
+        var diferencia = Math.Round(model.CantidadReal ?? antes, 2) - antes;
+        if (model.CantidadReal is not null && diferencia == 0)
+            ModelState.AddModelError(nameof(model.CantidadReal), "Es la misma cantidad que ya tiene el sistema: no hay nada que ajustar.");
+
+        if (!ModelState.IsValid)
+            return View(DatosDe(insumo, model));
+
+        var motivo = PrefijoAjuste + model.Motivo!.Trim();
+        if (diferencia > 0)
+            await _inventario.RegistrarEntradaAsync(insumo, diferencia, DateTime.Today, null, motivo);
+        else
+            await _inventario.RegistrarSalidaAsync(insumo, -diferencia, DateTime.Today, motivo);
+
+        try
+        {
+            await _db.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            TempData["Error"] = InventarioService.MensajeConcurrencia;
+            return RedirectToAction(nameof(Ajustar), new { id });
+        }
+
+        await _audit.RegistrarAsync(AccionAuditoria.Modificar, nameof(Insumo), id.ToString(),
+            $"Ajuste de existencias de {insumo.Nombre}: {model.Motivo.Trim()}",
+            valorAnterior: antes.ToString("0.##"), valorNuevo: insumo.StockActual.ToString("0.##"));
+
+        TempData["Ok"] = $"Existencias ajustadas: de {antes:0.##} a {Ui.CantidadConUnidad(insumo.StockActual, insumo.UnidadMedida.Nombre)}.";
+        return RedirectToAction(nameof(Detalle), new { id });
+    }
+
+    private static AjusteFormViewModel DatosDe(Insumo insumo, AjusteFormViewModel model)
+    {
+        model.Id = insumo.Id;
+        model.NombreInsumo = insumo.Nombre;
+        model.Unidad = insumo.UnidadMedida.Nombre;
+        model.StockActual = insumo.StockActual;
+        return model;
     }
 
     // Eliminar un insumo que ya no se va a usar.
@@ -439,7 +506,8 @@ public class InsumosController : Controller
                     StockActual = a.Activa ? a.Insumo.StockActual : a.StockAlMomento,
                     StockMinimo = a.StockMinimo,
                     FechaAlerta = a.FechaAlerta,
-                    FechaResolucion = a.FechaResolucion
+                    FechaResolucion = a.FechaResolucion,
+                    Motivo = a.MotivoResolucion ?? "Reabastecido"
                 }
             });
 

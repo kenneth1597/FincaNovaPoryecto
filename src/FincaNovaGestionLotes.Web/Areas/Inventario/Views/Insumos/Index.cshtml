@@ -45,7 +45,7 @@
         <div class="fn-v2-field fn-v2-field-wide">
             <label class="fn-v2-label" for="buscarInsumo">Buscar</label>
             <input type="search" id="buscarInsumo" name="Q" value="@Model.Q" class="fn-v2-control"
-                   placeholder="Escribe parte del nombre, ej. Phon" autocomplete="off" />
+                   placeholder="Escribe parte del nombre, ej. Phon…" autocomplete="off" />
         </div>
         <div class="fn-v2-field">
             <label class="fn-v2-label" for="filtroCategoria">Tipo</label>
@@ -71,6 +71,9 @@
         </label>
     </form>
 
+    <p id="avisoInsumos" class="visually-hidden" role="status"></p>
+    <p id="errorInsumos" class="fn-v2-flash is-error" role="alert" hidden></p>
+
     <div id="resultadosInsumos">
         <section class="fn-v2-section" aria-labelledby="titulo-existencias">
             <div class="fn-v2-section-head">
@@ -94,15 +97,14 @@
             else
             {
                 <div class="fn-v2-table-wrap">
-                    <table class="fn-v2-table">
+                    <table class="fn-v2-table fn-v2-table-compacta">
                         <thead>
                             <tr>
                                 <th scope="col">Insumo</th>
                                 <th scope="col">Tipo</th>
                                 <th scope="col" class="fn-v2-right">Existencias</th>
                                 <th scope="col">Nivel</th>
-                                <th scope="col" class="fn-v2-right">Mínimo</th>
-                                <th scope="col">Próximo vencimiento</th>
+                                <th scope="col">Vence</th>
                                 <th scope="col">Estado</th>
                                 <th scope="col"><span class="visually-hidden">Acciones</span></th>
                             </tr>
@@ -118,11 +120,14 @@
                                         <a asp-action="Detalle" asp-route-id="@i.Id" class="fn-v2-name-link">@i.Nombre</a>
                                         @if (i.BajoMinimo)
                                         {
-                                            <span class="fn-v2-sub fn-v2-alert-text" title="El stock está en el mínimo o por debajo">Alerta: stock por debajo del mínimo crítico</span>
+                                            <span class="fn-v2-sub fn-v2-alert-text" title="El stock está en el mínimo o por debajo">@(i.StockActual == i.StockMinimo ? "Alerta: llegó al stock mínimo" : "Alerta: stock por debajo del mínimo crítico")</span>
                                         }
                                     </td>
                                     <td class="fn-v2-muted">@i.Categoria</td>
-                                    <td class="fn-v2-right fn-v2-num fn-v2-strong">@Ui.CantidadConUnidad(i.StockActual, i.Unidad)</td>
+                                    <td class="fn-v2-right fn-v2-num">
+                                        <span class="fn-v2-strong">@Ui.CantidadConUnidad(i.StockActual, i.Unidad)</span>
+                                        <span class="fn-v2-sub">@(i.StockMinimo > 0 ? "mínimo " + i.StockMinimo.ToString("0.##") : "sin mínimo")</span>
+                                    </td>
                                     <td>
                                         @if (tope > 0)
                                         {
@@ -134,11 +139,16 @@
                                         }
                                         else
                                         {
-                                            <span class="fn-v2-muted">Sin mínimo</span>
+                                            <span class="fn-v2-muted" aria-hidden="true">—</span>
                                         }
                                     </td>
-                                    <td class="fn-v2-right fn-v2-num fn-v2-muted">@(i.StockMinimo > 0 ? Ui.CantidadConUnidad(i.StockMinimo, i.Unidad) : "—")</td>
-                                    <td class="fn-v2-num @(i.ProximoVencimiento is null ? "fn-v2-muted" : "")">@(i.ProximoVencimiento?.ToString("dd/MM/yyyy") ?? "—")</td>
+                                    <td class="fn-v2-num @(i.Vencimiento is null ? "fn-v2-muted" : "")">
+                                        @(i.Vencimiento?.Fecha.ToString("dd/MM/yyyy") ?? "—")
+                                        @if (i.Vencimiento is { Vencido: true })
+                                        {
+                                            <span class="fn-v2-sub fn-v2-alert-text">Vencido</span>
+                                        }
+                                    </td>
                                     <td>
                                         @if (!i.Activo)
                                         {
@@ -146,7 +156,7 @@
                                         }
                                         else if (i.BajoMinimo)
                                         {
-                                            <span class="fn-v2-status fn-v2-status-bad">Bajo mínimo</span>
+                                            <span class="fn-v2-status fn-v2-status-bad">@(i.StockActual == i.StockMinimo ? "En el mínimo" : "Bajo mínimo")</span>
                                         }
                                         else
                                         {
@@ -154,10 +164,10 @@
                                         }
                                     </td>
                                     <td class="fn-v2-right fn-v2-nowrap">
-                                        <a asp-action="Detalle" asp-route-id="@i.Id" class="fn-v2-row-action">Movimientos</a>
+                                        <a asp-action="Detalle" asp-route-id="@i.Id" class="fn-v2-row-action" aria-label="Movimientos de @i.Nombre">Movimientos</a>
                                         @if (Model.EsAdmin && i.Activo)
                                         {
-                                            <a asp-action="Ingreso" asp-route-insumoId="@i.Id" class="fn-v2-row-action @(i.BajoMinimo ? "is-accent" : "")">Ingreso</a>
+                                            <a asp-action="Ingreso" asp-route-insumoId="@i.Id" class="fn-v2-row-action @(i.BajoMinimo ? "is-accent" : "")" aria-label="Ingreso de @i.Nombre">Ingreso</a>
                                             <a asp-action="Eliminar" asp-route-id="@i.Id" class="fn-v2-row-action is-danger" aria-label="Eliminar @i.Nombre">Eliminar</a>
                                         }
                                     </td>
@@ -179,18 +189,35 @@
             const form = document.getElementById('filtroInsumos');
             const buscar = document.getElementById('buscarInsumo');
             const destino = document.getElementById('resultadosInsumos');
+            const aviso = document.getElementById('avisoInsumos');
+            const error = document.getElementById('errorInsumos');
             let espera, ultima;
+
+            function mostrarError(mensaje) {
+                error.textContent = mensaje;
+                error.hidden = !mensaje;
+            }
 
             async function actualizar() {
                 const url = form.action + '?' + new URLSearchParams(new FormData(form)).toString();
                 if (url === ultima) return;
                 ultima = url;
-                const html = await (await fetch(url, { headers: { 'X-Requested-With': 'fetch' } })).text();
-                const nuevo = new DOMParser().parseFromString(html, 'text/html').getElementById('resultadosInsumos');
-                if (nuevo && url === ultima) {
-                    destino.innerHTML = nuevo.innerHTML;
-                    history.replaceState(null, '', url);
+                let nuevo = null;
+                try {
+                    const html = await (await fetch(url, { headers: { 'X-Requested-With': 'fetch' } })).text();
+                    nuevo = new DOMParser().parseFromString(html, 'text/html').getElementById('resultadosInsumos');
+                } catch { /* sin conexión: se avisa abajo */ }
+                if (url !== ultima) return;
+                if (!nuevo) {
+                    ultima = null;
+                    aviso.textContent = '';
+                    mostrarError('No se pudo actualizar la lista. Revisa tu conexión y vuelve a buscar.');
+                    return;
                 }
+                mostrarError('');
+                destino.innerHTML = nuevo.innerHTML;
+                aviso.textContent = 'La lista muestra ' + destino.querySelector('#titulo-existencias .fn-v2-meta').textContent.trim() + '.';
+                history.replaceState(null, '', url);
             }
 
             buscar.addEventListener('input', () => { clearTimeout(espera); espera = setTimeout(actualizar, 250); });

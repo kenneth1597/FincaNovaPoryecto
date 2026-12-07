@@ -74,7 +74,7 @@
                                             <span class="fn-v2-num fn-v2-muted">@tratamiento.FechaAplicacion.ToString("dd/MM/yyyy")</span>
                                             <span>
                                                 <span class="fn-v2-strong">@tratamiento.Tratamiento</span>
-                                                <span class="fn-v2-sub">Responsable: @tratamiento.Responsable</span>
+                                                <span class="fn-v2-sub">Responsable: @(tratamiento.Responsable ?? "no indicado")</span>
                                                 @if (tratamiento.Productos != null && tratamiento.Productos.Any())
                                                 {
                                                     <span class="fn-v2-products">

@@ -23,32 +23,35 @@ public class ReporteProduccionFilaDto
     public decimal SecadoKg { get; set; }
     public decimal ProcesadoKg { get; set; }
 
-    public decimal? MermaSecadoPct =>
-        RecolectadoKg > 0 && SecadoKg > 0
-            ? Math.Round((RecolectadoKg - SecadoKg) / RecolectadoKg * 100, 2) : null;
+    /// <summary>Café procesado llevado al 11 % de humedad (base del ICAFE).</summary>
+    public decimal ProcesadoBaseKg { get; set; }
 
-    public decimal? MermaTotalPct =>
-        RecolectadoKg > 0 && ProcesadoKg > 0
-            ? Math.Round((RecolectadoKg - ProcesadoKg) / RecolectadoKg * 100, 2) : null;
+    /// <summary>
+    /// Con un rango de fechas las etapas no son del mismo café (se recoge en un mes y se trilla
+    /// en otro), así que no se comparan entre sí.
+    /// </summary>
+    public bool ConRangoDeFechas { get; set; }
+
+    public EtapasCafe Etapas => new(Cajuelas, RecolectadoKg, SecadoKg, ProcesadoKg, ProcesadoBaseKg);
+
+    public decimal Fanegas => Etapas.Fanegas;
+    public decimal? MermaSecadoPct => ConRangoDeFechas ? null : Etapas.PerdidaSecadoPct;
+    public decimal? PerdidaTrillaPct => ConRangoDeFechas ? null : Etapas.PerdidaTrillaPct;
+    public decimal? KgOroPorFanega => ConRangoDeFechas ? null : Etapas.KgOroPorFanega;
+    public decimal? DiferenciaNacional => ConRangoDeFechas ? null : Etapas.DiferenciaNacional;
+    public string? Aviso => ConRangoDeFechas ? null : Etapas.Aviso;
 
     public decimal? RecolectadoKgPorHa =>
         Hectareas > 0 ? Math.Round(RecolectadoKg / Hectareas, 2) : null;
 
-    public decimal? SecadoKgPorHa =>
-        Hectareas > 0 && SecadoKg > 0 ? Math.Round(SecadoKg / Hectareas, 2) : null;
-
-    /// <summary>Peso perdido en la trilla (cascarilla e impurezas) sobre el café seco.</summary>
-    public decimal? PerdidaTrillaPct =>
-        SecadoKg > 0 && ProcesadoKg > 0 ? Math.Round((SecadoKg - ProcesadoKg) / SecadoKg * 100, 2) : null;
-
-    /// <summary>Fanegas de fruta: cajuelas ÷ 20.</summary>
-    public decimal Fanegas => ReferenciaIcafe.Fanegas(Cajuelas);
-
-    /// <summary>Rendimiento ICAFE: kilos de café oro por fanega de fruta.</summary>
-    public decimal? KgOroPorFanega => ReferenciaIcafe.KgOroPorFanega(Cajuelas, ProcesadoKg);
-
-    /// <summary>Kilos por fanega de más (+) o de menos (−) que el promedio nacional.</summary>
-    public decimal? DiferenciaNacional => KgOroPorFanega - ReferenciaIcafe.KgOroPorFanegaNacional;
+    /// <summary>Totales del reporte, en pantalla, PDF y Excel.</summary>
+    public static ResumenCafe Sumar(List<ReporteProduccionFilaDto> filas)
+    {
+        var r = EtapasCafe.Sumar(filas.Select(f => f.Etapas));
+        return filas.Any(f => f.ConRangoDeFechas)
+            ? r with { KgOroPorFanega = null, PerdidaSecadoPct = null, PerdidaTrillaPct = null, FanegasSinOro = 0 }
+            : r;
+    }
 }
 
 public class ReporteProduccionService
@@ -61,8 +64,9 @@ public class ReporteProduccionService
     {
         var hastaExcl = f.Hasta?.Date.AddDays(1); // incluye todo el día "hasta"
 
+        // Una finca incluye la producción de sus lotes.
         var recol = await _db.Recolecciones.AsNoTracking()
-            .Where(r => (f.TerrenoId == null || r.TerrenoId == f.TerrenoId)
+            .Where(r => (f.TerrenoId == null || r.TerrenoId == f.TerrenoId || r.Terreno.FincaPadreId == f.TerrenoId)
                      && (f.PeriodoProductivoId == null || r.PeriodoProductivoId == f.PeriodoProductivoId)
                      && (f.Desde == null || r.Fecha >= f.Desde)
                      && (hastaExcl == null || r.Fecha < hastaExcl))
@@ -77,7 +81,7 @@ public class ReporteProduccionService
             }).ToListAsync(ct);
 
         var secado = await _db.PesosSecado.AsNoTracking()
-            .Where(s => (f.TerrenoId == null || s.TerrenoId == f.TerrenoId)
+            .Where(s => (f.TerrenoId == null || s.TerrenoId == f.TerrenoId || s.Terreno.FincaPadreId == f.TerrenoId)
                      && (f.PeriodoProductivoId == null || s.PeriodoProductivoId == f.PeriodoProductivoId)
                      && (f.Desde == null || s.Fecha >= f.Desde)
                      && (hastaExcl == null || s.Fecha < hastaExcl))
@@ -86,12 +90,12 @@ public class ReporteProduccionService
             .ToListAsync(ct);
 
         var procesado = await _db.PesosProcesado.AsNoTracking()
-            .Where(p => (f.TerrenoId == null || p.TerrenoId == f.TerrenoId)
+            .Where(p => (f.TerrenoId == null || p.TerrenoId == f.TerrenoId || p.Terreno.FincaPadreId == f.TerrenoId)
                      && (f.PeriodoProductivoId == null || p.PeriodoProductivoId == f.PeriodoProductivoId)
                      && (f.Desde == null || p.Fecha >= f.Desde)
                      && (hastaExcl == null || p.Fecha < hastaExcl))
             .GroupBy(p => new { p.TerrenoId, p.PeriodoProductivoId })
-            .Select(g => new { g.Key.TerrenoId, g.Key.PeriodoProductivoId, Kg = g.Sum(x => x.PesoKg) })
+            .Select(g => new { g.Key.TerrenoId, g.Key.PeriodoProductivoId, Kg = g.Sum(x => x.PesoKg), BaseKg = g.Sum(x => x.PesoBaseKg) })
             .ToListAsync(ct);
 
         var llaves = recol.Select(x => (x.TerrenoId, x.PeriodoProductivoId))
@@ -130,7 +134,9 @@ public class ReporteProduccionService
                 Cajuelas = r?.Cajuelas ?? 0,
                 RecolectadoKg = r?.Kg ?? 0,
                 SecadoKg = s?.Kg ?? 0,
-                ProcesadoKg = p?.Kg ?? 0
+                ProcesadoKg = p?.Kg ?? 0,
+                ProcesadoBaseKg = p?.BaseKg ?? 0,
+                ConRangoDeFechas = f.Desde.HasValue || f.Hasta.HasValue
             };
         })
         .OrderByDescending(x => x.PeriodoInicio).ThenBy(x => x.Terreno)

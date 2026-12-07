@@ -17,6 +17,9 @@
     var porcentaje = total == 0 ? 0 : Model.PartesTerminadas * 100 / total;
     var hayMontos = Model.Colaboradores.Any(c => Model.PuedeVerMonto(c.Id));
     var hayAccionesFila = Model.EsAdmin && Model.Abierta;
+    var confirmarEliminar = "¿Eliminar esta labor? No se puede deshacer."
+        + (Model.HorasTotales > 0 ? $" Se borrarán también sus {Model.HorasTotales:0.##}\u00A0h registradas (₡{Model.CostoTotal:N2})." : "")
+        + (Model.Insumos.Any() ? " Los insumos usados volverán al inventario." : "");
 }
 
 <div class="fn-v2">
@@ -39,6 +42,9 @@
                 @if (Model.Abierta)
                 {
                     <a asp-action="Editar" asp-route-id="@Model.Id" class="fn-v2-btn fn-v2-btn-secondary">Editar</a>
+                    <form asp-action="Eliminar" asp-route-id="@Model.Id" method="post" data-confirmar="@confirmarEliminar">
+                        <button type="submit" class="fn-v2-btn fn-v2-btn-danger">Eliminar</button>
+                    </form>
                 }
             </div>
         }
@@ -127,7 +133,7 @@
                     </h2>
                 </div>
                 <div class="fn-v2-table-wrap">
-                    <table class="fn-v2-table">
+                    <table class="fn-v2-table fn-v2-table-compacta">
                         <thead>
                             <tr>
                                 <th scope="col">Colaborador</th>
@@ -139,10 +145,6 @@
                                     <th scope="col" class="fn-v2-right">Monto</th>
                                 }
                                 <th scope="col">Su parte</th>
-                                @if (hayAccionesFila)
-                                {
-                                    <th scope="col" class="fn-v2-right"><span class="visually-hidden">Acciones</span></th>
-                                }
                             </tr>
                         </thead>
                         <tbody>
@@ -158,6 +160,10 @@
                                                 {
                                                     <span class="fn-v2-tag">Tú</span>
                                                 }
+                                                @if (!c.Activo)
+                                                {
+                                                    <span class="fn-v2-tag is-warn">Inactivo</span>
+                                                }
                                                 <span class="fn-v2-sub">@c.Cargo</span>
                                             </span>
                                         </span>
@@ -167,10 +173,10 @@
                                     <td class="fn-v2-right fn-v2-num">@c.Dias</td>
                                     @if (hayMontos)
                                     {
-                                        <td class="fn-v2-right fn-v2-num">
+                                        <td class="fn-v2-right fn-v2-num fn-v2-nowrap">
                                             @if (Model.PuedeVerMonto(c.Id))
                                             {
-                                                <text>₡@c.Costo.ToString("N0")</text>
+                                                <text>₡@c.Costo.ToString("#,##0.##")</text>
                                             }
                                             else
                                             {
@@ -181,7 +187,7 @@
                                     <td>
                                         @if (c.ParteTerminada)
                                         {
-                                            <span class="fn-v2-status fn-v2-status-good" title="@c.ComentarioParte">Terminada</span>
+                                            <span class="fn-v2-status fn-v2-status-good">Terminada</span>
                                             <span class="fn-v2-sub">
                                                 @c.FechaParteTerminada?.ToLocalTime().ToString("dd/MM HH:mm")
                                                 @if (c.ParteTerminadaPor is not null && c.ParteTerminadaPor != c.Nombre)
@@ -189,6 +195,10 @@
                                                     <text>· marcada por @c.ParteTerminadaPor</text>
                                                 }
                                             </span>
+                                            @if (!string.IsNullOrWhiteSpace(c.ComentarioParte))
+                                            {
+                                                <span class="fn-v2-sub">«@c.ComentarioParte»</span>
+                                            }
                                         }
                                         else if (Model.Abierta)
                                         {
@@ -202,30 +212,28 @@
                                         {
                                             <span class="fn-v2-status fn-v2-status-neutral">Sin terminar</span>
                                         }
-                                    </td>
-                                    @if (hayAccionesFila)
-                                    {
-                                        <td class="fn-v2-right fn-v2-nowrap">
-                                            @if (c.Id != Model.MiColaboradorId)
-                                            {
+                                        @if (hayAccionesFila && c.Id != Model.MiColaboradorId && (c.ParteTerminada || c.Horas > 0))
+                                        {
+                                            <div class="fn-v2-parte-accion">
                                                 @if (!c.ParteTerminada && c.Horas > 0)
                                                 {
                                                     <form asp-action="TerminarParte" asp-route-id="@Model.Id" method="post" class="fn-v2-inline-form">
                                                         <input type="hidden" name="TerminarParte.ColaboradorId" value="@c.Id" />
                                                         <button type="submit" class="fn-v2-row-action is-accent"
-                                                                title="Para colaboradores sin usuario en el sistema">Marcar como terminada</button>
+                                                                title="Para colaboradores sin usuario en el sistema"
+                                                                aria-label="Marcar como terminada la parte de @c.Nombre">Marcar como terminada</button>
                                                     </form>
                                                 }
                                                 else if (c.ParteTerminada)
                                                 {
                                                     <form asp-action="ReabrirParte" asp-route-id="@Model.Id" method="post" class="fn-v2-inline-form">
                                                         <input type="hidden" name="colaboradorId" value="@c.Id" />
-                                                        <button type="submit" class="fn-v2-row-action">Reabrir</button>
+                                                        <button type="submit" class="fn-v2-row-action" aria-label="Reabrir la parte de @c.Nombre">Reabrir</button>
                                                     </form>
                                                 }
-                                            }
-                                        </td>
-                                    }
+                                            </div>
+                                        }
+                                    </td>
                                 </tr>
                             }
                         </tbody>
@@ -237,17 +245,23 @@
             @if (Model.PuedeActualizar)
             {
                 var puedoRegistrarHoras = Model.EsAdmin
-                    ? Model.Colaboradores.Any(c => !c.ParteTerminada)
+                    ? Model.Colaboradores.Any(c => !c.ParteTerminada && c.Activo)
                     : Model.MiParte is { ParteTerminada: false };
                 <section class="fn-v2-section" aria-labelledby="titulo-avance">
                     <div class="fn-v2-section-head">
                         <h2 id="titulo-avance" class="fn-v2-section-title">Registrar avance</h2>
                     </div>
-                    @if (!puedoRegistrarHoras)
+                    @if (Model.EsFutura)
+                    {
+                        <p class="fn-v2-note">La labor está programada para el @Model.Fecha.ToString("dd/MM/yyyy"). Las horas se registran a partir de ese día.</p>
+                    }
+                    else if (!puedoRegistrarHoras)
                     {
                         <p class="fn-v2-note">
                             @(Model.EsAdmin
-                                ? "Todos los colaboradores terminaron su parte."
+                                ? (Model.Colaboradores.Any(c => !c.ParteTerminada)
+                                    ? "Los colaboradores que faltan están inactivos. Actívalos para registrarles horas, quítalos de la labor o marca su parte como terminada."
+                                    : "Todos los colaboradores terminaron su parte.")
                                 : "Ya marcaste tu parte como terminada. Si necesitas agregar horas, reábrela.")
                         </p>
                     }
@@ -261,7 +275,7 @@
                                         <label asp-for="NuevoAvance.ColaboradorId" class="form-label"></label>
                                         <select asp-for="NuevoAvance.ColaboradorId" class="form-select">
                                             <option value="">Selecciona el colaborador</option>
-                                            @foreach (var c in Model.Colaboradores.Where(c => !c.ParteTerminada))
+                                            @foreach (var c in Model.Colaboradores.Where(c => !c.ParteTerminada && c.Activo))
                                             {
                                                 <option value="@c.Id">@c.Nombre</option>
                                             }
@@ -279,16 +293,17 @@
                                     <span asp-validation-for="NuevoAvance.Fecha" class="text-danger"></span>
                                 </div>
                                 <div class="col-md-4">
-                                    <label asp-for="NuevoAvance.Modo" class="form-label"></label>
+                                    <label asp-for="NuevoAvance.Modo" for="modoAvance" class="form-label"></label>
                                     <select asp-for="NuevoAvance.Modo" class="form-select" id="modoAvance">
-                                        <option value="@ModoRegistroAvance.JornadaCompleta">Jornada completa (@Model.HorasPorJornada.ToString("0.##") h)</option>
+                                        <option value="@ModoRegistroAvance.JornadaCompleta">Jornada completa (@Model.HorasPorJornada.ToString("0.##")&nbsp;h)</option>
                                         <option value="@ModoRegistroAvance.PorHoras">Por horas</option>
                                     </select>
                                     <span asp-validation-for="NuevoAvance.Modo" class="text-danger"></span>
                                 </div>
                                 <div class="col-md-4" id="bloqueHoras">
                                     <label asp-for="NuevoAvance.Horas" class="form-label"></label>
-                                    <input asp-for="NuevoAvance.Horas" type="number" step="0.25" min="0.25" max="24" class="form-control"
+                                    <input asp-for="NuevoAvance.Horas" type="number" inputmode="decimal" step="0.25" min="0.25" max="24" class="form-control"
+                                           data-msg-step="@Validaciones.CuartoDeHoraMsg"
                                            data-msg-min="Registra al menos 0,25 horas."
                                            data-msg-max="Una jornada no puede pasar de 24 horas."
                                            data-msg-number="Escribe las horas con números." />
@@ -302,7 +317,7 @@
                                 <div class="col-12">
                                     <label asp-for="NuevoAvance.Comentario" class="form-label"></label>
                                     <textarea asp-for="NuevoAvance.Comentario" class="form-control" rows="2"
-                                              placeholder="Ej. Se podaron las calles 1 a 5."></textarea>
+                                              placeholder="Ej. Se podaron las calles 1 a 5…"></textarea>
                                     <span asp-validation-for="NuevoAvance.Comentario" class="text-danger"></span>
                                 </div>
                             </div>
@@ -330,7 +345,7 @@
                             }
                             <label asp-for="Cierre.ComentarioCierre" class="form-label"></label>
                             <textarea asp-for="Cierre.ComentarioCierre" class="form-control" rows="2"
-                                      placeholder="Ej. Revisé el lote: la poda quedó completa."></textarea>
+                                      placeholder="Ej. Revisé el lote: la poda quedó completa…"></textarea>
                             <span asp-validation-for="Cierre.ComentarioCierre" class="text-danger"></span>
 
                             <div class="form-check fn-v2-confirm">
@@ -349,7 +364,7 @@
                             <h3 class="fn-v2-review-title">Devolver</h3>
                             <label asp-for="Devolucion.Motivo" class="form-label"></label>
                             <textarea asp-for="Devolucion.Motivo" class="form-control" rows="2"
-                                      placeholder="Ej. Faltan las calles 8 a 10 por podar."></textarea>
+                                      placeholder="Ej. Faltan las calles 8 a 10 por podar…"></textarea>
                             <span asp-validation-for="Devolucion.Motivo" class="text-danger"></span>
                             <p class="form-text">La labor vuelve a «En proceso» y cada colaborador debe terminar su parte de nuevo.</p>
                             <div class="fn-v2-form-actions">
@@ -371,11 +386,15 @@
                 @if (Model.Insumos.Any())
                 {
                     <div class="fn-v2-table-wrap">
-                        <table class="fn-v2-table">
+                        <table class="fn-v2-table fn-v2-table-compacta">
                             <thead>
                                 <tr>
                                     <th scope="col">Insumo</th>
                                     <th scope="col" class="fn-v2-right">Cantidad utilizada</th>
+                                    @if (Model.PuedeActualizar)
+                                    {
+                                        <th scope="col" class="fn-v2-right"><span class="visually-hidden">Acciones</span></th>
+                                    }
                                 </tr>
                             </thead>
                             <tbody>
@@ -384,6 +403,16 @@
                                     <tr>
                                         <td class="fn-v2-strong">@i.Insumo</td>
                                         <td class="fn-v2-right fn-v2-num">@Ui.CantidadConUnidad(i.Cantidad, i.Unidad)</td>
+                                        @if (Model.PuedeActualizar)
+                                        {
+                                            <td class="fn-v2-right fn-v2-nowrap">
+                                                <form asp-action="QuitarInsumo" asp-route-id="@Model.Id" method="post" class="fn-v2-inline-form"
+                                                      data-confirmar="@($"¿Quitar {i.Insumo} de la labor? La cantidad ({Ui.CantidadConUnidad(i.Cantidad, i.Unidad)}) volverá al inventario.")">
+                                                    <input type="hidden" name="laborInsumoId" value="@i.Id" />
+                                                    <button type="submit" class="fn-v2-row-action is-danger" aria-label="Quitar @i.Insumo">Quitar</button>
+                                                </form>
+                                            </td>
+                                        }
                                     </tr>
                                 }
                             </tbody>
@@ -397,7 +426,11 @@
 
                 @if (Model.PuedeActualizar)
                 {
-                    @if (!Model.InsumosDisponibles.Any())
+                    @if (Model.EsFutura)
+                    {
+                        <p class="fn-v2-note">Los insumos se registran a partir del @Model.Fecha.ToString("dd/MM/yyyy").</p>
+                    }
+                    else if (!Model.InsumosDisponibles.Any())
                     {
                         <p class="fn-v2-note">No hay insumos activos en el inventario.</p>
                     }
@@ -408,7 +441,7 @@
                             {
                                 <p class="fn-v2-insumo-vacio">Todavía no se registran insumos. Si usaste alguno, anótalo aquí.</p>
                             }
-                            <div class="row g-3 align-items-end">
+                            <div class="row g-3">
                                 <div class="col-md-6">
                                     <label asp-for="NuevoInsumo.InsumoId" class="form-label"></label>
                                     <select asp-for="NuevoInsumo.InsumoId" class="form-select">
@@ -418,19 +451,20 @@
                                             <option value="@op.Id">@op.Texto</option>
                                         }
                                     </select>
+                                    <span asp-validation-for="NuevoInsumo.InsumoId" class="text-danger"></span>
                                 </div>
                                 <div class="col-md-3">
                                     <label asp-for="NuevoInsumo.Cantidad" class="form-label"></label>
-                                    <input asp-for="NuevoInsumo.Cantidad" type="number" step="0.01" min="0.01" class="form-control"
+                                    <input asp-for="NuevoInsumo.Cantidad" type="number" inputmode="decimal" step="0.01" min="0.01" class="form-control"
                                            data-msg-min="La cantidad debe ser mayor a cero."
                                            data-msg-number="Escribe la cantidad con números." />
+                                    <span asp-validation-for="NuevoInsumo.Cantidad" class="text-danger"></span>
                                 </div>
                                 <div class="col-md-3">
+                                    <span class="form-label d-none d-md-inline-block" aria-hidden="true">&nbsp;</span>
                                     <button type="submit" class="fn-v2-btn fn-v2-btn-secondary w-100">Registrar uso</button>
                                 </div>
                                 <div class="col-12">
-                                    <span asp-validation-for="NuevoInsumo.InsumoId" class="text-danger"></span>
-                                    <span asp-validation-for="NuevoInsumo.Cantidad" class="text-danger"></span>
                                     <div class="form-text mt-0">La cantidad se rebaja automáticamente del inventario.</div>
                                 </div>
                             </div>
@@ -457,7 +491,7 @@
                 else
                 {
                     <div class="fn-v2-table-wrap">
-                        <table class="fn-v2-table">
+                        <table class="fn-v2-table fn-v2-table-compacta">
                             <thead>
                                 <tr>
                                     <th scope="col">Fecha</th>
@@ -466,7 +500,6 @@
                                     <th scope="col" class="fn-v2-right">Jornadas</th>
                                     <th scope="col" class="fn-v2-right">Monto</th>
                                     <th scope="col">Comentario</th>
-                                    <th scope="col">Registrado por</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -481,15 +514,20 @@
                                             @if (Model.PuedeVerMonto(a.ColaboradorId))
                                             {
                                                 <text>₡@a.Costo.ToString("N2")</text>
-                                                <span class="fn-v2-sub">₡@a.TarifaJornada.ToString("N0") / jornada</span>
+                                                <span class="fn-v2-sub">₡@a.TarifaJornada.ToString("#,##0.##") / jornada</span>
                                             }
                                             else
                                             {
                                                 <span class="fn-v2-muted">—</span>
                                             }
                                         </td>
-                                        <td>@a.Comentario</td>
-                                        <td>@(a.RegistradoPor ?? "—")</td>
+                                        <td>
+                                            @a.Comentario
+                                            @if (a.RegistradoPor is not null)
+                                            {
+                                                <span class="fn-v2-sub">Registrado por @a.RegistradoPor</span>
+                                            }
+                                        </td>
                                     </tr>
                                 }
                             </tbody>
@@ -511,7 +549,7 @@
                         <p class="fn-v2-panel-text">
                             <span class="fn-v2-status fn-v2-status-good">Terminada</span>
                             el @miParte.FechaParteTerminada?.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
-                            con @miParte.Horas.ToString("N2") h.
+                            con @miParte.Horas.ToString("N2")&nbsp;h.
                         </p>
                         <p class="fn-v2-panel-text fn-v2-muted">
                             @{ var faltan = total - Model.PartesTerminadas; }
@@ -533,12 +571,12 @@
                     {
                         <form asp-action="TerminarParte" asp-route-id="@Model.Id" method="post" class="fn-v2-panel-form">
                             <p class="fn-v2-panel-text">
-                                Llevas <strong>@miParte.Horas.ToString("N2") h</strong> registradas.
+                                Llevas <strong>@miParte.Horas.ToString("N2")&nbsp;h</strong> registradas.
                                 Al terminar tu parte ya no podrás agregar horas, salvo que la reabras.
                             </p>
                             <label asp-for="TerminarParte.Comentario" class="fn-v2-label"></label>
                             <textarea asp-for="TerminarParte.Comentario" class="fn-v2-control fn-v2-textarea" rows="2"
-                                      placeholder="Ej. Terminé las calles 1 a 10."></textarea>
+                                      placeholder="Ej. Terminé las calles 1 a 10…"></textarea>
                             <span asp-validation-for="TerminarParte.Comentario" class="text-danger"></span>
                             <button type="submit" class="fn-v2-btn fn-v2-btn-primary w-100 mt-3">Terminé mi parte</button>
                         </form>
@@ -566,8 +604,8 @@
                     <div>
                         <dt>Horas acumuladas</dt>
                         <dd>
-                            <span class="fn-v2-num">@Model.HorasTotales.ToString("N2") h</span>
-                            <small class="fn-v2-summary-ref">@Model.TotalJornadas.ToString("N2") @(Model.TotalJornadas == 1 ? "jornada" : "jornadas") de @Model.HorasPorJornada.ToString("0.##") h</small>
+                            <span class="fn-v2-num">@Model.HorasTotales.ToString("N2")&nbsp;h</span>
+                            <small class="fn-v2-summary-ref">@Model.TotalJornadas.ToString("N2") @(Model.TotalJornadas == 1 ? "jornada" : "jornadas") de @Model.HorasPorJornada.ToString("0.##")&nbsp;h</small>
                         </dd>
                     </div>
                     @if (Model.EsAdmin)

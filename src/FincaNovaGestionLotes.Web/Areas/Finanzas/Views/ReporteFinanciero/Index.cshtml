@@ -194,7 +194,7 @@
     {
         <div class="fn-v2-empty">
             <p class="fn-v2-empty-title">No hay movimientos para el reporte.</p>
-            <p class="fn-v2-empty-text">Registre ventas, gastos, recolecciones o labores y el reporte los consolidará aquí.</p>
+            <p class="fn-v2-empty-text">Registra ventas, gastos, recolecciones o labores y el reporte los consolidará aquí.</p>
         </div>
     }
     else
@@ -247,9 +247,9 @@
                 <span class="fn-v2-kpi-note">Todo lo registrado en Recolecciones</span>
             </div>
             <div class="fn-v2-kpi">
-                <span class="fn-v2-kpi-label">Cajuelas pagadas a recolectores</span>
+                <span class="fn-v2-kpi-label">Cajuelas con precio asignado</span>
                 <span class="fn-v2-kpi-value fn-v2-num">@Model.CajuelasPagadas.ToString("#,##0.##")</span>
-                <span class="fn-v2-kpi-note">Con precio por cajuela asignado</span>
+                <span class="fn-v2-kpi-note">Las que ya tienen costo de recolección, pagadas o por pagar</span>
             </div>
             <div class="fn-v2-kpi">
                 <span class="fn-v2-kpi-label">Cajuelas vendidas</span>
@@ -260,15 +260,15 @@
 
         @if (Model.RecoleccionesSinPrecio > 0)
         {
-            <p class="fn-v2-flash is-error" role="note">
+            <p class="fn-v2-flash is-error" role="note"><span>
                 @Model.RecoleccionesSinPrecio @(Model.RecoleccionesSinPrecio == 1 ? "recolección no tiene" : "recolecciones no tienen") precio por cajuela; su pago no se está sumando.
-                <a asp-area="Produccion" asp-controller="Recolecciones" asp-action="Index">Asignar precio</a>
+                <a asp-area="Produccion" asp-controller="Recolecciones" asp-action="Index">Asignar precio</a></span>
             </p>
         }
         @if (Model.GastosPlanilla > 0)
         {
             <p class="fn-v2-note" role="note">
-                <span>Hay <strong class="fn-v2-num">@Dinero(Model.GastosPlanilla)</strong> en gastos de "Planilla" o "Mano de obra". Los pagos de recolección y de labores ya se suman solos: revise que no sean los mismos pagos.</span>
+                <span>Hay <strong class="fn-v2-num">@Dinero(Model.GastosPlanilla)</strong> en gastos de "Planilla" o "Mano de obra". Los pagos de recolección y de labores ya se suman solos: revisa que no sean los mismos pagos.</span>
                 <a asp-controller="Gastos" asp-action="Index" class="fn-v2-link">Revisar gastos</a>
             </p>
         }
@@ -348,7 +348,7 @@
                             <td class="fn-v2-right fn-v2-num fn-monto-ingreso">+@Dinero(Model.TotalIngresos)</td>
                         </tr>
                         <tr>
-                            <td>Pago de recolección <span class="fn-v2-sub">@Model.CajuelasPagadas.ToString("#,##0.##") cajuelas</span></td>
+                            <td>Pago de recolección <span class="fn-v2-sub">@Model.CajuelasPagadas.ToString("#,##0.##") @(Model.CajuelasPagadas == 1 ? "cajuela" : "cajuelas")</span></td>
                             <td class="fn-v2-right fn-v2-num fn-monto-egreso">−@Dinero(Model.TotalRecoleccion)</td>
                         </tr>
                         <tr>

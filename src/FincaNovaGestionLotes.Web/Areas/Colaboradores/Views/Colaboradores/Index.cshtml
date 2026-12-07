@@ -54,7 +54,7 @@
         <input type="hidden" name="Estado" value="@estadoActual" />
         <div class="fn-v2-field fn-v2-field-wide">
             <label for="filtroQ" class="fn-v2-label">Buscar</label>
-            <input id="filtroQ" type="text" name="Q" value="@Model.Q" class="fn-v2-control" placeholder="Nombre, identificación o cargo" />
+            <input id="filtroQ" type="text" name="Q" value="@Model.Q" class="fn-v2-control" placeholder="Nombre, identificación o cargo…" autocomplete="off" />
         </div>
         <div class="fn-v2-field fn-v2-field-wide">
             <label for="filtroOrden" class="fn-v2-label">Ordenar por</label>
@@ -97,13 +97,12 @@
         else
         {
             <div class="fn-v2-table-wrap">
-                <table class="fn-v2-table">
+                <table class="fn-v2-table fn-v2-table-compacta">
                     <thead>
                         <tr>
                             <th scope="col">Colaborador</th>
                             <th scope="col">Identificación</th>
-                            <th scope="col">Teléfono</th>
-                            <th scope="col" class="fn-v2-right">Tarifa por jornada</th>
+                            <th scope="col" class="fn-v2-right">Tarifa</th>
                             <th scope="col" class="fn-v2-right">Labores</th>
                             <th scope="col" class="fn-v2-right">Horas</th>
                             <th scope="col">Última labor</th>
@@ -124,9 +123,11 @@
                                         </span>
                                     </span>
                                 </td>
-                                <td class="fn-v2-num">@c.Identificacion</td>
-                                <td class="fn-v2-num">@c.Telefono</td>
-                                <td class="fn-v2-right fn-v2-num">₡@c.TarifaJornada.ToString("N2")</td>
+                                <td class="fn-v2-num fn-v2-nowrap">
+                                    @c.Identificacion
+                                    <span class="fn-v2-sub">@c.Telefono</span>
+                                </td>
+                                <td class="fn-v2-right fn-v2-num fn-v2-nowrap">₡@c.TarifaJornada.ToString("N2")</td>
                                 <td class="fn-v2-right fn-v2-num">@c.Labores</td>
                                 <td class="fn-v2-right fn-v2-num">@c.Horas.ToString("N2")</td>
                                 <td class="fn-v2-num @(c.UltimaLabor is null ? "fn-v2-muted" : "")">@(c.UltimaLabor?.ToString("dd/MM/yyyy") ?? "—")</td>
@@ -134,9 +135,10 @@
                                     <span class="fn-v2-status @(c.Activo ? "fn-v2-status-good" : "fn-v2-status-neutral")">@(c.Activo ? "Activo" : "Inactivo")</span>
                                 </td>
                                 <td class="fn-v2-right fn-v2-nowrap">
-                                    <a asp-action="Historial" asp-route-id="@c.Id" class="fn-v2-row-action">Historial</a>
-                                    <a asp-action="Editar" asp-route-id="@c.Id" class="fn-v2-row-action">Editar</a>
-                                    <form asp-action="CambiarEstado" method="post" class="fn-v2-inline-form">
+                                    <a asp-action="Historial" asp-route-id="@c.Id" class="fn-v2-row-action" aria-label="Historial de @c.Nombre">Historial</a>
+                                    <a asp-action="Editar" asp-route-id="@c.Id" class="fn-v2-row-action" aria-label="Editar a @c.Nombre">Editar</a>
+                                    <form asp-action="CambiarEstado" method="post" class="fn-v2-inline-form"
+                                          data-confirmar="@(c.Activo ? $"¿Inactivar a {c.Nombre}? No se le podrán asignar labores hasta que lo actives de nuevo." : null)">
                                         <input type="hidden" name="id" value="@c.Id" />
                                         <button type="submit" class="fn-v2-row-action @(c.Activo ? "is-danger" : "is-accent")"
                                                 aria-label="@(c.Activo ? "Inactivar" : "Activar") a @c.Nombre">

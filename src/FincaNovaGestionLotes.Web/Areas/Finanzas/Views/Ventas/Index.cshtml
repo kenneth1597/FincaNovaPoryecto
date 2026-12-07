@@ -31,6 +31,10 @@
     {
         <p class="fn-v2-flash" role="status">@ok</p>
     }
+    @if (TempData["Error"] is string error)
+    {
+        <p class="fn-v2-flash is-error" role="alert">@error</p>
+    }
 
     <form method="get" asp-action="Index" class="fn-v2-toolbar" aria-label="Filtros">
         <div class="fn-v2-field">
@@ -58,6 +62,10 @@
                 @if (hayFiltros)
                 {
                     <span class="fn-v2-meta">en el rango elegido</span>
+                }
+                @if (Model.Anuladas > 0)
+                {
+                    <span class="fn-v2-meta">@Model.Anuladas @(Model.Anuladas == 1 ? "anulada, no se suma" : "anuladas, no se suman")</span>
                 }
             </h2>
             <span class="fn-v2-total">
@@ -97,13 +105,28 @@
                         {
                             <tr>
                                 <td class="fn-v2-num fn-v2-muted">@v.Fecha.ToString("dd/MM/yyyy")</td>
-                                <td class="fn-v2-strong">@v.Comprador</td>
+                                <td>
+                                    <span class="fn-v2-strong">@v.Comprador</span>
+                                    @if (v.Anulado)
+                                    {
+                                        <div><span class="fn-v2-status fn-v2-status-bad">Anulada</span></div>
+                                        <span class="fn-v2-sub fn-v2-motivo">Motivo: @v.MotivoAnulacion</span>
+                                        <span class="fn-v2-sub">@v.AnuladoPor, @v.FechaAnulacion?.ToString("dd/MM/yyyy HH:mm")</span>
+                                    }
+                                </td>
                                 <td class="fn-v2-muted">@(v.Periodo ?? "—")</td>
                                 <td class="fn-v2-right fn-v2-num">@v.Cantidad.ToString("0.##") @Unidad(v.Cantidad, v.Unidad)<div class="fn-v2-sub">@Ui.TipoCafeTexto(v.TipoCafe)</div></td>
                                 <td class="fn-v2-right fn-v2-num fn-v2-muted">₡@v.PrecioUnitario.ToString("N2")</td>
-                                <td class="fn-v2-right fn-v2-num fn-v2-strong">₡@v.Total.ToString("N2")</td>
-                                <td class="fn-v2-right">
-                                    <a asp-action="Editar" asp-route-id="@v.Id" class="fn-v2-row-action" aria-label="Editar venta a @v.Comprador del @v.Fecha.ToString("dd/MM/yyyy")">Editar</a>
+                                <td class="fn-v2-right fn-v2-num @(v.Anulado ? "fn-v2-muted fn-v2-tachado" : "fn-v2-strong")">₡@v.Total.ToString("N2")</td>
+                                <td class="fn-v2-right fn-v2-nowrap">
+                                    @if (!v.Anulado)
+                                    {
+                                        <a asp-action="Editar" asp-route-id="@v.Id" class="fn-v2-row-action" aria-label="Editar venta a @v.Comprador del @v.Fecha.ToString("dd/MM/yyyy")">Editar</a>
+                                        <button type="button" class="fn-v2-row-action is-danger" data-bs-toggle="modal" data-bs-target="#modalAnular"
+                                                data-id="@v.Id" data-titulo="¿Anular esta venta?"
+                                                data-detalle="Venta a @v.Comprador del @v.Fecha.ToString("dd/MM/yyyy") por ₡@v.Total.ToString("N2")"
+                                                aria-label="Anular venta a @v.Comprador del @v.Fecha.ToString("dd/MM/yyyy")">Anular</button>
+                                    }
                                 </td>
                             </tr>
                         }
@@ -111,6 +134,7 @@
                 </table>
             </div>
             <partial name="_Paginacion" model="Model.Paginacion" />
+            <partial name="_ModalAnular" model="@("La venta queda en la lista marcada como anulada, deja de contar en los reportes y su café vuelve a estar disponible. No se puede deshacer.")" />
         }
     </section>
 </div>

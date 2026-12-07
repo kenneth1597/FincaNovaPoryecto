@@ -10,7 +10,7 @@ public static class ValidadorArchivos
     // Textos de HU-52; el navegador muestra los mismos al elegir el archivo (site.js).
     public const string MensajeFormato = "Formato no válido. Solo se permiten archivos PDF, JPG o PNG.";
     public static readonly string MensajeTamano =
-        $"El archivo supera el tamaño máximo permitido de {TamanoMaximoMb} MB. Por favor comprímalo antes de subirlo.";
+        $"El archivo supera el tamaño máximo permitido de {TamanoMaximoMb} MB. Comprímelo antes de subirlo.";
 
     // Para el atributo accept de los campos de archivo.
     public const string ExtensionesAceptadas = ".pdf,.jpg,.jpeg,.png";

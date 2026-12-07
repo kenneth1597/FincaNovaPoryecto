@@ -174,10 +174,10 @@
                                         <span class="fn-v2-sub">Alerta @(enfermedad.Atendida ? "atendida" : "pendiente")</span>
                                     }
                                 </td>
-                                <td class="fn-v2-muted fn-v2-clamp" title="@enfermedad.Descripcion">@(enfermedad.Descripcion ?? "Sin descripción")</td>
+                                <td class="fn-v2-muted"><span class="fn-v2-clamp">@(enfermedad.Descripcion ?? "Sin descripción")</span></td>
                                 <td class="fn-v2-right fn-v2-nowrap">
-                                    <a asp-action="Detalle" asp-route-id="@enfermedad.Id" class="fn-v2-row-action">Ver</a>
-                                    @if (!enfermedad.Atendida && esAdmin)
+                                    <a asp-action="Detalle" asp-route-id="@enfermedad.Id" class="fn-v2-row-action" aria-label="Ver @enfermedad.Nombre en @enfermedad.TerrenoCodigo">Ver</a>
+                                    @if (enfermedad.EsRecurrencia && !enfermedad.Atendida && esAdmin)
                                     {
                                         <form asp-action="MarcarAtendida" method="post" class="fn-v2-inline-form">
                                             <input type="hidden" name="id" value="@enfermedad.Id" />

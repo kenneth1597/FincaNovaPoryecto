@@ -21,8 +21,10 @@ public class GastoFiltroViewModel
     public PaginaInfo Paginacion { get; set; } = new();
     public IEnumerable<SelectListItem> Categorias { get; set; } = Enumerable.Empty<SelectListItem>();
 
-    /// <summary>Suma de todos los gastos que cumplen el filtro (no solo los de la página).</summary>
+    /// <summary>Suma de los gastos que cumplen el filtro (no solo los de la página), sin los anulados.</summary>
     public decimal TotalGastado { get; set; }
+
+    public int Anulados { get; set; }
 }
 
 public class GastoListItemViewModel
@@ -35,6 +37,12 @@ public class GastoListItemViewModel
     public string? Terreno { get; set; }
     public decimal Monto { get; set; }
     public bool TieneComprobante { get; set; }
+
+    /// <summary>Motivo, quién y cuándo, si el registro está anulado.</summary>
+    public bool Anulado { get; set; }
+    public string? MotivoAnulacion { get; set; }
+    public string? AnuladoPor { get; set; }
+    public DateTime? FechaAnulacion { get; set; }
 }
 
 public class GastoFormViewModel
@@ -42,16 +50,17 @@ public class GastoFormViewModel
     public int Id { get; set; }
 
     [Required(ErrorMessage = "La fecha del gasto es obligatoria.")]
+    [FechaValida]
     [DataType(DataType.Date)]
     [Display(Name = "Fecha del gasto")]
     public DateTime? Fecha { get; set; } = DateTime.Today;
 
     [Required(ErrorMessage = "El monto es obligatorio.")]
-    [Range(0.01, 1000000000, ErrorMessage = "El monto debe ser mayor que cero.")]
+    [Range(0.01, 1000000000, ErrorMessage = "El monto debe estar entre ₡0,01 y ₡1 000 000 000.")]
     [Display(Name = "Monto (₡)")]
     public decimal? Monto { get; set; }
 
-    [Required(ErrorMessage = "Seleccione la categoría del gasto.")]
+    [Required(ErrorMessage = "Selecciona la categoría del gasto.")]
     [Display(Name = "Categoría")]
     public int? CategoriaGastoId { get; set; }
 

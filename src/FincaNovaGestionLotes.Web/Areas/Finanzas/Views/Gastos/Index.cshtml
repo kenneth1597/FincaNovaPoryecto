@@ -22,6 +22,10 @@
     {
         <p class="fn-v2-flash" role="status">@ok</p>
     }
+    @if (TempData["Error"] is string error)
+    {
+        <p class="fn-v2-flash is-error" role="alert">@error</p>
+    }
 
     <form method="get" asp-action="Index" class="fn-v2-toolbar" aria-label="Filtros">
         <div class="fn-v2-field">
@@ -55,6 +59,10 @@
                 @if (hayFiltros)
                 {
                     <span class="fn-v2-meta">con los filtros elegidos</span>
+                }
+                @if (Model.Anulados > 0)
+                {
+                    <span class="fn-v2-meta">@Model.Anulados @(Model.Anulados == 1 ? "anulado, no se suma" : "anulados, no se suman")</span>
                 }
             </h2>
             <span class="fn-v2-total">
@@ -100,6 +108,12 @@
                                     {
                                         <span class="fn-v2-sub">@g.Proveedor</span>
                                     }
+                                    @if (g.Anulado)
+                                    {
+                                        <div><span class="fn-v2-status fn-v2-status-bad">Anulado</span></div>
+                                        <span class="fn-v2-sub fn-v2-motivo">Motivo: @g.MotivoAnulacion</span>
+                                        <span class="fn-v2-sub">@g.AnuladoPor, @g.FechaAnulacion?.ToString("dd/MM/yyyy HH:mm")</span>
+                                    }
                                 </td>
                                 <td>@g.Categoria</td>
                                 <td class="@(g.Terreno is null ? "fn-v2-muted" : "")">@(g.Terreno ?? "Gasto general")</td>
@@ -116,9 +130,16 @@
                                         <span class="fn-v2-muted" aria-label="Sin comprobante">—</span>
                                     }
                                 </td>
-                                <td class="fn-v2-right fn-v2-num fn-v2-strong">₡@g.Monto.ToString("N2")</td>
-                                <td class="fn-v2-right">
-                                    <a asp-action="Editar" asp-route-id="@g.Id" class="fn-v2-row-action" aria-label="Editar gasto: @g.Descripcion">Editar</a>
+                                <td class="fn-v2-right fn-v2-num @(g.Anulado ? "fn-v2-muted fn-v2-tachado" : "fn-v2-strong")">₡@g.Monto.ToString("N2")</td>
+                                <td class="fn-v2-right fn-v2-nowrap">
+                                    @if (!g.Anulado)
+                                    {
+                                        <a asp-action="Editar" asp-route-id="@g.Id" class="fn-v2-row-action" aria-label="Editar gasto: @g.Descripcion">Editar</a>
+                                        <button type="button" class="fn-v2-row-action is-danger" data-bs-toggle="modal" data-bs-target="#modalAnular"
+                                                data-id="@g.Id" data-titulo="¿Anular este gasto?"
+                                                data-detalle="«@g.Descripcion» por ₡@g.Monto.ToString("N2")"
+                                                aria-label="Anular gasto: @g.Descripcion">Anular</button>
+                                    }
                                 </td>
                             </tr>
                         }
@@ -126,6 +147,7 @@
                 </table>
             </div>
             <partial name="_Paginacion" model="Model.Paginacion" />
+            <partial name="_ModalAnular" model="@("El gasto queda en la lista marcado como anulado, con su comprobante, y deja de contar en los reportes. No se puede deshacer.")" />
         }
     </section>
 </div>

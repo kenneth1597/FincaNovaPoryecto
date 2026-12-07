@@ -23,7 +23,14 @@
         <nav aria-label="Paginación">
             <ul class="pagination pagination-sm mb-0">
                 <li class="page-item @(Model.TieneAnterior ? "" : "disabled")">
-                    <a class="page-link" href="@(Model.TieneAnterior ? Url(Model.Pagina - 1) : "#")" aria-label="Página anterior">Anterior</a>
+                    @if (Model.TieneAnterior)
+                    {
+                        <a class="page-link" href="@Url(Model.Pagina - 1)" aria-label="Página anterior">Anterior</a>
+                    }
+                    else
+                    {
+                        <span class="page-link" aria-disabled="true">Anterior</span>
+                    }
                 </li>
 
                 @if (inicio > 1)
@@ -52,7 +59,14 @@
                 }
 
                 <li class="page-item @(Model.TieneSiguiente ? "" : "disabled")">
-                    <a class="page-link" href="@(Model.TieneSiguiente ? Url(Model.Pagina + 1) : "#")" aria-label="Página siguiente">Siguiente</a>
+                    @if (Model.TieneSiguiente)
+                    {
+                        <a class="page-link" href="@Url(Model.Pagina + 1)" aria-label="Página siguiente">Siguiente</a>
+                    }
+                    else
+                    {
+                        <span class="page-link" aria-disabled="true">Siguiente</span>
+                    }
                 </li>
             </ul>
         </nav>

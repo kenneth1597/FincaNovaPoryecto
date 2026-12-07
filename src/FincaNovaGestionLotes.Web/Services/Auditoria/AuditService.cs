@@ -8,18 +8,20 @@ public class AuditService : IAuditService
 {
     private readonly AppDbContext _db;
     private readonly IHttpContextAccessor _httpContextAccessor;
+    private readonly NombresAuditoria _nombres;
 
-    public AuditService(AppDbContext db, IHttpContextAccessor httpContextAccessor)
+    public AuditService(AppDbContext db, IHttpContextAccessor httpContextAccessor, NombresAuditoria nombres)
     {
         _db = db;
         _httpContextAccessor = httpContextAccessor;
+        _nombres = nombres;
     }
 
     public async Task RegistrarAsync(AccionAuditoria accion, string entidad, string entidadId, string descripcion,
         string? valorAnterior = null, string? valorNuevo = null, string? usuario = null)
     {
         var http = _httpContextAccessor.HttpContext;
-        _db.AuditLogs.Add(new AuditLog
+        var registro = new AuditLog
         {
             // Se guarda en UTC; la bitácora lo muestra en hora de Costa Rica.
             FechaHora = DateTime.UtcNow,
@@ -35,7 +37,9 @@ public class AuditService : IAuditService
             Descripcion = descripcion,
             ValorAnterior = valorAnterior,
             ValorNuevo = valorNuevo
-        });
+        };
+        await _nombres.TraducirAsync(new[] { registro });
+        _db.AuditLogs.Add(registro);
         await _db.SaveChangesAsync();
     }
 }

@@ -19,12 +19,12 @@
     <form method="get" asp-action="ConsultaPeriodo" class="fn-v2-toolbar" aria-label="Filtro">
         <div class="fn-v2-field fn-v2-field-wide">
             <label for="periodoId" class="fn-v2-label">Período productivo</label>
-            <select id="periodoId" name="periodoId" class="fn-v2-control" asp-items="ViewBag.PeriodosProductivos" onchange="this.form.submit()">
+            <select id="periodoId" name="periodoId" class="fn-v2-control" asp-items="ViewBag.PeriodosProductivos">
                 <option value="">Todos los períodos</option>
             </select>
         </div>
         <div class="fn-v2-toolbar-actions">
-            <noscript><button type="submit" class="fn-v2-btn fn-v2-btn-secondary">Filtrar</button></noscript>
+            <button type="submit" class="fn-v2-btn fn-v2-btn-secondary">Filtrar</button>
             @if (hayFiltro)
             {
                 <a asp-action="ConsultaPeriodo" class="fn-v2-link">Ver todos los períodos</a>
@@ -40,7 +40,7 @@
         </div>
         <div class="fn-v2-kpi">
             <span class="fn-v2-kpi-label">Peso estimado</span>
-            <span class="fn-v2-kpi-value fn-v2-num">@totalKilos.ToString("N2") kg</span>
+            <span class="fn-v2-kpi-value fn-v2-num">@totalKilos.ToString("N2")&nbsp;kg</span>
             <span class="fn-v2-kpi-note">Según la conversión de cada día</span>
         </div>
         <div class="fn-v2-kpi">
@@ -86,7 +86,7 @@
                                 <td class="fn-v2-strong">@item.Colaborador?.Nombre</td>
                                 <td>@item.Terreno?.Nombre</td>
                                 <td class="fn-v2-right fn-v2-num fn-v2-strong">@item.Cajuelas.ToString("N2")</td>
-                                <td class="fn-v2-right fn-v2-num">@item.PesoEstimadoKg.ToString("N2") kg</td>
+                                <td class="fn-v2-right fn-v2-num">@item.PesoEstimadoKg.ToString("N2")&nbsp;kg</td>
                                 <td class="@(string.IsNullOrEmpty(item.RegistradoPor) ? "fn-v2-muted" : "")">@(string.IsNullOrEmpty(item.RegistradoPor) ? "—" : item.RegistradoPor)</td>
                             </tr>
                         }

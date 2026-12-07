@@ -1,0 +1,12 @@
+@model (decimal KgPorFanega, bool Incompleto)
+@{
+    var sobre = Model.KgPorFanega >= ReferenciaIcafe.KgOroPorFanegaNacional;
+}
+@if (Model.Incompleto)
+{
+    <span class="fn-v2-status fn-v2-status-neutral">Resultado parcial</span>
+}
+else
+{
+    <span class="fn-v2-status @(sobre ? "fn-v2-status-good" : "fn-v2-status-bad")">@(sobre ? "Sobre el promedio" : "Bajo el promedio")</span>
+}

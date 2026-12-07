@@ -41,6 +41,9 @@ public class LineaPago
     public decimal Jornadas { get; set; }
     public decimal Monto { get; set; }
 
+    /// <summary>Horas de una labor que el administrador todavía no aprobó (las pudo anotar el propio trabajador).</summary>
+    public bool SinAprobar { get; set; }
+
     public bool Pagado => PagoId is not null;
     public int? PagoId { get; set; }
     public DateTime? FechaPago { get; set; }
@@ -116,6 +119,7 @@ public class PagosTrabajadoresService
                 a.Fecha,
                 a.Labor.Tipo,
                 a.Labor.TipoOtro,
+                a.Labor.Estado,
                 a.Horas,
                 a.HorasPorJornada,
                 a.TarifaJornada,
@@ -132,7 +136,7 @@ public class PagosTrabajadoresService
             Trabajador = r.Trabajador,
             Fecha = r.Fecha.Date,
             Trabajo = "Recolección de café",
-            Detalle = $"{r.Cajuelas:#,##0.##} {(r.Cajuelas == 1 ? "cajuela" : "cajuelas")} × ₡{r.TarifaCajuela:N0}",
+            Detalle = $"{r.Cajuelas:#,##0.##} {(r.Cajuelas == 1 ? "cajuela" : "cajuelas")} × ₡{r.TarifaCajuela:#,##0.##}",
             Lote = r.Lote,
             Cajuelas = r.Cajuelas,
             Monto = r.MontoPago
@@ -147,11 +151,12 @@ public class PagosTrabajadoresService
                 Trabajador = a.Trabajador,
                 Fecha = a.Fecha.Date,
                 Trabajo = Ui.NombreLabor(a.Tipo, a.TipoOtro),
-                Detalle = $"{TextoJornada(a.Horas, a.HorasPorJornada)} a ₡{a.TarifaJornada:N0}/jornada",
+                Detalle = $"{TextoJornada(a.Horas, a.HorasPorJornada)} a ₡{a.TarifaJornada:#,##0.##}/jornada",
                 Lote = a.Lote,
                 Horas = a.Horas,
                 Jornadas = Math.Round(jornadas, 2),
-                Monto = a.Costo
+                Monto = a.Costo,
+                SinAprobar = a.Estado != EstadoLabor.Finalizada
             };
         })).ToList();
 
@@ -185,11 +190,11 @@ public class PagosTrabajadoresService
     /// <summary>"Jornada completa (6 h)", "Media jornada (3 h)" o "4 h (0,67 de jornada)".</summary>
     public static string TextoJornada(decimal horas, decimal horasPorJornada)
     {
-        if (horasPorJornada <= 0) return $"{horas:0.##} h";
-        if (horas == horasPorJornada) return $"Jornada completa ({horas:0.##} h)";
-        if (horas * 2 == horasPorJornada) return $"Media jornada ({horas:0.##} h)";
-        if (horas % horasPorJornada == 0) return $"{horas / horasPorJornada:0} jornadas ({horas:0.##} h)";
-        return $"{horas:0.##} h ({horas / horasPorJornada:0.##} de jornada)";
+        if (horasPorJornada <= 0) return $"{horas:0.##}\u00A0h";
+        if (horas == horasPorJornada) return $"Jornada completa ({horas:0.##}\u00A0h)";
+        if (horas * 2 == horasPorJornada) return $"Media jornada ({horas:0.##}\u00A0h)";
+        if (horas % horasPorJornada == 0) return $"{horas / horasPorJornada:0} jornadas ({horas:0.##}\u00A0h)";
+        return $"{horas:0.##}\u00A0h ({horas / horasPorJornada:0.##} de jornada)";
     }
 
     public async Task<List<PagoRegistrado>> PagosAsync(DateTime? desde, DateTime? hasta, int? colaboradorId, CancellationToken ct = default)
@@ -220,7 +225,7 @@ public class PagosTrabajadoresService
 
     /// <summary>
     /// Registra el pago de las líneas elegidas de un trabajador. Solo toma las que siguen
-    /// "Por pagar"; devuelve el pago creado o un mensaje de error.
+    /// "Por pagar" y, en labores, las ya aprobadas; devuelve el pago creado o un mensaje de error.
     /// </summary>
     public async Task<(PagoColaborador? Pago, string? Error)> RegistrarPagoAsync(
         int colaboradorId, IReadOnlyCollection<string> claves, string? usuario, string? observaciones, CancellationToken ct = default)
@@ -228,7 +233,7 @@ public class PagosTrabajadoresService
         var idsR = Ids(claves, "R-");
         var idsL = Ids(claves, "L-");
         if (idsR.Count == 0 && idsL.Count == 0)
-            return (null, "Marque al menos un trabajo para pagar.");
+            return (null, "Marca al menos un trabajo para pagar.");
 
         var nombre = await _db.Colaboradores.Where(c => c.Id == colaboradorId).Select(c => c.Nombre).FirstOrDefaultAsync(ct);
         if (nombre is null) return (null, "No se encontró el trabajador.");
@@ -242,11 +247,14 @@ public class PagosTrabajadoresService
             .ToListAsync(ct);
         var avances = await _db.LaboresAvances.AsNoTracking()
             .Where(a => idsL.Contains(a.Id) && a.ColaboradorId == colaboradorId && a.Costo > 0 && !pagadosL.Contains(a.Id))
-            .Select(a => new { a.Id, a.Fecha, a.Horas, a.HorasPorJornada, a.Costo })
+            .Select(a => new { a.Id, a.Fecha, a.Horas, a.HorasPorJornada, a.Costo, a.Labor.Estado })
             .ToListAsync(ct);
 
         if (recolecciones.Count == 0 && avances.Count == 0)
             return (null, "Esos trabajos ya estaban pagados o ya no existen.");
+
+        if (avances.Any(a => a.Estado != EstadoLabor.Finalizada))
+            return (null, "No se registró el pago: hay horas de una labor sin aprobar. Apruébala en Labores y vuelve a intentarlo.");
 
         var fechas = recolecciones.Select(r => r.Fecha.Date).Concat(avances.Select(a => a.Fecha.Date)).ToList();
         var pago = new PagoColaborador
@@ -292,7 +300,7 @@ public class PagosTrabajadoresService
         catch (DbUpdateException)
         {
             // Índice único: otro usuario pagó alguno de esos trabajos al mismo tiempo.
-            return (null, "Alguno de esos trabajos ya se había pagado. Revise la lista y vuelva a intentarlo.");
+            return (null, "Alguno de esos trabajos ya se había pagado. Revisa la lista y vuelve a intentarlo.");
         }
 
         await _audit.RegistrarAsync(AccionAuditoria.Crear, nameof(PagoColaborador), pago.Id.ToString(),

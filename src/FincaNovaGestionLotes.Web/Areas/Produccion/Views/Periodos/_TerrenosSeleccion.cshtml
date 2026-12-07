@@ -17,7 +17,7 @@
             Marca las fincas y lotes que participan en este período. Los que no marques quedan fuera.
         </p>
 
-        <div class="fn-v2-pick-list fn-v2-pick-tree">
+        <div class="fn-v2-pick-list fn-v2-pick-tree" data-elige-uno="TerrenoIds" data-msg="Selecciona al menos una finca o lote.">
             @foreach (var t in Model.Terrenos)
             {
                 var esLote = t.Tipo == TipoTerreno.Lote;

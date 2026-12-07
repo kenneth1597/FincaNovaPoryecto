@@ -5,6 +5,7 @@
     ViewData["Title"] = "Gestión de usuarios";
     var usuarioActualId = Context.Session.GetInt32("UsuarioId");
     var paginacion = (FincaNovaGestionLotes.Web.ViewSupport.PaginaInfo)ViewBag.Paginacion;
+    var puedeManejarDuenos = ViewBag.PuedeManejarDuenos == true;
 }
 
 @functions {
@@ -44,7 +45,7 @@
         </div>
 
         <div class="fn-v2-table-wrap">
-            <table class="fn-v2-table">
+            <table class="fn-v2-table fn-v2-table-compacta">
                 <thead>
                     <tr>
                         <th scope="col">Usuario</th>
@@ -59,6 +60,7 @@
                     @foreach (var u in Model)
                     {
                         var esYo = u.Id == usuarioActualId;
+                        var puedeManejar = u.Rol != Roles.Duenio || puedeManejarDuenos;
                         <tr class="@(u.Activo ? "" : "fn-v2-row-off")">
                             <td>
                                 <span class="fn-v2-person">
@@ -80,9 +82,9 @@
                                 <span class="fn-v2-sub fn-v2-num">@u.FechaCreacion.ToString("dd/MM/yyyy HH:mm")</span>
                             </td>
                             <td>
-                                @if (u.FechaModificacion.HasValue)
+                                @if (u.FechaModificacion.HasValue && u.ModificadoPor is not null)
                                 {
-                                    <span>@(u.ModificadoPor ?? "Desconocido")</span>
+                                    <span>@u.ModificadoPor</span>
                                     <span class="fn-v2-sub fn-v2-num">@u.FechaModificacion.Value.ToString("dd/MM/yyyy HH:mm")</span>
                                 }
                                 else
@@ -91,14 +93,17 @@
                                 }
                             </td>
                             <td class="fn-v2-right fn-v2-nowrap">
-                                <a asp-action="Edit" asp-route-id="@u.Id" class="fn-v2-row-action">Editar</a>
-                                @if (!esYo)
+                                @if (puedeManejar)
                                 {
-                                    <form asp-action="ToggleEstado" asp-route-id="@u.Id" method="post" class="fn-v2-inline-form">
+                                    <a asp-action="Edit" asp-route-id="@u.Id" class="fn-v2-row-action" aria-label="Editar a @u.Nombre">Editar</a>
+                                }
+                                @if (!esYo && puedeManejar)
+                                {
+                                    <form asp-action="ToggleEstado" asp-route-id="@u.Id" method="post" class="fn-v2-inline-form"
+                                          data-confirmar="@(u.Activo ? $"¿Desactivar a {u.Nombre}? No podrá entrar al sistema hasta que lo actives de nuevo." : null)">
                                         @Html.AntiForgeryToken()
-                                        <button type="submit" class="fn-v2-row-action @(u.Activo ? "" : "is-accent")">@(u.Activo ? "Desactivar" : "Activar")</button>
+                                        <button type="submit" class="fn-v2-row-action @(u.Activo ? "" : "is-accent")" aria-label="@(u.Activo ? "Desactivar" : "Activar") a @u.Nombre">@(u.Activo ? "Desactivar" : "Activar")</button>
                                     </form>
-                                    <button type="button" class="fn-v2-row-action is-danger" data-bs-toggle="modal" data-bs-target="#deleteHardModal-@u.Id">Eliminar</button>
                                 }
                             </td>
                         </tr>
@@ -108,30 +113,4 @@
         </div>
         <partial name="_Paginacion" model="paginacion" />
     </section>
-
-    @* Confirmación del borrado definitivo (una por usuario) *@
-    @foreach (var u in Model.Where(x => x.Id != usuarioActualId))
-    {
-        <div class="modal fade fn-v2-modal" id="deleteHardModal-@u.Id" tabindex="-1" aria-labelledby="deleteHardTitle-@u.Id" aria-hidden="true">
-            <div class="modal-dialog modal-dialog-centered">
-                <div class="modal-content">
-                    <div class="modal-header">
-                        <h2 class="modal-title" id="deleteHardTitle-@u.Id">¿Eliminar a @u.Nombre?</h2>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
-                    </div>
-                    <div class="modal-body">
-                        <p>Se borrará la cuenta de forma permanente. Esta acción no se puede deshacer.</p>
-                        <p class="fn-v2-muted">Si solo quieres quitarle el acceso, usa <strong>Desactivar</strong>: conserva su historial.</p>
-                    </div>
-                    <div class="modal-footer">
-                        <button type="button" class="fn-v2-btn fn-v2-btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                        <form asp-action="Delete" asp-route-id="@u.Id" method="post" class="fn-v2-inline-form">
-                            @Html.AntiForgeryToken()
-                            <button type="submit" class="fn-v2-btn fn-v2-btn-danger">Eliminar definitivamente</button>
-                        </form>
-                    </div>
-                </div>
-            </div>
-        </div>
-    }
 </div>

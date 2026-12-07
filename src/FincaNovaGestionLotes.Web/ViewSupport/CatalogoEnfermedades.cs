@@ -25,6 +25,8 @@ public static class CatalogoEnfermedades
         "Nematodos de la raíz (Meloidogyne y Pratylenchus)"
     };
 
+    public static readonly IReadOnlyList<string> Severidades = new[] { "Leve", "Moderada", "Grave" };
+
     public static bool Existe(string? nombre) =>
         !string.IsNullOrWhiteSpace(nombre) &&
         Nombres.Contains(nombre.Trim(), StringComparer.OrdinalIgnoreCase);

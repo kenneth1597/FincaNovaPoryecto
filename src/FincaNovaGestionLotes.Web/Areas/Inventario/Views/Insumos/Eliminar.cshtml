@@ -9,7 +9,7 @@
     <header class="fn-v2-header">
         <a asp-action="Detalle" asp-route-id="@Model.Id" class="fn-v2-back">@Model.Nombre</a>
         <h1 class="fn-v2-title">¿Eliminar «@Model.Nombre»?</h1>
-        <p class="fn-v2-subtitle">Úselo cuando ya no va a comprar ni usar este insumo.</p>
+        <p class="fn-v2-subtitle">Úsalo cuando ya no vayas a comprar ni usar este insumo.</p>
     </header>
 
     @if (TempData["Error"] is string error)
@@ -43,7 +43,7 @@
                             <text>· usado en @Model.UsosEnTratamientos @(Model.UsosEnTratamientos == 1 ? "tratamiento" : "tratamientos")</text>
                         }
                     </li>
-                    <li>Si se arrepiente, puede verlo en el filtro <strong>Estado: Eliminados</strong> y devolverlo a la lista.</li>
+                    <li>Si te arrepientes, puedes verlo en el filtro <strong>Estado: Eliminados</strong> y devolverlo a la lista.</li>
                 </ul>
             }
             else
@@ -56,9 +56,9 @@
 
             @if (Model.StockActual > 0)
             {
-                <p class="fn-v2-flash is-error" role="note">
+                <p class="fn-v2-flash is-error" role="note"><span>
                     Todavía quedan <strong class="fn-v2-num">@Model.StockActual.ToString("0.##") @Model.Unidad</strong> en existencia.
-                    Si lo elimina, esas existencias ya no se verán en el inventario.
+                    Si lo eliminas, esas existencias ya no se verán en el inventario.</span>
                 </p>
             }
 

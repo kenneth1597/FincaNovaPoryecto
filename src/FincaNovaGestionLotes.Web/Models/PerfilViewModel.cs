@@ -1,4 +1,6 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿using FincaNovaGestionLotes.Web.ViewSupport;
+using System.ComponentModel.DataAnnotations;
+using FincaNovaGestionLotes.Web.Services.Seguridad;
 
 namespace FincaNovaGestionLotes.Web.Models
 {
@@ -7,12 +9,14 @@ namespace FincaNovaGestionLotes.Web.Models
         public int Id { get; set; }
 
         [Required(ErrorMessage = "El nombre completo es obligatorio.")]
-        [StringLength(100, ErrorMessage = "El nombre no puede exceder los 100 caracteres.")]
+        [StringLength(150, ErrorMessage = "El nombre no puede superar los 150 caracteres.")]
+        [RegularExpression(Validaciones.Titulo, ErrorMessage = Validaciones.TituloMsg)]
         [Display(Name = "Nombre Completo")]
         public string NombreCompleto { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "El correo electrónico es obligatorio.")]
-        [EmailAddress(ErrorMessage = "Ingrese un correo válido.")]
+        [StringLength(150, ErrorMessage = "El correo no puede superar los 150 caracteres.")]
+        [RegularExpression(Validaciones.Correo, ErrorMessage = Validaciones.CorreoMsg)]
         [Display(Name = "Correo Electrónico")]
         public string Email { get; set; } = string.Empty;
 
@@ -28,8 +32,7 @@ namespace FincaNovaGestionLotes.Web.Models
         [Display(Name = "Contraseña Actual")]
         public string? CurrentPassword { get; set; }
 
-        [MinLength(6, ErrorMessage = "La nueva contraseña debe tener al menos 6 caracteres.")]
-        [RegularExpression(@"^(?=.*[A-Z])(?=.*[\W_]).{6,}$", ErrorMessage = "La nueva contraseña debe incluir al menos una letra mayúscula y un carácter especial.")]
+        [RegularExpression(PoliticaContrasena.Patron, ErrorMessage = PoliticaContrasena.Mensaje)]
         [DataType(DataType.Password)]
         [Display(Name = "Nueva Contraseña")]
         public string? NewPassword { get; set; }

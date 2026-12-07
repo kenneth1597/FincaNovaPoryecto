@@ -16,6 +16,7 @@
         AccionAuditoria.Modificar => ("Modificó", "fn-v2-status-info"),
         AccionAuditoria.Inactivar => ("Inactivó", "fn-v2-status-warn"),
         AccionAuditoria.Eliminar => ("Eliminó", "fn-v2-status-bad"),
+        AccionAuditoria.Anular => ("Anuló", "fn-v2-status-bad"),
         AccionAuditoria.IniciarSesion => ("Inició sesión", "fn-v2-status-info"),
         AccionAuditoria.CerrarSesion => ("Cerró sesión", "fn-v2-status-neutral"),
         AccionAuditoria.IntentoFallido => ("Intento fallido", "fn-v2-status-warn"),
@@ -41,11 +42,11 @@
     <form method="get" asp-action="Index" class="fn-v2-toolbar" aria-label="Filtros">
         <div class="fn-v2-field">
             <label for="filtroEntidad" class="fn-v2-label">Entidad</label>
-            <input id="filtroEntidad" type="text" name="entidad" value="@ViewBag.Entidad" class="fn-v2-control" placeholder="Ej. Usuario, Gasto, Terreno" />
+            <input id="filtroEntidad" type="text" name="entidad" value="@ViewBag.Entidad" class="fn-v2-control" placeholder="Ej. Usuario, Gasto, Terreno…" autocomplete="off" />
         </div>
         <div class="fn-v2-field">
             <label for="filtroUsuario" class="fn-v2-label">Usuario</label>
-            <input id="filtroUsuario" type="text" name="usuario" value="@ViewBag.Usuario" class="fn-v2-control" placeholder="Nombre del usuario" />
+            <input id="filtroUsuario" type="text" name="usuario" value="@ViewBag.Usuario" class="fn-v2-control" placeholder="Nombre del usuario…" autocomplete="off" />
         </div>
         <div class="fn-v2-field">
             <label for="filtroDesde" class="fn-v2-label">Desde</label>
@@ -108,19 +109,15 @@
                                 <td class="fn-v2-num fn-v2-muted">@local.ToString("HH:mm:ss")</td>
                                 <td>
                                     <span class="@(string.IsNullOrWhiteSpace(registro.Usuario) ? "fn-v2-muted" : "fn-v2-strong")">@(string.IsNullOrWhiteSpace(registro.Usuario) ? "Sistema" : registro.Usuario)</span>
-                                    <div class="fn-bitacora-meta">@(registro.UsuarioId is int uid ? $"ID {uid} · " : "")IP @(registro.DireccionIp ?? "—")</div>
+                                    <div class="fn-bitacora-meta">IP @(registro.DireccionIp ?? "—")</div>
                                 </td>
                                 <td><span class="fn-v2-status @accion.Clase">@accion.Texto</span></td>
                                 <td>
-                                    <span class="fn-v2-strong">@registro.Entidad</span>
-                                    @if (!string.IsNullOrEmpty(registro.EntidadId))
-                                    {
-                                        <span class="fn-v2-muted fn-v2-num"> #@registro.EntidadId</span>
-                                    }
+                                    <span class="fn-v2-strong">@FincaNovaGestionLotes.Web.Services.Auditoria.NombresAuditoria.Entidad(registro.Entidad)</span>
                                     <div class="fn-bitacora-meta">@(registro.Modulo ?? "—")</div>
                                 </td>
                                 <td>
-                                    <div class="fn-v2-clamp" title="@registro.Descripcion">@registro.Descripcion</div>
+                                    <div>@registro.Descripcion</div>
                                     @if (!string.IsNullOrEmpty(registro.ValorAnterior) || !string.IsNullOrEmpty(registro.ValorNuevo))
                                     {
                                         <dl class="fn-bitacora-cambio">

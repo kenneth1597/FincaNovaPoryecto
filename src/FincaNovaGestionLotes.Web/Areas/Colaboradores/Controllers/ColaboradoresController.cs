@@ -35,10 +35,11 @@ public class ColaboradoresController : Controller
         if (!string.IsNullOrWhiteSpace(filtro.Q))
         {
             var t = filtro.Q.Trim();
+            var sinGuiones = t.Replace("-", "");
             query = query.Where(c =>
-                c.Nombre.Contains(t) ||
-                c.Identificacion.Contains(t) ||
-                c.Cargo.Contains(t));
+                EF.Functions.Collate(c.Nombre, Validaciones.SinTildes).Contains(t) ||
+                (sinGuiones != "" && c.Identificacion.Replace("-", "").Contains(sinGuiones)) ||
+                EF.Functions.Collate(c.Cargo, Validaciones.SinTildes).Contains(t));
         }
 
         if (filtro.Estado == "Activos")
@@ -80,6 +81,7 @@ public class ColaboradoresController : Controller
     }
 
     [HttpGet]
+    [PermiteFechasFuturas]
     public async Task<IActionResult> Historial(int id, int? terrenoId, DateTime? desde, DateTime? hasta, int pagina = 1)
     {
         var vm = await _db.Colaboradores.AsNoTracking()
@@ -109,7 +111,8 @@ public class ColaboradoresController : Controller
             .Where(lc => lc.ColaboradorId == id);
 
         if (terrenoId is { } idTerreno)
-            participaciones = participaciones.Where(lc => lc.Labor.TerrenoId == idTerreno);
+            participaciones = participaciones.Where(lc =>
+                lc.Labor.TerrenoId == idTerreno || lc.Labor.Terreno.FincaPadreId == idTerreno);
         if (desde is { } d)
             participaciones = participaciones.Where(lc => lc.Labor.Fecha >= d.Date);
         if (hasta is { } h)
@@ -232,12 +235,13 @@ public class ColaboradoresController : Controller
         if (colaborador is null) return NotFound();
 
         await ValidarIdentificacionAsync(model);
-        await ValidarUsuarioAsync(model);
+        await ValidarUsuarioAsync(model, colaborador.UsuarioId);
         await CargarUsuariosAsync(model);
 
         if (!ModelState.IsValid)
             return View(model);
 
+        var seInactiva = colaborador.Activo && !model.Activo;
         colaborador.Nombre = model.Nombre.Trim();
         colaborador.Identificacion = model.Identificacion.Trim();
         colaborador.Telefono = model.Telefono.Trim();
@@ -252,7 +256,8 @@ public class ColaboradoresController : Controller
         await _audit.RegistrarAsync(AccionAuditoria.Modificar, nameof(Colaborador), colaborador.Id.ToString(),
             $"Edición del colaborador {colaborador.Nombre}");
 
-        TempData["Ok"] = $"Colaborador «{colaborador.Nombre}» actualizado.";
+        TempData["Ok"] = $"Colaborador «{colaborador.Nombre}» actualizado." +
+                         (seInactiva ? await AvisoLaboresAbiertasAsync(colaborador.Id) : "");
         return RedirectToAction(nameof(Index));
     }
 
@@ -272,8 +277,21 @@ public class ColaboradoresController : Controller
             nameof(Colaborador), colaborador.Id.ToString(),
             $"Colaborador {colaborador.Nombre} {(colaborador.Activo ? "activado" : "inactivado")}");
 
-        TempData["Ok"] = $"Colaborador «{colaborador.Nombre}» {(colaborador.Activo ? "activado" : "inactivado")}.";
+        TempData["Ok"] = $"Colaborador «{colaborador.Nombre}» {(colaborador.Activo ? "activado" : "inactivado")}." +
+                         (colaborador.Activo ? "" : await AvisoLaboresAbiertasAsync(colaborador.Id));
         return RedirectToAction(nameof(Index));
+    }
+
+    /// <summary>Al inactivar: avisa si quedó asignado a labores sin terminar.</summary>
+    private async Task<string> AvisoLaboresAbiertasAsync(int colaboradorId)
+    {
+        var abiertas = await _db.LaboresColaboradores.CountAsync(lc =>
+            lc.ColaboradorId == colaboradorId && !lc.ParteTerminada &&
+            (lc.Labor.Estado == EstadoLabor.Pendiente || lc.Labor.Estado == EstadoLabor.EnProceso));
+        if (abiertas == 0) return "";
+
+        return $" Sigue asignado a {abiertas} {(abiertas == 1 ? "labor abierta" : "labores abiertas")}: " +
+               "ya no se le pueden registrar horas; quítalo de la labor o marca su parte como terminada.";
     }
 
     private async Task ValidarIdentificacionAsync(ColaboradorFormViewModel model)
@@ -281,18 +299,22 @@ public class ColaboradoresController : Controller
         if (string.IsNullOrWhiteSpace(model.Identificacion))
             return;
 
-        var identificacion = model.Identificacion.Trim();
-        var existe = await _db.Colaboradores.AnyAsync(c => c.Identificacion == identificacion && c.Id != model.Id);
+        // Los guiones no cuentan: 1-2345-6789 y 123456789 son la misma persona.
+        var identificacion = model.Identificacion.Trim().Replace("-", "");
+        var existe = await _db.Colaboradores.AnyAsync(c =>
+            c.Identificacion.Replace("-", "") == identificacion && c.Id != model.Id);
         if (existe)
             ModelState.AddModelError(nameof(model.Identificacion), "Ya existe un colaborador registrado con esa identificación.");
     }
 
-    private async Task ValidarUsuarioAsync(ColaboradorFormViewModel model)
+    private async Task ValidarUsuarioAsync(ColaboradorFormViewModel model, int? usuarioActual = null)
     {
         if (model.UsuarioId is not { } usuarioId)
             return;
 
-        var usuarioValido = await _db.Usuarios.AnyAsync(u => u.Id == usuarioId && u.Activo);
+        // El usuario que ya tenía se conserva aunque esté inactivo; uno nuevo debe estar activo.
+        var usuarioValido = usuarioId == usuarioActual
+                            || await _db.Usuarios.AnyAsync(u => u.Id == usuarioId && u.Activo);
         if (!usuarioValido)
         {
             ModelState.AddModelError(nameof(model.UsuarioId), "El usuario seleccionado no existe o está inactivo.");
@@ -313,7 +335,7 @@ public class ColaboradoresController : Controller
         model.Usuarios = await _db.Usuarios.AsNoTracking()
             .Where(u => (u.Activo && !vinculados.Contains(u.Id)) || u.Id == model.UsuarioId)
             .OrderBy(u => u.Nombre)
-            .Select(u => new UsuarioOpcionViewModel { Id = u.Id, Texto = u.Nombre + " (" + u.Email + ") — " + u.Rol })
+            .Select(u => new UsuarioOpcionViewModel { Id = u.Id, Texto = u.Nombre + " (" + u.Email + ") — " + u.Rol + (u.Activo ? "" : " (inactivo)") })
             .ToListAsync();
     }
 }

@@ -1,32 +1,20 @@
 using System.ComponentModel.DataAnnotations;
-using FincaNovaGestionLotes.Web.Domain.Common;
-using FincaNovaGestionLotes.Web.Domain.Terrenos;
 
 namespace FincaNovaGestionLotes.Web.Domain.Produccion;
 
 /// <summary>
-/// Peso final del café seco procesado, sin cáscara (HU-15). La merma entre
-/// etapas se calcula por lote y período.
+/// Peso del café oro: ya trillado, sin cáscara y listo para tostar (HU-15). La merma
+/// entre etapas se calcula por lote y período.
 /// </summary>
-public class PesoProcesado : AuditableEntity
+public class PesoProcesado : PesoCafe
 {
-    public int TerrenoId { get; set; }
-    public Terreno Terreno { get; set; } = null!;
+    /// <summary>Humedad medida del café oro; vacía si no se midió (se toma como 11 %).</summary>
+    [Range(5, 30)]
+    public decimal? HumedadPorcentaje { get; set; }
 
-    public int PeriodoProductivoId { get; set; }
-    public PeriodoProductivo PeriodoProductivo { get; set; } = null!;
-
-    /// <summary>Garantiza que el lote esté asignado al período.</summary>
-    public PeriodoTerreno PeriodoTerreno { get; set; } = null!;
-
-    public DateTime Fecha { get; set; }
-
-    [Range(0.01, 100000000)]
-    public decimal PesoKg { get; set; }
-
-    [StringLength(500)]
-    public string? Observaciones { get; set; }
-
-    [StringLength(150)]
-    public string? RegistradoPor { get; set; }
+    /// <summary>
+    /// Columna calculada en la base: el peso llevado al 11 % de humedad, como lo pide el
+    /// ICAFE para comparar rendimientos: peso × (100 − humedad) ÷ (100 − 11).
+    /// </summary>
+    public decimal PesoBaseKg { get; private set; }
 }

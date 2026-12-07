@@ -13,6 +13,8 @@ using FincaNovaGestionLotes.Web.Domain;
 using FincaNovaGestionLotes.Web.Services.Auditoria;
 using FincaNovaGestionLotes.Web.ViewSupport;
 using FincaNovaGestionLotes.Web.Services.Pagos;
+using FincaNovaGestionLotes.Web.Services.Seguridad;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace FincaNovaGestionLotes.Web.Controllers;
 
@@ -22,9 +24,24 @@ public class AccountController : Controller
     private readonly IEmailService _emailService;
     private readonly IAuditService _audit;
     private readonly PagosTrabajadoresService _pagos;
+    private readonly IConfiguration _config;
+    private readonly ILogger<AccountController> _logger;
+    private readonly IntentosContrasena _intentos;
 
-    public AccountController(AppDbContext context, IEmailService emailService, IAuditService audit, PagosTrabajadoresService pagos)
+    // El mismo texto exista o no la cuenta, y esté o no bloqueada: así nadie averigua qué correos están registrados.
+    private static readonly string MensajeAccesoFallido =
+        $"Correo o contraseña incorrectos. Después de {IntentosContrasena.Maximo} intentos fallidos, la cuenta se bloquea {IntentosContrasena.Minutos} minutos; " +
+        "si no recuerdas la contraseña, puedes restablecerla.";
+
+    // Se compara contra este hash cuando la cuenta no existe, para que la respuesta tarde lo mismo.
+    private static readonly string HashFicticio = BCrypt.Net.BCrypt.HashPassword(SesionUsuario.NuevoToken());
+
+    public AccountController(AppDbContext context, IEmailService emailService, IAuditService audit, PagosTrabajadoresService pagos,
+        IConfiguration config, ILogger<AccountController> logger, IntentosContrasena intentos)
     {
+        _intentos = intentos;
+        _config = config;
+        _logger = logger;
         _context = context;
         _emailService = emailService;
         _audit = audit;
@@ -34,16 +51,22 @@ public class AccountController : Controller
     #region Login
     [HttpGet]
     [PermitirSinSesion]
-    public IActionResult Login()
+    public IActionResult Login(bool espera = false)
     {
         if (HttpContext.Session.GetInt32("UsuarioId") is not null)
             return RedirectToAction("Index", "Home");
+
+        // Llega aquí quien superó el límite de intentos por minuto (Program.cs).
+        if (espera)
+            ModelState.AddModelError(string.Empty, "Hiciste demasiados intentos seguidos. Espera unos minutos y vuelve a probar.");
 
         return View();
     }
 
     [HttpPost]
     [PermitirSinSesion]
+    [ValidateAntiForgeryToken]
+    [EnableRateLimiting("login")]
     public async Task<IActionResult> Login(LoginViewModel model)
     {
         if (!ModelState.IsValid)
@@ -55,71 +78,81 @@ public class AccountController : Controller
         // 1. Verificar si el usuario existe
         if (usuario == null)
         {
+            BCrypt.Net.BCrypt.Verify(model.Password, HashFicticio);
             await _audit.RegistrarAsync(AccionAuditoria.IntentoFallido, nameof(Usuario), "",
                 $"Intento de inicio de sesión con un correo no registrado o inactivo: {model.Email.Trim()}",
                 usuario: model.Email.Trim());
-            ModelState.AddModelError(string.Empty, "Credenciales incorrectas.");
-            return View(model);
+            return AccesoFallido(model);
         }
 
-        // 2. Verificar si la cuenta ya está bloqueada por intentos fallidos
-        if (usuario.Bloqueado)
+        // 2. Bloqueo temporal por intentos fallidos desde este mismo origen: se levanta solo al cumplirse el plazo
+        var origen = IntentosContrasena.OrigenDe(HttpContext);
+        if (_intentos.Apartar(usuario.Id, origen) is not { } intento)
         {
-            TempData["ErrorMessage"] = "Tu cuenta ha sido bloqueada por superar el límite de intentos fallidos. Por favor, restablece tu contraseña para desbloquearla.";
-            return RedirectToAction("ForgotPassword");
+            BCrypt.Net.BCrypt.Verify(model.Password, HashFicticio);
+            return AccesoFallido(model);
         }
 
         // 3. Validar la contraseña con BCrypt
         if (!BCrypt.Net.BCrypt.Verify(model.Password, usuario.PasswordHash))
         {
-            // Incrementar el contador de intentos fallidos
-            usuario.IntentosFallidos++;
-            await _audit.RegistrarAsync(AccionAuditoria.IntentoFallido, nameof(Usuario), usuario.Id.ToString(),
-                $"Contraseña incorrecta al iniciar sesión ({usuario.IntentosFallidos} de 3)", usuario: usuario.Nombre);
-
-            if (usuario.IntentosFallidos >= 3)
-            {
-                usuario.Bloqueado = true;
-                _context.Usuarios.Update(usuario);
-                await _context.SaveChangesAsync();
-
-                await _audit.RegistrarAsync(AccionAuditoria.Inactivar, nameof(Usuario), usuario.Id.ToString(),
-                    $"Bloqueo automático de {usuario.Email} por 3 intentos fallidos de inicio de sesión",
-                    "Bloqueado: No", "Bloqueado: Sí", usuario: usuario.Nombre);
-
-                TempData["ErrorMessage"] = "Has superado el límite de 3 intentos fallidos. Tu cuenta ha sido bloqueada; restablece tu contraseña para recuperar el acceso.";
-                return RedirectToAction("ForgotPassword");
-            }
-
-            _context.Usuarios.Update(usuario);
-            await _context.SaveChangesAsync();
-
-            int intentosRestantes = 3 - usuario.IntentosFallidos;
-            ModelState.AddModelError(string.Empty, $"Credenciales incorrectas. Te quedan {intentosRestantes} intento(s) antes de bloquear la cuenta.");
-            return View(model);
+            await RegistrarFalloAsync(usuario, intento, "al iniciar sesión", usuario.Nombre);
+            return AccesoFallido(model);
         }
 
         // 4. Si la contraseña es correcta, reiniciar contador de intentos fallidos
-        if (usuario.IntentosFallidos > 0)
-        {
-            usuario.IntentosFallidos = 0;
-            _context.Usuarios.Update(usuario);
-            await _context.SaveChangesAsync();
-        }
+        _intentos.Acerto(usuario.Id, origen);
 
-
-        HttpContext.Session.SetString("UsuarioNombre", usuario.Nombre);
-        HttpContext.Session.SetInt32("UsuarioId", usuario.Id);
-        HttpContext.Session.SetString("UsuarioRol", usuario.Rol);
+        SesionUsuario.Iniciar(HttpContext, usuario);
 
         await _audit.RegistrarAsync(AccionAuditoria.IniciarSesion, nameof(Usuario), usuario.Id.ToString(),
             $"Inicio de sesión de {usuario.Email} ({usuario.Rol})");
 
         return RedirectToAction("Index", "Home");
     }
+
+    private async Task RegistrarFalloAsync(Usuario usuario, int intento, string donde, string? nombre = null)
+    {
+        await _audit.RegistrarAsync(AccionAuditoria.IntentoFallido, nameof(Usuario), usuario.Id.ToString(),
+            $"Contraseña incorrecta {donde} ({intento} de {IntentosContrasena.Maximo})", usuario: nombre);
+        if (intento >= IntentosContrasena.Maximo)
+            await _audit.RegistrarAsync(AccionAuditoria.Inactivar, nameof(Usuario), usuario.Id.ToString(),
+                $"Bloqueo automático de {usuario.Email} por {IntentosContrasena.Maximo} intentos fallidos {donde}, solo desde donde se hicieron",
+                "Bloqueado: No", $"Bloqueado: hasta {DateTime.Now.AddMinutes(IntentosContrasena.Minutos):dd/MM/yyyy HH:mm}", usuario: nombre);
+    }
+
+    private ViewResult AccesoFallido(LoginViewModel model)
+    {
+        ModelState.AddModelError(string.Empty, MensajeAccesoFallido);
+        return View("Login", model);
+    }
     #endregion
 
     #region Olvidé mi Contraseña
+    private const int MinutosEnlace = 5;
+
+    // En producción el enlace siempre usa el dominio configurado (App:UrlBase), nunca el que mandó el navegador.
+    private string EnlaceRecuperacion(string token, string email)
+    {
+        var valores = new { token, email };
+        var urlBase = _config["App:UrlBase"]?.TrimEnd('/');
+        return string.IsNullOrWhiteSpace(urlBase)
+            ? Url.Action("ResetPassword", "Account", valores, Request.Scheme)!
+            : urlBase + Url.Action("ResetPassword", "Account", valores);
+    }
+
+    // El correo tarda varios segundos: se envía aparte para que la respuesta demore igual en todos los casos.
+    private void EnviarEnSegundoPlano(Func<IEmailService, Task> enviar)
+    {
+        var correo = _emailService;
+        var logger = _logger;
+        _ = Task.Run(async () =>
+        {
+            try { await enviar(correo); }
+            catch (Exception ex) { logger.LogError(ex, "No se pudo enviar el correo."); }
+        });
+    }
+
     [HttpGet]
     [PermitirSinSesion]
     public IActionResult ForgotPassword()
@@ -130,6 +163,7 @@ public class AccountController : Controller
     [HttpPost]
     [PermitirSinSesion]
     [ValidateAntiForgeryToken]
+    [EnableRateLimiting("recuperacion")]
     public async Task<IActionResult> ForgotPassword(string email)
     {
         if (string.IsNullOrWhiteSpace(email))
@@ -139,33 +173,23 @@ public class AccountController : Controller
         }
 
         var usuario = await _context.Usuarios
-            .FirstOrDefaultAsync(u => u.Email.ToLower() == email.Trim().ToLower());
+            .FirstOrDefaultAsync(u => u.Email.ToLower() == email.Trim().ToLower() && u.Activo);
 
-        if (usuario == null)
+        // Con un enlace enviado hace menos de 2 minutos no se manda otro, para no llenarle el correo a nadie.
+        var reciente = usuario?.PasswordResetTokenExpiration > DateTime.Now.AddMinutes(MinutosEnlace - 2);
+
+        // La respuesta es la misma exista o no la cuenta: no revelamos qué correos están registrados.
+        if (usuario != null && !reciente)
         {
-            // Por seguridad, no revelamos si el correo existe o no
-            TempData["SuccessMessage"] = "Si el correo existe en nuestro sistema, hemos enviado un enlace de recuperación.";
-            return RedirectToAction("Login");
+            // En la base solo queda la huella del token; el token va únicamente en el correo.
+            var token = SesionUsuario.NuevoToken();
+            usuario.PasswordResetToken = SesionUsuario.Huella(token);
+            usuario.PasswordResetTokenExpiration = DateTime.Now.AddMinutes(MinutosEnlace);
+            await _context.SaveChangesAsync();
+
+            var (destino, enlace) = (usuario.Email, EnlaceRecuperacion(token, usuario.Email));
+            EnviarEnSegundoPlano(correo => correo.SendPasswordResetEmailAsync(destino, enlace));
         }
-
-        // 1. Generar token único
-        string token = Guid.NewGuid().ToString("N");
-
-        // 2. Definir expiración a 5 minutos a partir de este instante
-        usuario.PasswordResetToken = token;
-        usuario.PasswordResetTokenExpiration = DateTime.Now.AddMinutes(5);
-
-        _context.Usuarios.Update(usuario);
-        await _context.SaveChangesAsync();
-
-  
-        // 3. Generar URL Restablecer Contraseña
-        var resetLink = Url.Action("ResetPassword", "Account",
-            new { token = token, email = usuario.Email },
-            protocol: Request.Scheme) ?? string.Empty;
-
-        // 4. Enviar el correo usando SmtpEmailService
-        await _emailService.SendPasswordResetEmailAsync(usuario.Email, resetLink);
 
         TempData["SuccessMessage"] = "Si el correo existe en nuestro sistema, hemos enviado un enlace de recuperación.";
         return RedirectToAction("Login");
@@ -183,8 +207,9 @@ public class AccountController : Controller
             return RedirectToAction("Login");
         }
 
+        var huella = SesionUsuario.Huella(token);
         var usuario = await _context.Usuarios
-            .FirstOrDefaultAsync(u => u.Email.ToLower() == email.ToLower() && u.PasswordResetToken == token);
+            .FirstOrDefaultAsync(u => u.Email.ToLower() == email.ToLower() && u.PasswordResetToken == huella && u.Activo);
 
         // Validar si el usuario/token existe y si aún NO ha expirado
         if (usuario == null || usuario.PasswordResetTokenExpiration == null || usuario.PasswordResetTokenExpiration < DateTime.Now)
@@ -205,12 +230,14 @@ public class AccountController : Controller
     [HttpPost]
     [PermitirSinSesion]
     [ValidateAntiForgeryToken]
+    [EnableRateLimiting("login")]
     public async Task<IActionResult> ResetPassword(ResetPasswordViewModel model)
     {
         if (!ModelState.IsValid) return View(model);
 
+        var huella = SesionUsuario.Huella(model.Token);
         var usuario = await _context.Usuarios
-            .FirstOrDefaultAsync(u => u.Email.ToLower() == model.Email.ToLower() && u.PasswordResetToken == model.Token);
+            .FirstOrDefaultAsync(u => u.Email.ToLower() == model.Email.ToLower() && u.PasswordResetToken == huella && u.Activo);
 
         // Validar nuevamente la expiración al procesar el formulario
         if (usuario == null || usuario.PasswordResetTokenExpiration == null || usuario.PasswordResetTokenExpiration < DateTime.Now)
@@ -225,15 +252,12 @@ public class AccountController : Controller
         // Invalidate/Limpiar el token para que no se vuelva a usar
         usuario.PasswordResetToken = null;
         usuario.PasswordResetTokenExpiration = null;
-        usuario.IntentosFallidos = 0;
         usuario.FechaModificacion = DateTime.Now;
         usuario.ModificadoPor = usuario.Nombre;
 
-        var estabaBloqueado = usuario.Bloqueado;
-        usuario.Bloqueado = false;
-
         _context.Usuarios.Update(usuario);
         await _context.SaveChangesAsync();
+        var estabaBloqueado = _intentos.Limpiar(usuario.Id);
 
         await _audit.RegistrarAsync(AccionAuditoria.Modificar, nameof(Usuario), usuario.Id.ToString(),
             $"Restablecimiento de contraseña de {usuario.Email} por enlace de recuperación",
@@ -245,7 +269,8 @@ public class AccountController : Controller
     }
 
     #region Logout
-    [HttpGet]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
     [PermitirSinSesion]
     public async Task<IActionResult> Logout()
     {
@@ -253,32 +278,10 @@ public class AccountController : Controller
         if (HttpContext.Session.GetInt32("UsuarioId") is int id)
             await _audit.RegistrarAsync(AccionAuditoria.CerrarSesion, nameof(Usuario), id.ToString(),
                 $"Cierre de sesión de {HttpContext.Session.GetString("UsuarioNombre")}");
-        HttpContext.Session.Clear();
+        SesionUsuario.Cerrar(HttpContext);
         return RedirectToAction("Login", "Account");
     }
     #endregion
-
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    [RequiereRol(Roles.Administrador, Roles.Duenio)]
-    public async Task<IActionResult> CambiarRol(int usuarioId, string nuevoRol)
-    {
-        if (!Roles.EsValido(nuevoRol))
-            return BadRequest();
-
-        var usuario = await _context.Usuarios.FindAsync(usuarioId);
-        if (usuario != null && usuario.Rol != nuevoRol)
-        {
-            var rolAnterior = usuario.Rol;
-            usuario.Rol = nuevoRol;
-            await _context.SaveChangesAsync();
-
-            await _audit.RegistrarAsync(AccionAuditoria.Modificar, nameof(Usuario), usuario.Id.ToString(),
-                $"Cambio de rol de {usuario.Email}", $"Rol: {rolAnterior}", $"Rol: {nuevoRol}");
-        }
-
-        return RedirectToAction("Index", "Usuarios");
-    }
 
     #region Mi Perfil
 
@@ -332,7 +335,7 @@ public class AccountController : Controller
 
         model.RolNombre = string.IsNullOrEmpty(usuario.Rol) ? "Sin Rol" : usuario.Rol;
 
-        var emailLimpio = model.Email.Trim().ToLower();
+        var emailLimpio = (model.Email ?? "").Trim().ToLower();
         bool emailExistente = await _context.Usuarios
             .AnyAsync(u => u.Email.ToLower() == emailLimpio && u.Id != usuarioId.Value);
 
@@ -343,15 +346,28 @@ public class AccountController : Controller
 
         bool deseaCambiarPassword = !string.IsNullOrWhiteSpace(model.NewPassword);
 
-        if (deseaCambiarPassword)
+        bool cambiaEmail = emailLimpio != usuario.Email.ToLower();
+
+        // Cambiar el correo permite recuperar la cuenta con él: se pide la contraseña igual que para cambiar la contraseña.
+        if (deseaCambiarPassword || cambiaEmail)
         {
             if (string.IsNullOrWhiteSpace(model.CurrentPassword))
             {
-                ModelState.AddModelError("CurrentPassword", "Debe ingresar su contraseña actual para autorizar el cambio.");
+                ModelState.AddModelError("CurrentPassword", "Escribe tu contraseña actual para autorizar el cambio.");
+            }
+            else if (_intentos.Apartar(usuario.Id, IntentosContrasena.Perfil) is not { } intento)
+            {
+                ModelState.AddModelError("CurrentPassword",
+                    $"Fallaste la contraseña {IntentosContrasena.Maximo} veces. Espera {IntentosContrasena.Minutos} minutos y vuelve a probar.");
             }
             else if (!BCrypt.Net.BCrypt.Verify(model.CurrentPassword, usuario.PasswordHash))
             {
+                await RegistrarFalloAsync(usuario, intento, "en Mi perfil");
                 ModelState.AddModelError("CurrentPassword", "La contraseña actual es incorrecta.");
+            }
+            else
+            {
+                _intentos.Acerto(usuario.Id, IntentosContrasena.Perfil);
             }
         }
 
@@ -362,6 +378,7 @@ public class AccountController : Controller
         }
 
         var antes = $"Nombre: {usuario.Nombre}; Correo: {usuario.Email}";
+        var correoAnterior = usuario.Email;
 
         // Actualizar datos del usuario
         usuario.Nombre = model.NombreCompleto.Trim();
@@ -379,6 +396,13 @@ public class AccountController : Controller
         if (despues != antes)
             await _audit.RegistrarAsync(AccionAuditoria.Modificar, nameof(Usuario), usuario.Id.ToString(),
                 $"{usuario.Email} actualizó su propio perfil", antes, despues);
+
+        // Las demás sesiones abiertas con la contraseña anterior se cierran; esta sigue.
+        if (deseaCambiarPassword)
+            SesionUsuario.RenovarSello(HttpContext, usuario.PasswordHash);
+
+        if (cambiaEmail)
+            EnviarEnSegundoPlano(correo => correo.SendEmailChangedNoticeAsync(correoAnterior));
 
         // Actualizar el nombre en la sesión
         HttpContext.Session.SetString("UsuarioNombre", usuario.Nombre);

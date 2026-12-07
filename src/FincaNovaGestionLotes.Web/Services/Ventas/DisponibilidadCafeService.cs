@@ -55,7 +55,7 @@ public class DisponibilidadCafeService
 
         if (tipo != TipoCafeVenta.Fruta && unidad != UnidadVentaCafe.Kilogramo)
             return new DisponibilidadCafe(pid, nombre, 0, 0, 0, "kg",
-                "El café seco o procesado se vende en kilos: elija «Kilogramo» como unidad.");
+                "El café seco o procesado se vende en kilos: elige «Kilogramo» como unidad.");
 
         // Lo que se tiene, en la unidad base del tipo de café (fruta: cajuelas; seco y procesado: kg).
         decimal producidoBase;

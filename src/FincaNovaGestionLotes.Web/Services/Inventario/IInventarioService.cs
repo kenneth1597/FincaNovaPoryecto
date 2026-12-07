@@ -4,6 +4,12 @@ using FincaNovaGestionLotes.Web.Domain.Labores;
 
 namespace FincaNovaGestionLotes.Web.Services.Inventario;
 
+/// <summary>Fecha más próxima (o ya pasada) de lo que queda y cuánto de eso está vencido.</summary>
+public record VencimientoInsumo(DateTime Fecha, decimal CantidadVencida)
+{
+    public bool Vencido => CantidadVencida > 0;
+}
+
 public interface IInventarioService
 {
     /// <summary>Suma la cantidad al stock y registra el movimiento de entrada (HU-22).</summary>
@@ -17,6 +23,12 @@ public interface IInventarioService
     /// </summary>
     Task RegistrarSalidaAsync(Insumo insumo, decimal cantidad, DateTime fecha, string observaciones,
         ProductoTratamiento? productoTratamiento = null, LaborInsumo? laborInsumo = null);
+
+    /// <summary>
+    /// Vencimiento de lo que queda en existencia, por insumo. Supone que se usa primero lo que vence antes.
+    /// Solo incluye insumos con existencias y fecha de vencimiento registrada.
+    /// </summary>
+    Task<Dictionary<int, VencimientoInsumo>> VencimientosAsync();
 
     /// <summary>Abre o cierra la alerta de stock mínimo del insumo (HU-25).</summary>
     Task SincronizarAlertaAsync(Insumo insumo);

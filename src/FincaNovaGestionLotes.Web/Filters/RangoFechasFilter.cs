@@ -5,7 +5,7 @@ namespace FincaNovaGestionLotes.Web.Filters;
 
 /// <summary>
 /// Regla única para los filtros de fechas de los listados y reportes (Desde / Hasta):
-/// ninguna fecha puede pasar de hoy y "Desde" no puede quedar después de "Hasta".
+/// ninguna fecha puede pasar de hoy (salvo con <see cref="PermiteFechasFuturasAttribute"/>) y "Desde" no puede quedar después de "Hasta".
 /// El navegador ya lo impide (site.js); esto cubre enlaces escritos a mano o
 /// navegadores sin calendario.
 /// </summary>
@@ -22,6 +22,7 @@ public class RangoFechasFilter : IActionFilter
             return;
 
         var avisos = new List<string>();
+        var futuras = context.ActionDescriptor.EndpointMetadata.OfType<PermiteFechasFuturasAttribute>().Any();
 
         // 1) Parámetros sueltos: Index(DateTime? desde, DateTime? hasta)
         var claveDesde = Buscar(context.ActionArguments, NombresDesde);
@@ -30,7 +31,7 @@ public class RangoFechasFilter : IActionFilter
         {
             var desde = claveDesde is null ? null : context.ActionArguments[claveDesde] as DateTime?;
             var hasta = claveHasta is null ? null : context.ActionArguments[claveHasta] as DateTime?;
-            if (Corregir(ref desde, ref hasta, avisos))
+            if (Corregir(ref desde, ref hasta, avisos, futuras))
             {
                 if (claveDesde is not null) context.ActionArguments[claveDesde] = desde;
                 if (claveHasta is not null) context.ActionArguments[claveHasta] = hasta;
@@ -51,7 +52,7 @@ public class RangoFechasFilter : IActionFilter
 
             var desde = EsFecha(propDesde) ? (DateTime?)propDesde!.GetValue(argumento) : null;
             var hasta = EsFecha(propHasta) ? (DateTime?)propHasta!.GetValue(argumento) : null;
-            if (Corregir(ref desde, ref hasta, avisos))
+            if (Corregir(ref desde, ref hasta, avisos, futuras))
             {
                 if (EsFecha(propDesde) && propDesde!.CanWrite) propDesde.SetValue(argumento, desde);
                 if (EsFecha(propHasta) && propHasta!.CanWrite) propHasta.SetValue(argumento, hasta);
@@ -66,12 +67,12 @@ public class RangoFechasFilter : IActionFilter
     public void OnActionExecuted(ActionExecutedContext context) { }
 
     /// <summary>Devuelve true si tuvo que cambiar alguna fecha.</summary>
-    private static bool Corregir(ref DateTime? desde, ref DateTime? hasta, List<string> avisos)
+    private static bool Corregir(ref DateTime? desde, ref DateTime? hasta, List<string> avisos, bool futuras)
     {
         var hoy = DateTime.Today;
         var cambio = false;
 
-        if (desde?.Date > hoy || hasta?.Date > hoy)
+        if (!futuras && (desde?.Date > hoy || hasta?.Date > hoy))
         {
             if (desde?.Date > hoy) desde = hoy;
             if (hasta?.Date > hoy) hasta = hoy;

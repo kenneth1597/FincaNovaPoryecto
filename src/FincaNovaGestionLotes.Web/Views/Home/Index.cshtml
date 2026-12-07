@@ -38,7 +38,7 @@
         var t = DateTime.UtcNow - utc.Value;
         if (t.TotalMinutes < 1) return "hace un momento";
         if (t.TotalMinutes < 60) return $"hace {(int)t.TotalMinutes} min";
-        if (t.TotalHours < 24) return $"hace {(int)t.TotalHours} h";
+        if (t.TotalHours < 24) return $"hace {(int)t.TotalHours}\u00A0h";
         return utc.Value.ToLocalTime().ToString("d 'de' MMM", cr);
     }
 }
@@ -69,6 +69,15 @@
                     {
                         <span>Cosecha cerrada · del @Model.PeriodoInicio!.Value.ToString("d 'de' MMMM", cr) al @(Model.PeriodoFin?.ToString("d 'de' MMMM 'de' yyyy", cr) ?? "cierre")</span>
                     }
+                    else if (Model.PeriodoFuturo)
+                    {
+                        <span>Próxima cosecha · empieza el @Model.PeriodoInicio!.Value.ToString("d 'de' MMMM 'de' yyyy", cr)</span>
+                    }
+                    else if (Model.PeriodoTerminado)
+                    {
+                        <span>Terminó el @Model.PeriodoFin!.Value.ToString("d 'de' MMMM 'de' yyyy", cr), sin cerrar</span>
+                        <a class="fn-hero-sub-link" asp-area="Produccion" asp-controller="Periodos" asp-action="Index">Continuar o cerrar</a>
+                    }
                     else
                     {
                         <span>En curso desde el @Model.PeriodoInicio!.Value.ToString("d 'de' MMMM 'de' yyyy", cr)</span>
@@ -81,7 +90,7 @@
                             <span style="width: @((a * 100).ToString("0.##", CultureInfo.InvariantCulture))%"></span>
                         </div>
                     }
-                    <span class="fn-hero-season-text"><strong>Semana @semanaDeCosecha</strong> · día @Model.DiasDeCosecha de la cosecha</span>
+                    <span class="fn-hero-season-text" hidden="@(Model.PeriodoFuturo || Model.PeriodoTerminado)"><strong>Semana @semanaDeCosecha</strong> · día @Model.DiasDeCosecha de la cosecha</span>
                 </div>
             </div>
 
@@ -89,7 +98,7 @@
                 <div class="fn-hero-figure fn-hero-figure-main">
                     <dt>Cajuelas recolectadas</dt>
                     <dd class="fn-v2-num">@Model.Cajuelas.ToString("N0")</dd>
-                    <span>@Model.PesoKg.ToString("N0") kg estimados · @Model.Recolecciones @(Model.Recolecciones == 1 ? "recolección" : "recolecciones")</span>
+                    <span>@Model.PesoKg.ToString("N0")&nbsp;kg estimados · @Model.Recolecciones @(Model.Recolecciones == 1 ? "recolección" : "recolecciones")</span>
                 </div>
                 <div class="fn-hero-figure">
                     <dt>Costo de producción</dt>
@@ -121,7 +130,7 @@
                             <span class="fn-mod-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-9" /><path d="M12 12C12 8 9.5 5.5 5 5.5c0 4.2 2.8 6.5 7 6.5Z" /><path d="M12 14c0-3.2 2.4-5.5 7-5.5 0 3.6-2.6 5.5-7 5.5Z" /><path d="M7 21h10" /></svg></span>
                             <span class="fn-mod-name">Producción</span>
                         </a>
-                        <p class="fn-mod-figure"><strong class="fn-v2-num">@Model.CajuelasEstaSemana.ToString("0.##")</strong> cajuelas esta semana</p>
+                        <p class="fn-mod-figure"><strong class="fn-v2-num">@Model.CajuelasEstaSemana.ToString("0.##")</strong> @(Model.CajuelasEstaSemana == 1 ? "cajuela" : "cajuelas") esta semana</p>
                         <p class="fn-mod-note">@Model.Fincas @(Model.Fincas == 1 ? "finca" : "fincas") · @Model.Lotes @(Model.Lotes == 1 ? "lote" : "lotes")</p>
                         <nav class="fn-mod-links" aria-label="Producción">
                             <a asp-area="Terrenos" asp-controller="Terrenos" asp-action="Index">Fincas y lotes</a>
@@ -210,7 +219,7 @@
                             <span class="fn-mod-name">Administración</span>
                         </a>
                         <p class="fn-mod-figure"><strong class="fn-v2-num">@Model.UsuariosActivos</strong> @(Model.UsuariosActivos == 1 ? "usuario activo" : "usuarios activos")</p>
-                        <p class="fn-mod-note fn-mod-clip" title="@Model.UltimaAccion">
+                        <p class="fn-mod-note">
                             @if (Model.UltimaAccion is not null)
                             {
                                 <span>Último registro: @Model.UltimaAccion · @Hace(Model.UltimaAccionFecha)</span>
@@ -247,7 +256,7 @@
                                 <div class="fn-month">
                                     <div class="fn-month-head">
                                         <span class="fn-month-name">@Capital(mes.ToString("MMMM yyyy", cr))</span>
-                                        <span class="fn-month-total"><strong class="fn-v2-num">@totalMes.ToString("0.##")</strong> cajuelas</span>
+                                        <span class="fn-month-total"><strong class="fn-v2-num">@totalMes.ToString("0.##")</strong> @(totalMes == 1 ? "cajuela" : "cajuelas")</span>
                                     </div>
                                     <div class="fn-month-grid" aria-hidden="true">
                                         <span class="fn-month-dow">L</span><span class="fn-month-dow">K</span><span class="fn-month-dow">M</span><span class="fn-month-dow">J</span><span class="fn-month-dow">V</span><span class="fn-month-dow">S</span><span class="fn-month-dow">D</span>
@@ -263,7 +272,7 @@
                                             var cant = info?.Cajuelas ?? 0;
                                             var nivel = fuera ? -1 : Nivel(cant);
                                             var hoy = fecha == DateTime.Today;
-                                            var texto = $"{fecha.ToString("dddd d 'de' MMMM", cr)}: " + (fuera ? "fuera de la cosecha" : cant > 0 ? $"{cant:0.##} cajuelas" : "sin recolección");
+                                            var texto = $"{fecha.ToString("dddd d 'de' MMMM", cr)}: " + (fuera ? "fuera de la cosecha" : cant > 0 ? $"{cant:0.##} {(cant == 1 ? "cajuela" : "cajuelas")}" : "sin recolección");
                                             <span class="fn-day @(fuera ? "is-out" : "l" + nivel) @(hoy ? "is-today" : "")" title="@texto">
                                                 <span class="fn-day-n">@n</span>
                                                 @if (!fuera && cant > 0)

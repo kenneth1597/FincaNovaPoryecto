@@ -30,6 +30,9 @@ public class PagoTrabajadorGrupo
     public List<LineaPago> Lineas { get; set; } = new();
 
     public decimal PorPagar => Lineas.Where(l => !l.Pagado).Sum(l => l.Monto);
+    /// <summary>Lo que se puede pagar ahora (aparece marcado al abrir): lo pendiente, menos las labores sin aprobar.</summary>
+    public decimal PorPagarMarcado => Lineas.Where(l => !l.Pagado && !l.SinAprobar).Sum(l => l.Monto);
+    public bool HaySinAprobar => Lineas.Any(l => !l.Pagado && l.SinAprobar);
     public decimal Pagado => Lineas.Where(l => l.Pagado).Sum(l => l.Monto);
     public decimal PorPagarRecoleccion => Lineas.Where(l => !l.Pagado && l.Tipo == TipoTrabajoPago.Recoleccion).Sum(l => l.Monto);
     public decimal PorPagarLabores => Lineas.Where(l => !l.Pagado && l.Tipo == TipoTrabajoPago.Labor).Sum(l => l.Monto);

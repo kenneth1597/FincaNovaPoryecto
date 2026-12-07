@@ -57,7 +57,7 @@
                 </div>
 
                 <div class="col-md-4">
-                    <label asp-for="Tipo" class="form-label"></label>
+                    <label asp-for="Tipo" for="tipoLabor" class="form-label"></label>
                     <select asp-for="Tipo" class="form-select" id="tipoLabor">
                         <option value="">Selecciona el tipo</option>
                         @foreach (TipoLabor t in Enum.GetValues<TipoLabor>())
@@ -71,7 +71,7 @@
                 <div class="col-md-8" id="bloqueTipoOtro">
                     <label asp-for="TipoOtro" class="form-label">Nombre de la labor</label>
                     <input asp-for="TipoOtro" class="form-control" list="laboresOtras" maxlength="100"
-                           placeholder="Ej. Siembra, Caños, Resiembra..." />
+                           placeholder="Ej. Siembra, Caños, Resiembra…" />
                     <datalist id="laboresOtras">
                         <option value="Siembra" />
                         <option value="Resiembra" />
@@ -111,7 +111,7 @@
                 <div class="fn-v2-pick-search">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2" /></svg>
                     <label for="buscarColaborador" class="visually-hidden">Buscar colaborador</label>
-                    <input type="search" id="buscarColaborador" class="form-control" placeholder="Buscar por nombre o cargo" autocomplete="off" />
+                    <input type="search" id="buscarColaborador" class="form-control" placeholder="Buscar por nombre o cargo…" autocomplete="off" />
                 </div>
 
                 <div class="fn-v2-pick-list" id="listaColaboradores">
@@ -143,7 +143,7 @@
             <label for="observaciones" class="visually-hidden">Instrucciones para los colaboradores</label>
             <textarea asp-for="Observaciones" class="form-control" rows="3" maxlength="500" id="observaciones"
                       aria-describedby="contadorObservaciones"
-                      placeholder="Ej. Atomizar el sector sur del lote según las indicaciones del encargado."></textarea>
+                      placeholder="Ej. Atomizar el sector sur del lote según las indicaciones del encargado…"></textarea>
             <div class="fn-v2-field-foot">
                 <span asp-validation-for="Observaciones" class="text-danger"></span>
                 <span class="form-text" id="contadorObservaciones">0/500</span>
@@ -163,15 +163,16 @@
 
                 <div class="row g-3 mt-1" id="bloqueTrabajo">
                     <div class="col-md-6">
-                        <label asp-for="ModoTrabajo" class="form-label"></label>
+                        <label asp-for="ModoTrabajo" for="modoTrabajo" class="form-label"></label>
                         <select asp-for="ModoTrabajo" class="form-select" id="modoTrabajo">
-                            <option value="@ModoRegistroAvance.JornadaCompleta">Jornada completa (@Model.HorasPorJornada.ToString("0.##") h)</option>
+                            <option value="@ModoRegistroAvance.JornadaCompleta">Jornada completa (@Model.HorasPorJornada.ToString("0.##")&nbsp;h)</option>
                             <option value="@ModoRegistroAvance.PorHoras">Por horas</option>
                         </select>
                     </div>
                     <div class="col-md-6" id="bloqueHorasTrabajo">
                         <label asp-for="HorasTrabajo" class="form-label"></label>
-                        <input asp-for="HorasTrabajo" type="number" step="0.25" min="0.25" max="24" class="form-control"
+                        <input asp-for="HorasTrabajo" type="number" inputmode="decimal" step="0.25" min="0.25" max="24" class="form-control"
+                               data-msg-step="@Validaciones.CuartoDeHoraMsg"
                                data-msg-min="Registra al menos 0,25 horas."
                                data-msg-max="Una jornada no puede pasar de 24 horas."
                                data-msg-number="Escribe las horas con números." />
@@ -292,12 +293,13 @@
         otro.addEventListener('input', resumen);
         fecha.addEventListener('change', resumen);
 
-        // Colaboradores: búsqueda por nombre o cargo.
+        // Colaboradores: búsqueda por nombre o cargo, con o sin tildes.
+        const sinTildes = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
         if (lista) {
             $('buscarColaborador').addEventListener('input', e => {
-                const t = e.target.value.trim().toLowerCase();
+                const t = sinTildes(e.target.value.trim());
                 let n = 0;
-                lista.querySelectorAll('.fn-v2-pick-item').forEach(c => { c.hidden = !c.dataset.nombre.includes(t); if (!c.hidden) n++; });
+                lista.querySelectorAll('.fn-v2-pick-item').forEach(c => { c.hidden = !sinTildes(c.dataset.nombre).includes(t); if (!c.hidden) n++; });
                 $('sinCoincidencias').hidden = n > 0;
             });
             lista.addEventListener('change', resumen);
@@ -323,6 +325,44 @@
             modo.addEventListener('change', trabajo);
             trabajo();
         }
+
+        // Lo que la validación del navegador no ve (finca, colaboradores y campos que
+        // dependen de otro) se revisa al enviar, para mostrar todos los errores juntos.
+        const form = finca.form;
+        function marcar(campo, mensaje) {
+            const span = form.querySelector('[data-valmsg-for="' + campo + '"]');
+            if (!span) return;
+            span.textContent = mensaje;
+            span.classList.toggle('field-validation-error', !!mensaje);
+            span.classList.toggle('field-validation-valid', !mensaje);
+        }
+        const revisiones = [
+            ['TerrenoId', finca, () => !finca.value && 'Selecciona la finca.'],
+            ['TipoOtro', otro, () => tipo.value === otra && !otro.value.trim() && 'Escribe qué labor se realizó (por ejemplo: Siembra o Caños).'],
+            ['ColaboradoresIds', $('buscarColaborador'), () => lista && !lista.querySelector('input:checked') && 'Asigna al menos un colaborador a la labor.'],
+            ['HorasTrabajo', $('HorasTrabajo'), () => check && check.checked && $('modoTrabajo').value === '@ModoRegistroAvance.PorHoras'
+                && !$('HorasTrabajo').value && 'Indica las horas trabajadas.']
+        ];
+        form.addEventListener('submit', e => {
+            let primero = null;
+            revisiones.forEach(([campo, control, revisar]) => {
+                const mensaje = revisar();
+                if (!mensaje) return;
+                primero = primero || control;
+                // Después de la validación propia del navegador, que limpia los mensajes.
+                setTimeout(() => marcar(campo, mensaje));
+            });
+            if (!primero) return;
+            e.preventDefault();
+            // El foco va al primer campo con error en el orden de la página.
+            setTimeout(() => {
+                const invalido = form.querySelector('.input-validation-error');
+                const vaAntes = invalido && (invalido.compareDocumentPosition(primero) & Node.DOCUMENT_POSITION_FOLLOWING);
+                (vaAntes ? invalido : primero).focus();
+            });
+        }, true);
+        finca.addEventListener('change', () => finca.value && marcar('TerrenoId', ''));
+        if (lista) lista.addEventListener('change', () => lista.querySelector('input:checked') && marcar('ColaboradoresIds', ''));
 
         filtrarLotes();
         $('bloqueTipoOtro').style.display = tipo.value === otra ? '' : 'none';

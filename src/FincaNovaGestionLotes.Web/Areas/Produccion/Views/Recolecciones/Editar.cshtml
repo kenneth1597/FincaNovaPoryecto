@@ -1,4 +1,4 @@
-﻿@model Recoleccion
+﻿@model FincaNovaGestionLotes.Web.Areas.Produccion.Models.RecoleccionFormViewModel
 
 @{
     ViewData["Title"] = "Editar recolección";
@@ -14,10 +14,6 @@
 
     <form asp-action="Editar" asp-route-id="@Model.Id" method="post" class="fn-v2-form">
         <input type="hidden" asp-for="Id" />
-        <input type="hidden" asp-for="KgPorCajuela" />
-        <input type="hidden" asp-for="RegistradoPor" />
-        <input type="hidden" asp-for="FechaCreacion" />
-        <input type="hidden" asp-for="CreadoPor" />
 
         <partial name="_FormFields" model="Model" />
 

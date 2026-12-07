@@ -1,6 +1,7 @@
-﻿@model IEnumerable<FincaNovaGestionLotes.Web.Areas.Produccion.Models.PesoSecadoItemViewModel>
+﻿@model IEnumerable<FincaNovaGestionLotes.Web.Areas.Produccion.Models.PesoItemViewModel>
 @{
-    ViewData["Title"] = "Peso después del secado";
+    var textos = (FincaNovaGestionLotes.Web.Areas.Produccion.Models.TextosPeso)ViewBag.Textos;
+    ViewData["Title"] = textos.Titulo;
     var periodoId = ViewBag.PeriodoId as int?;
     var periodos = ViewBag.Periodos as IEnumerable<FincaNovaGestionLotes.Web.Areas.Produccion.Models.OpcionSelectViewModel>
                    ?? Enumerable.Empty<FincaNovaGestionLotes.Web.Areas.Produccion.Models.OpcionSelectViewModel>();
@@ -12,14 +13,14 @@
 
     <header class="fn-v2-header fn-v2-header-split">
         <div>
-            <h1 class="fn-v2-title">Peso después del secado</h1>
-            <p class="fn-v2-subtitle">Peso del café seco por lote y período productivo.</p>
+            <h1 class="fn-v2-title">@textos.Titulo</h1>
+            <p class="fn-v2-subtitle">@textos.Subtitulo</p>
         </div>
         <div class="fn-v2-header-actions">
             <a asp-area="Produccion" asp-controller="Rendimiento" asp-action="Index" class="fn-v2-btn fn-v2-btn-secondary">Ver rendimiento por lote</a>
-            <a asp-area="Produccion" asp-controller="PesosSecado" asp-action="Crear" asp-route-periodoId="@periodoId" class="fn-v2-btn fn-v2-btn-primary">
+            <a asp-action="Crear" asp-route-periodoId="@periodoId" class="fn-v2-btn fn-v2-btn-primary">
                 <svg class="fn-v2-btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-                Registrar peso de secado
+                @textos.Registrar
             </a>
         </div>
     </header>
@@ -28,11 +29,15 @@
     {
         <p class="fn-v2-flash" role="status">@mensajeOk</p>
     }
+    @if (TempData["Error"] is string mensajeError)
+    {
+        <p class="fn-v2-flash is-error" role="alert">@mensajeError</p>
+    }
 
-    <form method="get" asp-area="Produccion" asp-controller="PesosSecado" asp-action="Index" class="fn-v2-toolbar" aria-label="Filtro">
+    <form method="get" asp-action="Index" class="fn-v2-toolbar" aria-label="Filtro">
         <div class="fn-v2-field fn-v2-field-wide">
             <label for="periodoId" class="fn-v2-label">Período productivo</label>
-            <select id="periodoId" name="periodoId" class="fn-v2-control" onchange="this.form.submit()">
+            <select id="periodoId" name="periodoId" class="fn-v2-control">
                 <option value="">Todos los períodos</option>
                 @foreach (var periodo in periodos)
                 {
@@ -41,25 +46,25 @@
             </select>
         </div>
         <div class="fn-v2-toolbar-actions">
-            <noscript><button type="submit" class="fn-v2-btn fn-v2-btn-secondary">Filtrar</button></noscript>
+            <button type="submit" class="fn-v2-btn fn-v2-btn-secondary">Filtrar</button>
             @if (periodoId is not null)
             {
-                <a asp-area="Produccion" asp-controller="PesosSecado" asp-action="Index" asp-route-periodoId="" class="fn-v2-link">Ver todos los períodos</a>
+                <a asp-action="Index" asp-route-periodoId="" class="fn-v2-link">Ver todos los períodos</a>
             }
         </div>
     </form>
 
-    <section class="fn-v2-section" aria-labelledby="titulo-secado">
+    <section class="fn-v2-section" aria-labelledby="titulo-pesos">
         <div class="fn-v2-section-head">
-            <h2 id="titulo-secado" class="fn-v2-section-title">
+            <h2 id="titulo-pesos" class="fn-v2-section-title">
                 @cantidad @(cantidad == 1 ? "registro" : "registros")
             </h2>
             @if (cantidad > 0)
             {
                 <span class="fn-v2-total">
                     <span class="fn-v2-meta">En total</span>
-                    <strong class="fn-v2-num">@totalKg.ToString("N2") kg</strong>
-                    <span class="fn-v2-meta">de café seco</span>
+                    <strong class="fn-v2-num">@totalKg.ToString("N2")&nbsp;kg</strong>
+                    <span class="fn-v2-meta">@textos.TipoCafe</span>
                 </span>
             }
         </div>
@@ -67,22 +72,23 @@
         @if (cantidad == 0)
         {
             <div class="fn-v2-empty">
-                <p class="fn-v2-empty-title">No hay pesos de secado para este filtro.</p>
-                <p class="fn-v2-empty-text">Registra el peso del café cuando termine el secado de un lote.</p>
+                <p class="fn-v2-empty-title">@textos.Vacio</p>
+                <p class="fn-v2-empty-text">@textos.VacioAyuda</p>
             </div>
         }
         else
         {
             <div class="fn-v2-table-wrap">
-                <table class="fn-v2-table">
+                <table class="fn-v2-table fn-v2-table-compacta">
                     <thead>
                         <tr>
                             <th scope="col">Fecha</th>
                             <th scope="col">Lote</th>
                             <th scope="col">Período</th>
-                            <th scope="col" class="fn-v2-right">Peso seco</th>
+                            <th scope="col" class="fn-v2-right">@textos.Columna</th>
                             <th scope="col">Observaciones</th>
                             <th scope="col">Registrado por</th>
+                            <th scope="col"><span class="visually-hidden">Acciones</span></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -95,9 +101,21 @@
                                     <span class="fn-v2-sub">@item.TerrenoCodigo</span>
                                 </td>
                                 <td class="fn-v2-muted">@item.PeriodoNombre</td>
-                                <td class="fn-v2-right fn-v2-num fn-v2-strong">@item.PesoKg.ToString("N2") kg</td>
+                                <td class="fn-v2-right fn-v2-num fn-v2-strong">@item.PesoKg.ToString("N2")&nbsp;kg
+                                    @if (item.HumedadPorcentaje is { } humedad)
+                                    {
+                                        <span class="fn-v2-sub">@humedad.ToString("0.##")&nbsp;% de humedad</span>
+                                    }
+                                </td>
                                 <td class="@(string.IsNullOrWhiteSpace(item.Observaciones) ? "fn-v2-muted" : "")">@(string.IsNullOrWhiteSpace(item.Observaciones) ? "—" : item.Observaciones)</td>
                                 <td class="@(string.IsNullOrWhiteSpace(item.RegistradoPor) ? "fn-v2-muted" : "")">@(string.IsNullOrWhiteSpace(item.RegistradoPor) ? "—" : item.RegistradoPor)</td>
+                                <td class="fn-v2-right fn-v2-nowrap">
+                                    <a asp-action="Editar" asp-route-id="@item.Id" class="fn-v2-row-action" aria-label="Editar el peso de @item.TerrenoNombre del @item.Fecha.ToString("dd/MM/yyyy"): @item.PesoKg.ToString("N2")&nbsp;kg">Editar</a>
+                                    <form asp-action="Eliminar" asp-route-id="@item.Id" method="post" class="fn-v2-inline-form"
+                                          data-confirmar="@($"¿Eliminar este peso de {item.PesoKg:N2}\u00A0kg de {item.TerrenoNombre}? No se puede deshacer.")">
+                                        <button type="submit" class="fn-v2-row-action is-danger" aria-label="Eliminar el peso de @item.TerrenoNombre del @item.Fecha.ToString("dd/MM/yyyy"): @item.PesoKg.ToString("N2")&nbsp;kg">Eliminar</button>
+                                    </form>
+                                </td>
                             </tr>
                         }
                     </tbody>

@@ -5,7 +5,7 @@ using FincaNovaGestionLotes.Web.Domain.Produccion;
 namespace FincaNovaGestionLotes.Web.Domain.Finanzas;
 
 /// <summary>Venta de café (HU-20).</summary>
-public class Venta : AuditableEntity
+public class Venta : RegistroAnulable
 {
     public DateTime Fecha { get; set; }
 

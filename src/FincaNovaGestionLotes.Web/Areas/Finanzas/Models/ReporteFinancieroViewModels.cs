@@ -86,5 +86,5 @@ public class FilaDetalle
     /// <summary>Los gastos no llevan estado de pago (Pagado / Por pagar); solo recolección y labores.</summary>
     public bool SinEstadoPago { get; set; }
 
-    public string CantidadTexto => string.IsNullOrEmpty(Unidad) ? "—" : $"{Cantidad:#,##0.##} {Unidad}";
+    public string CantidadTexto => string.IsNullOrEmpty(Unidad) ? "—" : $"{Cantidad:#,##0.##} {(Cantidad == 1 ? Unidad.TrimEnd('s') : Unidad)}";
 }

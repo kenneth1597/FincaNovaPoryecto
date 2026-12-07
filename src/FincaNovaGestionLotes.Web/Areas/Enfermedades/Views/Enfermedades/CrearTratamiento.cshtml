@@ -22,19 +22,20 @@
                 <div class="col-12">
                     <label asp-for="Tratamiento" class="form-label"></label>
                     <textarea asp-for="Tratamiento" class="form-control" rows="2"
-                              placeholder="Ej. Aplicación de fungicida cúprico en todo el lote."></textarea>
+                              placeholder="Ej. Aplicación de fungicida cúprico en todo el lote…"></textarea>
                     <span asp-validation-for="Tratamiento" class="text-danger"></span>
                 </div>
 
                 <div class="col-md-4">
                     <label asp-for="FechaAplicacion" class="form-label"></label>
-                    <input asp-for="FechaAplicacion" type="date" class="form-control" />
+                    <input asp-for="FechaAplicacion" type="date" class="form-control" min="@Model.FechaDeteccion.ToString("yyyy-MM-dd")" max="@DateTime.Today.ToString("yyyy-MM-dd")"
+                           data-msg-min="El tratamiento no puede ser anterior a la detección (@Model.FechaDeteccion.ToString("dd/MM/yyyy"))." data-msg-max="La fecha no puede ser futura." />
                     <span asp-validation-for="FechaAplicacion" class="text-danger"></span>
                 </div>
 
                 <div class="col-md-8">
                     <label asp-for="Responsable" class="form-label"></label>
-                    <input asp-for="Responsable" class="form-control" placeholder="Quién lo aplicó" />
+                    <input asp-for="Responsable" class="form-control" placeholder="Quién lo aplicó…" autocomplete="off" />
                     <span asp-validation-for="Responsable" class="text-danger"></span>
                 </div>
             </div>
@@ -58,7 +59,7 @@
                 <div class="col-12">
                     <label asp-for="Resultado" class="form-label"></label>
                     <textarea asp-for="Resultado" class="form-control" rows="2"
-                              placeholder="Ej. A la semana se redujeron las manchas nuevas."></textarea>
+                              placeholder="Ej. A la semana se redujeron las manchas nuevas…"></textarea>
                     <span asp-validation-for="Resultado" class="text-danger"></span>
                 </div>
 
@@ -98,7 +99,7 @@
                                 {
                                     <option value="@ins.Id" data-unidad="@ins.Unidad"
                                             selected="@(p.InsumoId == ins.Id)">
-                                        @ins.Nombre — hay @Ui.CantidadConUnidad(ins.StockActual, ins.Unidad)
+                                        @ins.Nombre — hay @Ui.CantidadConUnidad(ins.StockActual, ins.Unidad)@(ins.Vencido ? " · VENCIDO" : "")
                                     </option>
                                 }
                             </select>
@@ -108,13 +109,14 @@
                         <div>
                             <input name="Productos[@i].NombreProducto" value="@p.NombreProducto"
                                    class="form-control nombre" aria-label="Nombre del producto"
-                                   placeholder="Nombre del producto" />
+                                   placeholder="Nombre del producto…" autocomplete="off" />
                             <span class="text-danger small">@Html.ValidationMessage($"Productos[{i}].NombreProducto")</span>
                         </div>
 
                         <div>
                             <input name="Productos[@i].Cantidad" value="@(p.Cantidad == 0 ? "" : p.Cantidad.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))"
-                                   class="form-control" type="number" step="0.01" min="0.01"
+                                   class="form-control" type="number" inputmode="decimal" step="0.01" min="0.01" max="100000"
+                                   data-msg-min="La cantidad debe ser mayor a cero." data-msg-max="La cantidad no puede pasar de 100 000."
                                    aria-label="Cantidad" placeholder="0,00" />
                             <span class="text-danger small">@Html.ValidationMessage($"Productos[{i}].Cantidad")</span>
                         </div>
@@ -122,7 +124,7 @@
                         <div>
                             <input name="Productos[@i].Unidad" value="@p.Unidad"
                                    class="form-control unidad" aria-label="Unidad"
-                                   placeholder="Ej. kg" />
+                                   placeholder="Ej. kg…" autocomplete="off" />
                             <span class="text-danger small">@Html.ValidationMessage($"Productos[{i}].Unidad")</span>
                         </div>
 
@@ -167,10 +169,37 @@
                 contenedor.querySelectorAll('.producto').forEach((fila, i) =>
                     fila.querySelectorAll('[name]').forEach(el =>
                         el.name = el.name.replace(/Productos\[\d+\]/, `Productos[${i}]`)));
+                contenedor.querySelectorAll('.producto').forEach((fila, i) =>
+                    fila.querySelectorAll('[data-valmsg-for]').forEach(el =>
+                        el.dataset.valmsgFor = el.dataset.valmsgFor.replace(/Productos\[\d+\]/, `Productos[${i}]`)));
+                contenedor.querySelectorAll('.producto').forEach(reglas);
+            }
+
+            // A diferencia de "required", se revisa siempre: así el mensaje se quita cuando el campo deja de ser obligatorio.
+            $.validator.addMethod('obligatorioSi', (valor, el, regla) => !regla.si(el) || !!String(valor ?? '').trim());
+
+            // Los errores de los productos salen junto con los del resto del formulario.
+            // Una fila en blanco no cuenta si hay otras.
+            function reglas(fila) {
+                const nombre = fila.querySelector('.nombre');
+                const unidad = fila.querySelector('.unidad'), cantidad = fila.querySelector('[name$=".Cantidad"]');
+                const sobra = el => {
+                    const f = el.closest('.producto');
+                    return contenedor.querySelectorAll('.producto').length > 1 && !f.querySelector('.insumo').value
+                        && !f.querySelector('.nombre').value.trim() && !f.querySelector('[name$=".Cantidad"]').value;
+                };
+                const aMano = el => !sobra(el) && !el.closest('.producto').querySelector('.insumo').value;
+                const regla = (campo, hace, mensaje) => $(campo).rules('add', { obligatorioSi: { si: hace }, messages: { obligatorioSi: mensaje } });
+                regla(nombre, aMano, 'El nombre del producto es obligatorio.');
+                regla(unidad, aMano, 'La unidad es obligatoria.');
+                regla(cantidad, el => !sobra(el), 'La cantidad es obligatoria.');
             }
 
             contenedor.addEventListener('change', e => {
-                if (e.target.classList.contains('insumo')) sincronizar(e.target.closest('.producto'));
+                if (!e.target.classList.contains('insumo')) return;
+                const fila = e.target.closest('.producto');
+                sincronizar(fila);
+                fila.querySelectorAll('.nombre.input-validation-error, .unidad.input-validation-error').forEach(el => $(el).valid());
             });
 
             contenedor.addEventListener('click', e => {
@@ -184,13 +213,15 @@
                 const nueva = contenedor.querySelector('.producto').cloneNode(true);
                 nueva.querySelectorAll('input').forEach(el => { el.value = ''; el.readOnly = false; });
                 nueva.querySelector('.insumo').value = '';
-                nueva.querySelectorAll('.text-danger').forEach(el => el.textContent = '');
+                nueva.querySelectorAll('[data-valmsg-for]').forEach(el => el.textContent = '');
+                nueva.querySelectorAll('.input-validation-error').forEach(el => el.classList.remove('input-validation-error'));
                 contenedor.appendChild(nueva);
                 renumerar();
                 nueva.querySelector('.insumo').focus();
             });
 
             contenedor.querySelectorAll('.producto').forEach(sincronizar);
+            $(() => contenedor.querySelectorAll('.producto').forEach(reglas));
         })();
     </script>
 }

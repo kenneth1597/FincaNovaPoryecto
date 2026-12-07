@@ -6,7 +6,7 @@ using FincaNovaGestionLotes.Web.Domain.Terrenos;
 namespace FincaNovaGestionLotes.Web.Domain.Finanzas;
 
 /// <summary>Egreso de la finca con comprobante adjunto opcional (HU-19, HU-52).</summary>
-public class Gasto : AuditableEntity
+public class Gasto : RegistroAnulable
 {
     public DateTime Fecha { get; set; }
 

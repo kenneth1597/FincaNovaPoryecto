@@ -36,6 +36,7 @@ public class LaboresController : Controller
     private string? NombreUsuario => HttpContext.Session.GetString("UsuarioNombre");
 
     [HttpGet]
+    [PermiteFechasFuturas]
     public async Task<IActionResult> Index(LaborFiltroViewModel filtro)
     {
         var miColaboradorId = await MiColaboradorIdAsync();
@@ -44,8 +45,9 @@ public class LaboresController : Controller
 
         var query = _db.Labores.AsNoTracking();
 
+        // Al elegir una finca se incluyen también las labores de sus lotes.
         if (filtro.TerrenoId is { } terrenoId)
-            query = query.Where(l => l.TerrenoId == terrenoId);
+            query = query.Where(l => l.TerrenoId == terrenoId || l.Terreno.FincaPadreId == terrenoId);
 
         if (filtro.Tipo is { } tipo)
             query = query.Where(l => l.Tipo == tipo);
@@ -122,6 +124,10 @@ public class LaboresController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Crear(LaborFormViewModel model)
     {
+        // Las horas del día se revisan y se guardan en el mismo turno: varios envíos a la vez no pueden pasar de 24 h.
+        await using var transaccion = await _db.Database.BeginTransactionAsync();
+        await _db.Database.EsperarTurnoAsync(TurnoExclusivo.Horas);
+
         if (!await PrepararFormularioAsync(model))
             return RedirectToAction(nameof(Index));
 
@@ -139,12 +145,14 @@ public class LaboresController : Controller
             else if (model.ModoTrabajo == ModoRegistroAvance.PorHoras)
             {
                 if (model.HorasTrabajo is null)
-                    ModelState.AddModelError(nameof(model.HorasTrabajo), "Indique las horas trabajadas.");
+                    ModelState.AddModelError(nameof(model.HorasTrabajo), "Indica las horas trabajadas.");
+                else if (!Validaciones.EsCuartoDeHora(model.HorasTrabajo.Value))
+                    ModelState.AddModelError(nameof(model.HorasTrabajo), Validaciones.CuartoDeHoraMsg);
                 else
                     horasTrabajo = model.HorasTrabajo;
             }
             else
-                ModelState.AddModelError(nameof(model.ModoTrabajo), "Seleccione cómo se registra el trabajo.");
+                ModelState.AddModelError(nameof(model.ModoTrabajo), "Selecciona cómo se registra el trabajo.");
 
             if (horasTrabajo is { } horasNuevas && model.Fecha is { } dia)
             {
@@ -186,6 +194,7 @@ public class LaboresController : Controller
 
         _db.Labores.Add(labor);
         await _db.SaveChangesAsync();
+        await transaccion.CommitAsync();
 
         var codigoLote = await CodigoTerrenoAsync(labor.TerrenoId);
         await _audit.RegistrarAsync(AccionAuditoria.Crear, nameof(Labor), labor.Id.ToString(),
@@ -193,7 +202,7 @@ public class LaboresController : Controller
 
         TempData["Ok"] = horasTrabajo is { } h
             ? $"Labor de {Ui.NombreLabor(labor.Tipo, labor.TipoOtro).ToLower()} registrada en «{codigoLote}» con {h:N2} h por colaborador (₡{labor.CostoTotal:N2})."
-            : $"Labor de {Ui.NombreLabor(labor.Tipo, labor.TipoOtro).ToLower()} registrada en el lote «{codigoLote}».";
+            : $"Labor de {Ui.NombreLabor(labor.Tipo, labor.TipoOtro).ToLower()} registrada en «{codigoLote}».";
         return RedirectToAction(nameof(Detalle), new { id = labor.Id });
     }
 
@@ -257,6 +266,20 @@ public class LaboresController : Controller
             ModelState.AddModelError(nameof(model.ColaboradoresIds),
                 "No se puede quitar a un colaborador que ya registró avances en esta labor.");
 
+        // La labor no puede empezar después del trabajo que ya tiene registrado.
+        if (model.Fecha is { } nuevaFecha && nuevaFecha.Date != labor.Fecha.Date)
+        {
+            var primerAvance = await _db.LaboresAvances
+                .Where(a => a.LaborId == labor.Id)
+                .MinAsync(a => (DateTime?)a.Fecha);
+            if (primerAvance is { } primero && nuevaFecha.Date > primero.Date)
+                ModelState.AddModelError(nameof(model.Fecha),
+                    $"La labor ya tiene horas registradas el {primero:dd/MM/yyyy}; la fecha no puede ser posterior.");
+            else if (nuevaFecha.Date > DateTime.Today && await _db.LaboresInsumos.AnyAsync(i => i.LaborId == labor.Id))
+                ModelState.AddModelError(nameof(model.Fecha),
+                    "La labor ya tiene insumos utilizados; la fecha no puede ser futura.");
+        }
+
         if (!ModelState.IsValid)
             return View(model);
 
@@ -289,6 +312,10 @@ public class LaboresController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> RegistrarAvance(int id, [Bind(Prefix = "NuevoAvance")] AvanceFormViewModel avance)
     {
+        // Las horas del día se revisan y se guardan en el mismo turno: varios envíos a la vez no pueden pasar de 24 h.
+        await using var transaccion = await _db.Database.BeginTransactionAsync();
+        await _db.Database.EsperarTurnoAsync(TurnoExclusivo.Horas);
+
         var labor = await _db.Labores
             .Include(l => l.Colaboradores)
             .FirstOrDefaultAsync(l => l.Id == id);
@@ -308,10 +335,13 @@ public class LaboresController : Controller
 
         var colaboradorId = EsAdmin ? avance.ColaboradorId : miColaboradorId;
         if (colaboradorId is null || !asignados.Contains(colaboradorId.Value))
-            ModelState.AddModelError("NuevoAvance.ColaboradorId", "Debe indicar un colaborador asignado a esta labor.");
+            ModelState.AddModelError("NuevoAvance.ColaboradorId", "Indica un colaborador asignado a esta labor.");
         else if (labor.Colaboradores.First(c => c.ColaboradorId == colaboradorId).ParteTerminada)
             ModelState.AddModelError("NuevoAvance.ColaboradorId",
                 "Esta parte ya se marcó como terminada. Reábrela para registrar más horas.");
+        else if (!await _db.Colaboradores.AnyAsync(c => c.Id == colaboradorId && c.Activo))
+            ModelState.AddModelError("NuevoAvance.ColaboradorId",
+                "Ese colaborador está inactivo. Actívalo en Colaboradores para registrarle horas.");
 
         if (avance.Fecha is { } fecha)
         {
@@ -328,12 +358,14 @@ public class LaboresController : Controller
         else if (avance.Modo == ModoRegistroAvance.PorHoras)
         {
             if (avance.Horas is null)
-                ModelState.AddModelError("NuevoAvance.Horas", "Indique las horas trabajadas.");
+                ModelState.AddModelError("NuevoAvance.Horas", "Indica las horas trabajadas.");
+            else if (!Validaciones.EsCuartoDeHora(avance.Horas.Value))
+                ModelState.AddModelError("NuevoAvance.Horas", Validaciones.CuartoDeHoraMsg);
             else
                 horasRegistro = avance.Horas;
         }
         else
-            ModelState.AddModelError("NuevoAvance.Modo", "Seleccione cómo se registra el trabajo.");
+            ModelState.AddModelError("NuevoAvance.Modo", "Selecciona cómo se registra el trabajo.");
 
         if (colaboradorId is { } idColaborador && avance.Fecha is { } dia && horasRegistro is { } horasNuevas)
         {
@@ -356,6 +388,7 @@ public class LaboresController : Controller
         var costo = await AgregarAvanceAsync(labor, colaboradorId!.Value, avance.Fecha!.Value, horas, avance.Comentario!);
 
         await _db.SaveChangesAsync();
+        await transaccion.CommitAsync();
 
         await _audit.RegistrarAsync(AccionAuditoria.Modificar, nameof(Labor), labor.Id.ToString(),
             $"Avance de {horas:N2} h registrado en la labor {Ui.NombreLabor(labor.Tipo, labor.TipoOtro)}");
@@ -381,6 +414,12 @@ public class LaboresController : Controller
         if (labor.Estado is EstadoLabor.Finalizada or EstadoLabor.EnRevision)
         {
             TempData["Error"] = MensajeNoEditable(labor.Estado);
+            return RedirectToAction(nameof(Detalle), new { id });
+        }
+
+        if (labor.Fecha.Date > DateTime.Today)
+        {
+            TempData["Error"] = $"La labor está programada para el {labor.Fecha:dd/MM/yyyy}; los insumos se registran a partir de ese día.";
             return RedirectToAction(nameof(Detalle), new { id });
         }
 
@@ -410,7 +449,7 @@ public class LaboresController : Controller
             {
                 _db.ChangeTracker.Clear();
                 ModelState.AddModelError("NuevoInsumo.Cantidad",
-                    $"No es posible registrar la labor: Inventario insuficiente. Existencias actuales: {ex.Existencias}");
+                    $"No hay suficiente {insumo!.Nombre} en el inventario. Existencias actuales: {ex.Existencias}.");
             }
         }
 
@@ -437,8 +476,123 @@ public class LaboresController : Controller
             $"Uso de {usado} de {insumo.Nombre} en la labor {Ui.NombreLabor(labor.Tipo, labor.TipoOtro)}");
 
         TempData["Ok"] = $"Se registró el uso de {usado} de {insumo.Nombre} y se rebajó del inventario " +
-                         $"(quedan {Ui.CantidadConUnidad(insumo.StockActual, insumo.UnidadMedida.Nombre)}).";
+                         $"(quedan {Ui.CantidadConUnidad(insumo.StockActual, insumo.UnidadMedida.Nombre)})." +
+                         ((await _inventario.VencimientosAsync()).TryGetValue(insumo.Id, out var vence) && vence.Vencido
+                             ? " Ojo: en el inventario hay producto vencido de este insumo." : "");
         return RedirectToAction(nameof(Detalle), new { id });
+    }
+
+    // Corrige un insumo anotado por error: se quita de la labor y vuelve al inventario.
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> QuitarInsumo(int id, int laborInsumoId)
+    {
+        var labor = await _db.Labores
+            .Include(l => l.Colaboradores)
+            .Include(l => l.Terreno)
+            .Include(l => l.Insumos).ThenInclude(i => i.Insumo).ThenInclude(i => i.UnidadMedida)
+            .FirstOrDefaultAsync(l => l.Id == id);
+        if (labor is null) return NotFound();
+
+        if (!PuedeActualizar(labor.Colaboradores.Select(c => c.ColaboradorId).ToList(), await MiColaboradorIdAsync()))
+            return RedirectToAction("AccessDenied", "Account", new { area = "" });
+
+        if (labor.Estado is EstadoLabor.Finalizada or EstadoLabor.EnRevision)
+        {
+            TempData["Error"] = MensajeNoEditable(labor.Estado);
+            return RedirectToAction(nameof(Detalle), new { id });
+        }
+
+        var linea = labor.Insumos.FirstOrDefault(i => i.Id == laborInsumoId);
+        if (linea is null)
+        {
+            TempData["Error"] = "Ese insumo ya no está registrado en la labor.";
+            return RedirectToAction(nameof(Detalle), new { id });
+        }
+
+        var insumo = linea.Insumo;
+        var devuelto = Ui.CantidadConUnidad(linea.Cantidad, insumo.UnidadMedida.Nombre);
+        await DevolverInsumoAsync(labor, linea);
+        _db.LaboresInsumos.Remove(linea);
+        labor.ModificadoPor = NombreUsuario;
+
+        try
+        {
+            await _db.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            TempData["Error"] = InventarioService.MensajeConcurrencia;
+            return RedirectToAction(nameof(Detalle), new { id });
+        }
+
+        await _audit.RegistrarAsync(AccionAuditoria.Modificar, nameof(Labor), labor.Id.ToString(),
+            $"Se quitó {insumo.Nombre} de la labor {Ui.NombreLabor(labor.Tipo, labor.TipoOtro)} y se devolvió al inventario ({devuelto})");
+
+        TempData["Ok"] = $"Se quitó {insumo.Nombre} de la labor y volvió al inventario ({devuelto}).";
+        return RedirectToAction(nameof(Detalle), new { id });
+    }
+
+    private Task DevolverInsumoAsync(Labor labor, LaborInsumo linea) =>
+        _inventario.RegistrarEntradaAsync(linea.Insumo, linea.Cantidad, DateTime.Today, null,
+            $"Devolución de la labor de {Ui.NombreLabor(labor.Tipo, labor.TipoOtro).ToLower()} en {labor.Terreno.Codigo}");
+
+    // Para labores creadas por error. Solo mientras está abierta y nada se ha pagado;
+    // sus insumos vuelven al inventario y la eliminación queda en la bitácora.
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [RequiereRol(Roles.Administrador, Roles.Duenio)]
+    public async Task<IActionResult> Eliminar(int id)
+    {
+        var labor = await _db.Labores
+            .Include(l => l.Terreno)
+            .Include(l => l.Insumos).ThenInclude(i => i.Insumo)
+            .FirstOrDefaultAsync(l => l.Id == id);
+        if (labor is null) return NotFound();
+
+        if (labor.Estado is EstadoLabor.Finalizada or EstadoLabor.EnRevision)
+        {
+            TempData["Error"] = labor.Estado == EstadoLabor.EnRevision
+                ? "La labor está en revisión. Devuélvela primero si necesitas eliminarla."
+                : "Una labor finalizada no se puede eliminar.";
+            return RedirectToAction(nameof(Detalle), new { id });
+        }
+
+        if (await _db.PagoDetalles.AnyAsync(d => d.LaborAvance != null && d.LaborAvance.LaborId == id))
+        {
+            TempData["Error"] = "La labor tiene horas que ya se pagaron y no se puede eliminar.";
+            return RedirectToAction(nameof(Detalle), new { id });
+        }
+
+        var nombre = Ui.NombreLabor(labor.Tipo, labor.TipoOtro);
+        var fecha = labor.Fecha;
+        var resumen = $"{nombre} en {labor.Terreno.Codigo} del {fecha:dd/MM/yyyy}";
+        var conInsumos = labor.Insumos.Count > 0;
+        var detalle = $"Horas: {labor.HorasTotales:N2}; Costo: ₡{labor.CostoTotal:N2}; Insumos: " +
+                      (conInsumos
+                          ? string.Join(", ", labor.Insumos.Select(i => $"{i.Insumo.Nombre} {i.Cantidad:0.##}"))
+                          : "ninguno");
+
+        foreach (var linea in labor.Insumos)
+            await DevolverInsumoAsync(labor, linea);
+
+        _db.Labores.Remove(labor);
+        try
+        {
+            await _db.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            TempData["Error"] = InventarioService.MensajeConcurrencia;
+            return RedirectToAction(nameof(Detalle), new { id });
+        }
+
+        await _audit.RegistrarAsync(AccionAuditoria.Eliminar, nameof(Labor), id.ToString(),
+            $"Eliminación de la labor {resumen}", valorAnterior: detalle);
+
+        TempData["Ok"] = $"Se eliminó la labor de {nombre.ToLower()} del {fecha:dd/MM/yyyy}." +
+                         (conInsumos ? " Sus insumos volvieron al inventario." : "");
+        return RedirectToAction(nameof(Index));
     }
 
     // Cada colaborador confirma su parte; solo con horas registradas. Cuando todos
@@ -478,7 +632,7 @@ public class LaboresController : Controller
         if (horas <= 0)
         {
             TempData["Error"] = $"{parte.Colaborador.Nombre} no tiene horas registradas en esta labor. " +
-                                "Registre al menos un avance antes de terminar la parte.";
+                                "Registra al menos un avance antes de terminar la parte.";
             return RedirectToAction(nameof(Detalle), new { id });
         }
 
@@ -554,7 +708,7 @@ public class LaboresController : Controller
         }
 
         if (!cierre.Confirmo)
-            ModelState.AddModelError("Cierre.Confirmo", "Debe confirmar que verificó en campo que el trabajo se realizó.");
+            ModelState.AddModelError("Cierre.Confirmo", "Confirma que verificaste en campo que el trabajo se realizó.");
 
         if (!ModelState.IsValid)
         {
@@ -730,6 +884,7 @@ public class LaboresController : Controller
                         Id = c.ColaboradorId,
                         Nombre = c.Colaborador.Nombre,
                         Cargo = c.Colaborador.Cargo,
+                        Activo = c.Colaborador.Activo,
                         TarifaJornada = c.Colaborador.TarifaJornada,
                         Dias = l.Avances.Where(a => a.ColaboradorId == c.ColaboradorId)
                             .Select(a => a.Fecha).Distinct().Count(),
@@ -775,6 +930,7 @@ public class LaboresController : Controller
             .OrderBy(li => li.Insumo.Nombre)
             .Select(li => new LaborInsumoItemViewModel
             {
+                Id = li.Id,
                 Insumo = li.Insumo.Nombre,
                 Cantidad = li.Cantidad,
                 Unidad = li.Insumo.UnidadMedida.Nombre
@@ -783,6 +939,7 @@ public class LaboresController : Controller
 
         if (vm.PuedeActualizar)
         {
+            var vencimientos = await _inventario.VencimientosAsync();
             vm.InsumosDisponibles = (await _db.Insumos.AsNoTracking()
                     .Where(i => i.Activo)
                     .OrderBy(i => i.Nombre)
@@ -791,7 +948,8 @@ public class LaboresController : Controller
                 .Select(i => new OpcionViewModel
                 {
                     Id = i.Id,
-                    Texto = $"{i.Nombre} — hay {Ui.CantidadConUnidad(i.StockActual, i.Unidad)}"
+                    Texto = $"{i.Nombre} — hay {Ui.CantidadConUnidad(i.StockActual, i.Unidad)}" +
+                            (vencimientos.TryGetValue(i.Id, out var v) && v.Vencido ? " · VENCIDO" : "")
                 })
                 .ToList();
         }
@@ -865,7 +1023,7 @@ public class LaboresController : Controller
 
         var tipoOtro = model.TipoOtro?.Trim();
         if (model.Tipo == TipoLabor.Otra && string.IsNullOrWhiteSpace(tipoOtro))
-            ModelState.AddModelError(nameof(model.TipoOtro), "Escriba qué labor se realizó (por ejemplo: Siembra o Caños).");
+            ModelState.AddModelError(nameof(model.TipoOtro), "Escribe qué labor se realizó (por ejemplo: Siembra o Caños).");
 
         if (model.TerrenoId is { } idTerreno && model.Tipo is { } tipoLabor &&
             (tipoLabor != TipoLabor.Otra || !string.IsNullOrWhiteSpace(tipoOtro)))
@@ -887,13 +1045,13 @@ public class LaboresController : Controller
                 ModelState.AddModelError(nameof(model.Tipo),
                     $"Ya existe una labor de {Ui.NombreLabor(tipoLabor, tipoOtro).ToLower()} sin finalizar en «{abierta.Codigo}» " +
                     $"(del {abierta.Fecha:dd/MM/yyyy}, {Ui.EstadoLaborTexto(abierta.Estado).ToLower()}). " +
-                    "Registre los avances en esa labor o ciérrela antes de crear otra.");
+                    "Registra los avances en esa labor o ciérrala antes de crear otra.");
             }
         }
 
         if (idsColaboradores.Count == 0)
         {
-            ModelState.AddModelError(nameof(model.ColaboradoresIds), "Debe asignar al menos un colaborador a la labor.");
+            ModelState.AddModelError(nameof(model.ColaboradoresIds), "Asigna al menos un colaborador a la labor.");
             return;
         }
 

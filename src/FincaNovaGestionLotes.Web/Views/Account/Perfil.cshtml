@@ -37,7 +37,7 @@
                 </div>
                 <div class="col-md-6">
                     <label asp-for="Email" class="fn-form-label">Correo electrónico</label>
-                    <input asp-for="Email" class="fn-form-control" autocomplete="email" />
+                    <input asp-for="Email" type="email" class="fn-form-control" autocomplete="email" spellcheck="false" />
                     <span asp-validation-for="Email" class="text-danger"></span>
                 </div>
             </div>
@@ -45,16 +45,19 @@
 
         <fieldset class="fn-v2-fieldset">
             <legend>Cambiar contraseña <span class="fn-v2-meta">(opcional)</span></legend>
-            <p class="form-text mt-0 mb-3">Para cambiarla, escribe primero tu contraseña actual. Si no quieres cambiarla, deja estos campos vacíos.</p>
+            <p class="form-text mt-0 mb-3">
+                <span id="ayudaClaveActual">Escribe tu contraseña actual para cambiar el correo o la contraseña. Si solo cambias el nombre, deja estos campos vacíos.</span>
+                <span id="ayudaClaveNueva">Nueva contraseña: @FincaNovaGestionLotes.Web.Services.Seguridad.PoliticaContrasena.Ayuda.ToLower()</span>
+            </p>
             <div class="row g-3">
                 <div class="col-md-4">
                     <label asp-for="CurrentPassword" class="fn-form-label">Contraseña actual</label>
-                    <input asp-for="CurrentPassword" class="fn-form-control" autocomplete="current-password" />
+                    <input asp-for="CurrentPassword" class="fn-form-control" autocomplete="current-password" aria-describedby="ayudaClaveActual" />
                     <span asp-validation-for="CurrentPassword" class="text-danger"></span>
                 </div>
                 <div class="col-md-4">
                     <label asp-for="NewPassword" class="fn-form-label">Nueva contraseña</label>
-                    <input asp-for="NewPassword" class="fn-form-control" autocomplete="new-password" />
+                    <input asp-for="NewPassword" class="fn-form-control" autocomplete="new-password" aria-describedby="ayudaClaveNueva" />
                     <span asp-validation-for="NewPassword" class="text-danger"></span>
                 </div>
                 <div class="col-md-4">
@@ -78,7 +81,7 @@
             <div class="fn-v2-section-head">
                 <h2 id="titulo-mis-recolecciones" class="fn-v2-section-title">Mis recolecciones</h2>
             </div>
-            <p class="fn-v2-meta">Las cajuelas que usted recolectó, día por día, y si ya se le pagaron.</p>
+            <p class="fn-v2-meta">Las cajuelas que recolectaste, día por día, y si ya te las pagaron.</p>
 
             <form method="get" asp-action="Perfil" asp-fragment="mis-recolecciones" class="fn-v2-toolbar" aria-label="Rango de fechas">
                 <div class="fn-v2-field">
@@ -140,7 +143,7 @@
                                 {
                                     <tr class="fn-dia-vacio">
                                         <td><span>@nombreDia</span> <div class="fn-v2-sub">@fecha.ToString("dd/MM/yyyy")</div></td>
-                                        <td colspan="5">No recolectó</td>
+                                        <td colspan="5">No recolectaste</td>
                                     </tr>
                                     continue;
                                 }

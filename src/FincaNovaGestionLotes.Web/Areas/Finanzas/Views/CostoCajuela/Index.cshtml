@@ -109,9 +109,9 @@
 
     @if (Model.RecoleccionesSinPrecio > 0)
     {
-        <p class="fn-v2-flash is-error" role="note">
+        <p class="fn-v2-flash is-error" role="note"><span>
             @Model.RecoleccionesSinPrecio @(Model.RecoleccionesSinPrecio == 1 ? "recolección no tiene" : "recolecciones no tienen") precio por cajuela; su pago no se está contando.
-            <a asp-area="Produccion" asp-controller="Recolecciones" asp-action="Index">Asignar precio</a>
+            <a asp-area="Produccion" asp-controller="Recolecciones" asp-action="Index">Asignar precio</a></span>
         </p>
     }
 
@@ -171,7 +171,8 @@
                                     }
                                 </td>
                                 <td>
-                                    <span class="fn-v2-status @(f.Cerrado ? "fn-v2-status-neutral" : "fn-v2-status-info")">@(f.Cerrado ? "Cerrado" : "Abierto")</span>
+                                    @{ var estado = Ui.EstadoPeriodo(f.FechaInicio, f.FechaFin, f.Cerrado); }
+                                    <span class="fn-v2-status @estado.Clase">@estado.Texto</span>
                                 </td>
                                 <td class="fn-v2-right fn-v2-num">@Dinero(f.CostoTotal)</td>
                                 <td class="fn-v2-right fn-v2-num">@f.Cajuelas.ToString("N2")</td>

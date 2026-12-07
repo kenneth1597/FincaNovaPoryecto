@@ -28,8 +28,8 @@
 
             <div class="row g-3">
                 <div class="col-md-6" data-modo="existente">
-                    <label asp-for="InsumoId" class="form-label"></label>
-                    <select asp-for="InsumoId" class="form-select" id="insumoId">
+                    <label asp-for="InsumoId" for="insumoId" class="form-label"></label>
+                    <select asp-for="InsumoId" class="form-select" id="insumoId" data-val="true" data-val-required="Selecciona el insumo que ingresa.">
                         <option value="">Selecciona el insumo</option>
                         @foreach (var i in Model.Insumos)
                         {
@@ -42,13 +42,13 @@
 
                 <div class="col-md-6" data-modo="nuevo">
                     <label asp-for="Nombre" class="form-label"></label>
-                    <input asp-for="Nombre" class="form-control" placeholder="Ej. Phoenix 50 SC" />
+                    <input asp-for="Nombre" class="form-control" placeholder="Ej. Phoenix 50 SC…" data-val="true" data-val-required="El nombre del insumo es obligatorio." autocomplete="off" />
                     <span asp-validation-for="Nombre" class="text-danger"></span>
                 </div>
 
                 <div class="col-md-6" data-modo="nuevo">
-                    <label asp-for="CategoriaInsumoId" class="form-label"></label>
-                    <select asp-for="CategoriaInsumoId" class="form-select" id="categoriaId">
+                    <label asp-for="CategoriaInsumoId" for="categoriaId" class="form-label"></label>
+                    <select asp-for="CategoriaInsumoId" class="form-select" id="categoriaId" data-val="true" data-val-required="Selecciona el tipo de insumo.">
                         <option value="">Selecciona el tipo</option>
                         @foreach (var c in Model.Categorias)
                         {
@@ -61,7 +61,7 @@
 
                 <div class="col-md-3" data-modo="nuevo">
                     <label asp-for="UnidadMedidaId" class="form-label"></label>
-                    <select asp-for="UnidadMedidaId" class="form-select">
+                    <select asp-for="UnidadMedidaId" class="form-select" data-val="true" data-val-required="Selecciona la unidad de medida.">
                         <option value="">Selecciona</option>
                         @foreach (var u in Model.Unidades)
                         {
@@ -73,7 +73,7 @@
 
                 <div class="col-md-3" data-modo="nuevo">
                     <label asp-for="StockMinimo" class="form-label"></label>
-                    <input asp-for="StockMinimo" type="number" step="0.01" min="0" class="form-control" placeholder="0 = sin alerta"
+                    <input asp-for="StockMinimo" type="number" inputmode="decimal" step="0.01" min="0" class="form-control" placeholder="0 = sin alerta"
                            data-msg-min="El mínimo no puede ser negativo."
                            data-msg-number="Escribe el mínimo con números." />
                     <span asp-validation-for="StockMinimo" class="text-danger"></span>
@@ -86,7 +86,7 @@
             <div class="row g-3">
                 <div class="col-md-4">
                     <label asp-for="Cantidad" class="form-label"></label>
-                    <input asp-for="Cantidad" type="number" step="0.01" min="0.01" class="form-control"
+                    <input asp-for="Cantidad" type="number" inputmode="decimal" step="0.01" min="0.01" class="form-control"
                            data-msg-min="La cantidad debe ser mayor a cero."
                            data-msg-number="Escribe la cantidad con números." />
                     <span asp-validation-for="Cantidad" class="text-danger"></span>
@@ -94,7 +94,7 @@
 
                 <div class="col-md-4">
                     <label asp-for="Fecha" class="form-label"></label>
-                    <input asp-for="Fecha" type="date" max="@DateTime.Today.ToString("yyyy-MM-dd")" class="form-control" />
+                    <input asp-for="Fecha" type="date" max="@DateTime.Today.ToString("yyyy-MM-dd")" class="form-control" data-msg-max="La fecha no puede ser futura." />
                     <span asp-validation-for="Fecha" class="text-danger"></span>
                 </div>
 
@@ -110,7 +110,7 @@
                 <div class="col-12">
                     <label asp-for="Observaciones" class="form-label"></label>
                     <textarea asp-for="Observaciones" class="form-control" rows="2"
-                              placeholder="Ej. Compra en el almacén agrícola, factura 1234."></textarea>
+                              placeholder="Ej. Compra en el almacén agrícola, factura 1234…"></textarea>
                     <span asp-validation-for="Observaciones" class="text-danger"></span>
                 </div>
             </div>
@@ -142,9 +142,21 @@
                 document.getElementById('venceAyuda').hidden = !vence;
             }
 
+            // A diferencia de "required", se revisa siempre: así el mensaje se quita cuando el campo deja de ser obligatorio.
+            $.validator.addMethod('obligatorioSi', (valor, el, regla) => !regla.si(el) || !!String(valor ?? '').trim());
+
+            $(() => $('#FechaVencimiento').rules('add', {
+                obligatorioSi: { si: () => !document.getElementById('venceObligatorio').hidden },
+                messages: { obligatorioSi: 'Para insumos químicos es obligatorio registrar la fecha de caducidad' }
+            }));
+
             document.querySelectorAll('input[name=EsNuevo]').forEach(r => r.addEventListener('change', refrescar));
             insumo.addEventListener('change', refrescar);
             categoria.addEventListener('change', refrescar);
+            [...document.querySelectorAll('input[name=EsNuevo]'), insumo, categoria].forEach(el => el.addEventListener('change', () => {
+                const fecha = $('#FechaVencimiento');
+                if (fecha.hasClass('input-validation-error')) fecha.valid();
+            }));
             refrescar();
         })();
     </script>

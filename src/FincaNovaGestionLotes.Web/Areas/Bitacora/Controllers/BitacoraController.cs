@@ -1,6 +1,7 @@
 ﻿using FincaNovaGestionLotes.Web.Data;
 using Microsoft.AspNetCore.Mvc;
 using FincaNovaGestionLotes.Web.Filters;
+using FincaNovaGestionLotes.Web.Services.Auditoria;
 using FincaNovaGestionLotes.Web.ViewSupport;
 using Microsoft.EntityFrameworkCore;
 
@@ -11,10 +12,12 @@ namespace FincaNovaGestionLotes.Web.Areas.Bitacora.Controllers;
 public class BitacoraController : Controller
 {
     private readonly AppDbContext _db;
+    private readonly NombresAuditoria _nombres;
 
-    public BitacoraController(AppDbContext db)
+    public BitacoraController(AppDbContext db, NombresAuditoria nombres)
     {
         _db = db;
+        _nombres = nombres;
     }
 
     [HttpGet]
@@ -32,9 +35,12 @@ public class BitacoraController : Controller
         if (!string.IsNullOrWhiteSpace(entidad))
         {
             entidad = entidad.Trim();
+            // Se busca por el nombre guardado y por el que se ve en pantalla.
+            var porNombre = NombresAuditoria.EntidadesQueContienen(entidad);
 
             query = query.Where(x =>
-                x.Entidad.Contains(entidad));
+                EF.Functions.Collate(x.Entidad, Validaciones.SinTildes).Contains(entidad) ||
+                porNombre.Contains(x.Entidad));
         }
 
         if (!string.IsNullOrWhiteSpace(usuario))
@@ -43,7 +49,7 @@ public class BitacoraController : Controller
 
             query = query.Where(x =>
                 x.Usuario != null &&
-                x.Usuario.Contains(usuario));
+                EF.Functions.Collate(x.Usuario, Validaciones.SinTildes).Contains(usuario));
         }
 
         if (desde.HasValue)
@@ -71,6 +77,9 @@ public class BitacoraController : Controller
         var (registros, paginacion) = await query
             .OrderByDescending(x => x.FechaHora)
             .PaginarAsync(pagina);
+
+        // Los registros viejos guardaron números internos: se muestran con nombres, sin tocar la bitácora.
+        await _nombres.TraducirAsync(registros);
 
         ViewBag.Paginacion = paginacion;
 

@@ -1,7 +1,7 @@
 ﻿@model FincaNovaGestionLotes.Web.Models.LoginViewModel
 
 @{
-    ViewData["Title"] = "Iniciar Sesión";
+    ViewData["Title"] = "Iniciar sesión";
     ViewData["PantallaCompleta"] = true;
 }
 
@@ -25,17 +25,17 @@
             @* El controlador redirige aquí con ErrorMessage cuando el enlace de recuperación expiró o no es válido. *@
             @if (TempData["ErrorMessage"] != null)
             {
-                <div class="fn-login-error">@TempData["ErrorMessage"]</div>
+                <div class="fn-login-error" role="alert">@TempData["ErrorMessage"]</div>
             }
 
             <form asp-action="Login" method="post">
-                <div asp-validation-summary="ModelOnly" class="fn-login-error"></div>
+                <div asp-validation-summary="ModelOnly" class="fn-login-error" role="alert"></div>
 
                 <div class="mb-3">
                     <label asp-for="Email" class="form-label">Correo electrónico</label>
                     <div class="fn-login-campo">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3.5 6.5l8.5 6 8.5-6" /></svg>
-                        <input asp-for="Email" class="form-control" placeholder="correo@ejemplo.com" autocomplete="username" autofocus />
+                        <input asp-for="Email" class="form-control" placeholder="correo@ejemplo.com" autocomplete="username" data-autofocus spellcheck="false" />
                     </div>
                     <span asp-validation-for="Email" class="text-danger"></span>
                 </div>

@@ -2,8 +2,6 @@
 
 @{
     ViewData["Title"] = "Editar usuario";
-    var usuarioActualId = Context.Session.GetInt32("UsuarioId");
-    var puedeEliminar = Model.Id != usuarioActualId;
 }
 
 <div class="fn-v2">
@@ -23,13 +21,13 @@
             <div class="row g-3">
                 <div class="col-12">
                     <label asp-for="Nombre" class="form-label">Nombre completo</label>
-                    <input asp-for="Nombre" class="form-control" autocomplete="name" />
+                    <input asp-for="Nombre" class="form-control" autocomplete="off" />
                     <span asp-validation-for="Nombre" class="text-danger"></span>
                 </div>
 
                 <div class="col-12">
                     <label asp-for="Email" class="form-label">Correo electrónico</label>
-                    <input asp-for="Email" class="form-control" autocomplete="email" />
+                    <input asp-for="Email" type="email" class="form-control" autocomplete="off" spellcheck="false" />
                     <span asp-validation-for="Email" class="text-danger"></span>
                 </div>
             </div>
@@ -41,7 +39,7 @@
                 <div class="col-md-6">
                     <label asp-for="Rol" class="form-label">Rol del usuario</label>
                     <select asp-for="Rol" class="form-select">
-                        @foreach (var rol in Roles.Todos)
+                        @foreach (var rol in Roles.Todos.Where(r => r != Roles.Duenio || ViewBag.PuedeManejarDuenos == true))
                         {
                             <option value="@rol">@rol</option>
                         }
@@ -52,7 +50,7 @@
                 <div class="col-md-6">
                     <label asp-for="NewPassword" class="form-label">Nueva contraseña</label>
                     <input asp-for="NewPassword" type="password" class="form-control" autocomplete="new-password" aria-describedby="ayudaClave" />
-                    <div class="form-text" id="ayudaClave">Déjala en blanco para no cambiarla.</div>
+                    <div class="form-text" id="ayudaClave">Déjala en blanco para no cambiarla. @FincaNovaGestionLotes.Web.Services.Seguridad.PoliticaContrasena.Ayuda</div>
                     <span asp-validation-for="NewPassword" class="text-danger"></span>
                 </div>
 
@@ -61,6 +59,7 @@
                         <input asp-for="Activo" class="form-check-input" type="checkbox" role="switch" id="checkActivo" />
                         <label asp-for="Activo" class="form-check-label" for="checkActivo">Usuario activo</label>
                     </div>
+                    <span asp-validation-for="Activo" class="text-danger"></span>
                 </div>
             </div>
         </fieldset>
@@ -68,36 +67,6 @@
         <div class="fn-v2-form-actions">
             <button type="submit" class="fn-v2-btn fn-v2-btn-primary">Guardar cambios</button>
             <a asp-action="Index" class="fn-v2-link">Cancelar</a>
-            @if (puedeEliminar)
-            {
-                <button type="button" class="fn-v2-row-action is-danger fn-v2-push-right" data-bs-toggle="modal" data-bs-target="#deleteEditModal">
-                    Eliminar usuario
-                </button>
-            }
         </div>
     </form>
-
-    @if (puedeEliminar)
-    {
-        <div class="modal fade fn-v2-modal" id="deleteEditModal" tabindex="-1" aria-labelledby="deleteEditModalLabel" aria-hidden="true">
-            <div class="modal-dialog modal-dialog-centered">
-                <div class="modal-content">
-                    <form asp-action="Delete" asp-route-id="@Model.Id" method="post">
-                        <div class="modal-header">
-                            <h2 class="modal-title" id="deleteEditModalLabel">¿Eliminar a @Model.Nombre?</h2>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
-                        </div>
-                        <div class="modal-body">
-                            <p>Se borrará al usuario <strong>@Model.Nombre</strong> de forma permanente.</p>
-                            <p class="fn-v2-muted">Si tiene registros asociados, el sistema protegerá la información y te pedirá desactivarlo en su lugar.</p>
-                        </div>
-                        <div class="modal-footer">
-                            <button type="button" class="fn-v2-btn fn-v2-btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                            <button type="submit" class="fn-v2-btn fn-v2-btn-danger">Eliminar definitivamente</button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </div>
-    }
 </div>

@@ -58,7 +58,10 @@
                 {
                     <a asp-action="Editar" asp-route-id="@Model.Id" class="fn-v2-btn fn-v2-btn-secondary">Editar</a>
                 }
-                <a asp-action="CrearTratamiento" asp-route-enfermedadId="@Model.Id" class="fn-v2-btn fn-v2-btn-primary">Registrar tratamiento</a>
+                @if (esAdmin || Context.Session.GetString("UsuarioRol") == Roles.Capataz)
+                {
+                    <a asp-action="CrearTratamiento" asp-route-enfermedadId="@Model.Id" class="fn-v2-btn fn-v2-btn-primary">Registrar tratamiento</a>
+                }
             </div>
         }
     </header>
@@ -66,6 +69,10 @@
     @if (TempData["Ok"] is string ok)
     {
         <p class="fn-v2-flash" role="status">@ok</p>
+    }
+    @if (TempData["Aviso"] is string avisoVencido)
+    {
+        <p class="fn-v2-note fn-v2-note-warn" role="alert">@avisoVencido</p>
     }
     @if (TempData["Error"] is string error)
     {
@@ -186,6 +193,14 @@
                                         </ul>
                                     }
                                 </div>
+
+                                @if (esAdmin && !cerrada)
+                                {
+                                    <form asp-action="AnularTratamiento" asp-route-id="@tratamiento.Id" method="post" class="fn-v2-inline-form"
+                                          data-confirmar="¿Anular este tratamiento?@(tratamiento.Productos.Any(p => p.InsumoId != null) ? " Los productos volverán al inventario." : "")">
+                                        <button type="submit" class="fn-v2-row-action is-danger" aria-label="Anular el tratamiento @numero">Anular tratamiento</button>
+                                    </form>
+                                }
                             </li>
                         }
                     </ol>
@@ -272,7 +287,7 @@
                                 <div class="col-12">
                                     <label class="form-label" for="Cierre_ComentarioCierre">Comentario de cierre</label>
                                     <textarea class="form-control" id="Cierre_ComentarioCierre" name="Cierre.ComentarioCierre" rows="2" maxlength="500"
-                                              placeholder="Ej. Tras el segundo tratamiento no se observan nuevas lesiones en el lote."></textarea>
+                                              placeholder="Ej. Tras el segundo tratamiento no se observan nuevas lesiones en el lote…"></textarea>
                                 </div>
                             </div>
                             <div class="form-check fn-v2-confirm">

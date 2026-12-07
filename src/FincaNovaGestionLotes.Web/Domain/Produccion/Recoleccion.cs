@@ -22,6 +22,9 @@ public class Recoleccion : AuditableEntity
 
     public DateTime Fecha { get; set; }
 
+    /// <summary>Hora de la entrega. Los registros anteriores a este campo quedan sin hora.</summary>
+    public TimeOnly? Hora { get; set; }
+
     [Range(0.01, 100000)]
     public decimal Cajuelas { get; set; }
 

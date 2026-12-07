@@ -36,7 +36,8 @@ public class GastosController : Controller
     [HttpGet]
     public async Task<IActionResult> Index(GastoFiltroViewModel filtro)
     {
-        var query = _db.Gastos.AsNoTracking().AsQueryable();
+        // La lista también muestra los anulados, marcados; el total no los suma.
+        var query = _db.Gastos.IgnoreQueryFilters().AsNoTracking();
 
         // Con el rango al revés no se muestran datos: solo el aviso.
         var rangoInvalido = filtro.Desde.HasValue && filtro.Hasta.HasValue && filtro.Desde > filtro.Hasta;
@@ -55,7 +56,8 @@ public class GastosController : Controller
         if (filtro.CategoriaId.HasValue)
             query = query.Where(g => g.CategoriaGastoId == filtro.CategoriaId.Value);
 
-        filtro.TotalGastado = await query.SumAsync(g => (decimal?)g.Monto) ?? 0;
+        filtro.TotalGastado = await query.Where(g => !g.Anulado).SumAsync(g => (decimal?)g.Monto) ?? 0;
+        filtro.Anulados = await query.CountAsync(g => g.Anulado);
 
         var (resultados, paginacion) = await query
             .OrderByDescending(g => g.Fecha)
@@ -69,7 +71,11 @@ public class GastosController : Controller
                 Categoria = g.CategoriaGasto.Nombre,
                 Terreno = g.Terreno != null ? g.Terreno.Codigo + " · " + g.Terreno.Nombre : null,
                 Monto = g.Monto,
-                TieneComprobante = g.AdjuntoRuta != null
+                TieneComprobante = g.AdjuntoRuta != null,
+                Anulado = g.Anulado,
+                MotivoAnulacion = g.MotivoAnulacion,
+                AnuladoPor = g.AnuladoPor,
+                FechaAnulacion = g.FechaAnulacion
             })
             .PaginarAsync(filtro.Pagina);
 
@@ -94,7 +100,7 @@ public class GastosController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Crear(GastoFormViewModel model)
     {
-        await ValidarAsync(model);
+        await ValidarAsync(model, actual: null);
 
         if (!ModelState.IsValid)
         {
@@ -171,7 +177,7 @@ public class GastosController : Controller
         var gasto = await _db.Gastos.FirstOrDefaultAsync(g => g.Id == id);
         if (gasto is null) return NotFound();
 
-        await ValidarAsync(model);
+        await ValidarAsync(model, gasto);
 
         if (!ModelState.IsValid)
         {
@@ -236,7 +242,8 @@ public class GastosController : Controller
     [HttpGet]
     public async Task<IActionResult> Comprobante(int id)
     {
-        var gasto = await _db.Gastos.AsNoTracking()
+        // El comprobante de un gasto anulado se conserva y se puede descargar.
+        var gasto = await _db.Gastos.IgnoreQueryFilters().AsNoTracking()
             .Where(g => g.Id == id)
             .Select(g => new { g.AdjuntoRuta, g.AdjuntoNombreOriginal, g.AdjuntoTipoContenido })
             .FirstOrDefaultAsync();
@@ -253,11 +260,8 @@ public class GastosController : Controller
     }
 
     // Reglas que no caben en las anotaciones del modelo.
-    private async Task ValidarAsync(GastoFormViewModel model)
+    private async Task ValidarAsync(GastoFormViewModel model, Gasto? actual)
     {
-        if (model.Fecha is { } fecha && fecha.Date > DateTime.Today)
-            ModelState.AddModelError(nameof(model.Fecha), "La fecha del gasto no puede ser futura.");
-
         if (model.CategoriaGastoId is { } categoriaId &&
             !await _db.CategoriasGasto.AnyAsync(c => c.Id == categoriaId && c.Activo))
             ModelState.AddModelError(nameof(model.CategoriaGastoId), "La categoría seleccionada no existe.");
@@ -266,13 +270,92 @@ public class GastosController : Controller
             !await _db.Terrenos.AnyAsync(t => t.Id == terrenoId && !t.Eliminado))
             ModelState.AddModelError(nameof(model.TerrenoId), "La finca o lote seleccionado no existe.");
 
-        if (model.PeriodoProductivoId is { } periodoId &&
-            !await _db.PeriodosProductivos.AnyAsync(p => p.Id == periodoId))
-            ModelState.AddModelError(nameof(model.PeriodoProductivoId), "El período seleccionado no existe.");
+        await ValidarPeriodoAsync(model, actual);
 
         var errorComprobante = await ValidadorArchivos.ValidarAsync(model.Comprobante, "El comprobante");
         if (errorComprobante is not null)
             ModelState.AddModelError(nameof(model.Comprobante), errorComprobante);
+    }
+
+    // El gasto debe calzar con su período: si no, el costo por cajuela sale mal.
+    // Al editar solo se revisa lo que cambió, para poder corregir gastos viejos.
+    private async Task ValidarPeriodoAsync(GastoFormViewModel model, Gasto? actual)
+    {
+        var mismoPeriodo = actual is not null && actual.PeriodoProductivoId == model.PeriodoProductivoId;
+
+        // Sacar un gasto de un período cerrado también cambia sus cuentas.
+        if (!mismoPeriodo && actual?.PeriodoProductivoId is { } anteriorId &&
+            await _db.PeriodosProductivos.Where(p => p.Id == anteriorId && p.Cerrado).Select(p => p.Nombre).FirstOrDefaultAsync() is { } cerrado)
+        {
+            ModelState.AddModelError(nameof(model.PeriodoProductivoId),
+                $"Este gasto es de «{cerrado}», que ya está cerrado. Reábrelo en Períodos productivos para cambiarlo.");
+            return;
+        }
+
+        if (model.PeriodoProductivoId is not { } periodoId) return;
+
+        var periodo = await _db.PeriodosProductivos.AsNoTracking()
+            .Where(p => p.Id == periodoId)
+            .Select(p => new { p.Nombre, p.FechaInicio, p.Cerrado })
+            .FirstOrDefaultAsync();
+        if (periodo is null)
+        {
+            ModelState.AddModelError(nameof(model.PeriodoProductivoId), "El período seleccionado no existe.");
+            return;
+        }
+
+        if (!mismoPeriodo && periodo.Cerrado)
+            ModelState.AddModelError(nameof(model.PeriodoProductivoId),
+                $"El período «{periodo.Nombre}» está cerrado. Reábrelo en Períodos productivos, elige otro o deja el gasto sin período.");
+
+        if (model.Fecha is { } fecha && fecha.Date >= Validaciones.FechaMinima && fecha.Date < periodo.FechaInicio.Date &&
+            !(mismoPeriodo && fecha.Date == actual!.Fecha.Date))
+            ModelState.AddModelError(nameof(model.Fecha),
+                $"La fecha es anterior al período «{periodo.Nombre}», que empieza el {periodo.FechaInicio:dd/MM/yyyy}.");
+
+        // Vale el lote que participa, su finca, o cualquier lote de una finca que participa.
+        if (model.TerrenoId is { } terrenoId && !(mismoPeriodo && terrenoId == actual!.TerrenoId) &&
+            !await _db.PeriodosTerrenos.AnyAsync(pt => pt.PeriodoProductivoId == periodoId &&
+                (pt.TerrenoId == terrenoId || pt.Terreno.FincaPadreId == terrenoId ||
+                 pt.Terreno.Lotes.Any(l => l.Id == terrenoId))))
+            ModelState.AddModelError(nameof(model.TerrenoId),
+                $"Esa finca o lote no participa en «{periodo.Nombre}». Elige otro o deja el gasto como general.");
+    }
+
+    // Para gastos anotados por error: no se borra, queda anulado con su motivo y su comprobante.
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Anular(int id, string? motivo)
+    {
+        var gasto = await _db.Gastos.IgnoreQueryFilters()
+            .Include(g => g.PeriodoProductivo).Include(g => g.CategoriaGasto)
+            .FirstOrDefaultAsync(g => g.Id == id);
+        if (gasto is null) return NotFound();
+
+        motivo = motivo?.ReplaceLineEndings(" ").Trim();
+        var error = gasto.Anulado ? "Ese gasto ya estaba anulado."
+            : gasto.PeriodoProductivo is { Cerrado: true } periodo
+                ? $"Este gasto es de «{periodo.Nombre}», que ya está cerrado. Reábrelo en Períodos productivos para anularlo."
+            : Validaciones.ErrorMotivoAnulacion(motivo);
+        if (error is not null)
+        {
+            TempData["Error"] = error;
+            return RedirectToAction(nameof(Index));
+        }
+
+        // La anulación y su registro en la bitácora se guardan juntos.
+        await using var transaccion = await _db.Database.BeginTransactionAsync();
+        gasto.Anular(motivo!, UsuarioActual);
+        await _db.SaveChangesAsync();
+        await _audit.RegistrarAsync(AccionAuditoria.Anular, nameof(Gasto), id.ToString(),
+            $"Anulación del gasto «{gasto.Descripcion}» de ₡{gasto.Monto:N2}",
+            valorAnterior: $"Fecha: {gasto.Fecha:dd/MM/yyyy}; Monto: ₡{gasto.Monto:N2}; Categoría: {gasto.CategoriaGasto.Nombre}; " +
+                           $"Proveedor: {gasto.Proveedor ?? "—"}",
+            valorNuevo: $"Anulado. Motivo: {motivo}");
+        await transaccion.CommitAsync();
+
+        TempData["Ok"] = $"Se anuló el gasto «{gasto.Descripcion}» de ₡{gasto.Monto:N2}. Ya no cuenta en los reportes.";
+        return RedirectToAction(nameof(Index));
     }
 
     // Guarda el archivo con un nombre interno aleatorio y anota sus datos en el gasto.

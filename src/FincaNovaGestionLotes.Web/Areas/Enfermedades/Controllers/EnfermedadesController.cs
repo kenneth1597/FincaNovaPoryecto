@@ -28,8 +28,32 @@ public class EnfermedadesController : Controller
         _inventario = inventario;
     }
 
-    private Task<List<InsumoTratamientoOpcion>> InsumosDisponiblesAsync() =>
-        _db.Insumos.AsNoTracking()
+    private string? NombreUsuario => HttpContext.Session.GetString("UsuarioNombre");
+
+    /// <summary>Casos que repiten una enfermedad ya registrada antes en el mismo lote (en todo el historial).</summary>
+    private async Task<HashSet<int>> RecurrentesAsync(int? terrenoId = null)
+    {
+        var casos = await _db.Enfermedades.AsNoTracking()
+            .Where(e => terrenoId == null || e.TerrenoId == terrenoId)
+            .Select(e => new { e.Id, e.TerrenoId, e.Nombre, e.FechaDeteccion })
+            .ToListAsync();
+
+        return casos
+            .GroupBy(e => (e.TerrenoId, Nombre: e.Nombre.Trim().ToLowerInvariant()))
+            .SelectMany(g => g.OrderBy(e => e.FechaDeteccion).ThenBy(e => e.Id).Skip(1))
+            .Select(e => e.Id)
+            .ToHashSet();
+    }
+
+    private void ValidarSeveridad(string? severidad, string? anterior = null)
+    {
+        if (!string.IsNullOrWhiteSpace(severidad) && severidad != anterior && !CatalogoEnfermedades.Severidades.Contains(severidad))
+            ModelState.AddModelError("Severidad", "Elige la severidad: Leve, Moderada o Grave.");
+    }
+
+    private async Task<List<InsumoTratamientoOpcion>> InsumosDisponiblesAsync()
+    {
+        var insumos = await _db.Insumos.AsNoTracking()
             .Where(i => i.Activo)
             .OrderBy(i => i.Nombre)
             .Select(i => new InsumoTratamientoOpcion
@@ -40,6 +64,12 @@ public class EnfermedadesController : Controller
                 StockActual = i.StockActual
             })
             .ToListAsync();
+
+        var vencimientos = await _inventario.VencimientosAsync();
+        foreach (var i in insumos)
+            i.Vencido = vencimientos.TryGetValue(i.Id, out var v) && v.Vencido;
+        return insumos;
+    }
 
 
     [HttpGet]
@@ -58,7 +88,7 @@ public class EnfermedadesController : Controller
             var nombre = filtro.Nombre.Trim();
 
             query = query.Where(e =>
-                e.Nombre.Contains(nombre));
+                EF.Functions.Collate(e.Nombre, Validaciones.SinTildes).Contains(nombre));
         }
 
         if (!string.IsNullOrWhiteSpace(filtro.Severidad))
@@ -90,40 +120,22 @@ public class EnfermedadesController : Controller
             .OrderByDescending(e => e.FechaDeteccion)
             .ToListAsync();
 
-        var ids = enfermedades.Select(e => e.Id).ToList();
-
-        var nombresPorLote = enfermedades
-            .GroupBy(e => new
-            {
-                e.TerrenoId,
-                Nombre = e.Nombre.ToLower()
-            })
-            .ToDictionary(
-                g => $"{g.Key.TerrenoId}|{g.Key.Nombre}",
-                g => g.OrderBy(x => x.FechaDeteccion).ToList());
+        // Sobre todo el historial, no sobre lo filtrado: si no, al filtrar por fechas desaparecían las recurrencias.
+        var recurrentes = await RecurrentesAsync();
 
         filtro.Resultados = enfermedades
-            .Select(e =>
+            .Select(e => new EnfermedadListaViewModel
             {
-                var key = $"{e.TerrenoId}|{e.Nombre.ToLower()}";
-
-                var lista = nombresPorLote[key];
-
-                var indice = lista.FindIndex(x => x.Id == e.Id);
-
-                return new EnfermedadListaViewModel
-                {
-                    Id = e.Id,
-                    TerrenoId = e.TerrenoId,
-                    TerrenoCodigo = e.Terreno.Codigo,
-                    Nombre = e.Nombre,
-                    FechaDeteccion = e.FechaDeteccion,
-                    Severidad = e.Severidad,
-                    Descripcion = e.Descripcion,
-                    Atendida = e.Atendida,
-                    EsRecurrencia = indice > 0,
-                    Estado = e.Estado
-                };
+                Id = e.Id,
+                TerrenoId = e.TerrenoId,
+                TerrenoCodigo = e.Terreno.Codigo,
+                Nombre = e.Nombre,
+                FechaDeteccion = e.FechaDeteccion,
+                Severidad = e.Severidad,
+                Descripcion = e.Descripcion,
+                Atendida = e.Atendida,
+                EsRecurrencia = recurrentes.Contains(e.Id),
+                Estado = e.Estado
             })
             .ToList();
 
@@ -155,19 +167,21 @@ public class EnfermedadesController : Controller
     {
         model.Terrenos = await ObtenerTerrenosAsync();
 
-        if (!await _db.Terrenos.AnyAsync(
+        ValidarSeveridad(model.Severidad);
+
+        if (ModelState[nameof(model.TerrenoId)]?.Errors.Count is null or 0 && !await _db.Terrenos.AnyAsync(
                 l => l.Id == model.TerrenoId && !l.Eliminado))
         {
             ModelState.AddModelError(
                 nameof(model.TerrenoId),
-                "La finca o el lote seleccionado no existe.");
+                model.TerrenoId == 0 ? "Selecciona la finca o el lote." : "La finca o el lote seleccionado no existe.");
         }
 
         if (!string.IsNullOrWhiteSpace(model.Nombre) && !CatalogoEnfermedades.Existe(model.Nombre))
         {
             ModelState.AddModelError(
                 nameof(model.Nombre),
-                "Seleccione una enfermedad de la lista.");
+                "Selecciona una enfermedad de la lista.");
         }
 
         if (!ModelState.IsValid)
@@ -176,7 +190,7 @@ public class EnfermedadesController : Controller
         var enfermedad = new Enfermedad
         {
             TerrenoId = model.TerrenoId,
-            Nombre = model.Nombre.Trim(),
+            Nombre = model.Nombre!.Trim(),
             FechaDeteccion = model.FechaDeteccion,
             Severidad = model.Severidad.Trim(),
             Descripcion = model.Descripcion.Trim(),
@@ -266,19 +280,28 @@ public class EnfermedadesController : Controller
                 "La finca o el lote seleccionado no existe.");
         }
 
+        ValidarSeveridad(model.Severidad, enfermedad.Severidad);
+
+        var primerTratamiento = await _db.TratamientosEnfermedad
+            .Where(t => t.EnfermedadId == enfermedad.Id)
+            .MinAsync(t => (DateTime?)t.FechaAplicacion);
+        if (primerTratamiento is { } primero && model.FechaDeteccion.Date > primero.Date && model.FechaDeteccion.Date != enfermedad.FechaDeteccion.Date)
+            ModelState.AddModelError(nameof(model.FechaDeteccion),
+                $"Ya hay un tratamiento del {primero:dd/MM/yyyy}: la detección no puede ser posterior.");
+
         var nombreSinCambio = string.Equals(model.Nombre?.Trim(), enfermedad.Nombre, StringComparison.OrdinalIgnoreCase);
         if (!string.IsNullOrWhiteSpace(model.Nombre) && !nombreSinCambio && !CatalogoEnfermedades.Existe(model.Nombre))
         {
             ModelState.AddModelError(
                 nameof(model.Nombre),
-                "Seleccione una enfermedad de la lista.");
+                "Selecciona una enfermedad de la lista.");
         }
 
         if (!ModelState.IsValid)
             return View(model);
 
         enfermedad.TerrenoId = model.TerrenoId;
-        enfermedad.Nombre = model.Nombre.Trim();
+        enfermedad.Nombre = model.Nombre!.Trim();
         enfermedad.FechaDeteccion = model.FechaDeteccion;
         enfermedad.Severidad = model.Severidad.Trim();
         enfermedad.Descripcion = model.Descripcion.Trim();
@@ -340,7 +363,7 @@ public class EnfermedadesController : Controller
             errores.Add("No se puede cerrar una enfermedad sin haber aplicado al menos un tratamiento.");
 
         if (cierre.ResultadoCierre is not { } resultado || !Enum.IsDefined(resultado))
-            errores.Add("Seleccione el resultado final.");
+            errores.Add("Selecciona el resultado final.");
 
         if (string.IsNullOrWhiteSpace(cierre.ComentarioCierre))
             errores.Add("El comentario de cierre es obligatorio.");
@@ -352,7 +375,7 @@ public class EnfermedadesController : Controller
             errores.Add("El tratamiento seleccionado no pertenece a esta enfermedad.");
 
         if (!cierre.Confirmo)
-            errores.Add("Debe confirmar que verificó en campo que la enfermedad está controlada.");
+            errores.Add("Confirma que verificaste en campo que la enfermedad está controlada.");
 
         if (errores.Count > 0)
         {
@@ -370,6 +393,14 @@ public class EnfermedadesController : Controller
         enfermedad.TratamientoEfectivoId = cierre.TratamientoEfectivoId;
         enfermedad.ModificadoPor = usuario;
 
+        // Un caso cerrado ya no tiene nada pendiente: su alerta de recurrencia queda atendida.
+        if (!enfermedad.Atendida)
+        {
+            enfermedad.Atendida = true;
+            enfermedad.FechaAtendida = enfermedad.FechaCierre;
+            enfermedad.AtendidaPor = usuario;
+        }
+
         await _db.SaveChangesAsync();
 
         await _audit.RegistrarAsync(
@@ -384,18 +415,20 @@ public class EnfermedadesController : Controller
     }
 
 
+    // Un tratamiento rebaja el inventario: lo registra quien dirige el trabajo, no cualquier trabajador.
+    [RequiereRol(Roles.Administrador, Roles.Duenio, Roles.Capataz)]
     [HttpGet]
     public async Task<IActionResult> CrearTratamiento(int enfermedadId)
     {
-        var estado = await _db.Enfermedades
+        var enfermedad = await _db.Enfermedades
             .Where(e => e.Id == enfermedadId)
-            .Select(e => (EstadoEnfermedad?)e.Estado)
+            .Select(e => new { e.Estado, e.FechaDeteccion })
             .FirstOrDefaultAsync();
 
-        if (estado is null)
+        if (enfermedad is null)
             return NotFound();
 
-        if (estado == EstadoEnfermedad.Cerrada)
+        if (enfermedad.Estado == EstadoEnfermedad.Cerrada)
         {
             TempData["Error"] = "La enfermedad está cerrada; ya no admite tratamientos.";
             return RedirectToAction(nameof(Detalle), new { id = enfermedadId });
@@ -404,6 +437,7 @@ public class EnfermedadesController : Controller
         var model = new TratamientoCrearViewModel
         {
             EnfermedadId = enfermedadId,
+            FechaDeteccion = enfermedad.FechaDeteccion,
             Productos = new List<ProductoViewModel>
             {
                 new ProductoViewModel()
@@ -414,6 +448,7 @@ public class EnfermedadesController : Controller
         return View(model);
     }
 
+    [RequiereRol(Roles.Administrador, Roles.Duenio, Roles.Capataz)]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> CrearTratamiento(
@@ -429,6 +464,14 @@ public class EnfermedadesController : Controller
         {
             TempData["Error"] = "La enfermedad está cerrada; ya no admite tratamientos.";
             return RedirectToAction(nameof(Detalle), new { id = enfermedad.Id });
+        }
+
+        model.FechaDeteccion = enfermedad.FechaDeteccion;
+        if (model.FechaAplicacion.Date >= Validaciones.FechaMinima && model.FechaAplicacion.Date < enfermedad.FechaDeteccion.Date)
+        {
+            ModelState.AddModelError(
+                nameof(model.FechaAplicacion),
+                $"El tratamiento no puede ser anterior a la detección ({enfermedad.FechaDeteccion:dd/MM/yyyy}).");
         }
 
         if (model.Efectividad is { } efectividad && !Enum.IsDefined(efectividad))
@@ -453,7 +496,7 @@ public class EnfermedadesController : Controller
         {
             ModelState.AddModelError(
                 nameof(model.Productos),
-                "Debe registrar al menos un producto utilizado.");
+                "Registra al menos un producto utilizado.");
         }
 
         // Cada producto viene del inventario o se describe a mano (nombre y unidad).
@@ -534,6 +577,11 @@ public class EnfermedadesController : Controller
             return View(model);
         }
 
+        var vencimientos = await _inventario.VencimientosAsync();
+        var vencidos = insumos.Values
+            .Where(i => vencimientos.TryGetValue(i.Id, out var v) && v.Vencido)
+            .Select(i => i.Nombre).ToList();
+
         _db.TratamientosEnfermedad.Add(tratamiento);
 
         try
@@ -557,10 +605,69 @@ public class EnfermedadesController : Controller
         TempData["Ok"] = rebajados.Count == 0
             ? "El tratamiento y los productos utilizados fueron registrados."
             : "El tratamiento fue registrado y se rebajó del inventario: " + string.Join(", ", rebajados) + ".";
+        if (vencidos.Count > 0)
+            TempData["Aviso"] = $"Ojo: en el inventario hay producto vencido de {string.Join(", ", vencidos)}. Revisa la etiqueta de lo que se aplicó.";
 
         return RedirectToAction(
             nameof(Detalle),
             new { id = model.EnfermedadId });
+    }
+
+    // Para tratamientos anotados por error: se quita y lo que salió del inventario vuelve.
+    [RequiereRol(Roles.Administrador, Roles.Duenio)]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> AnularTratamiento(int id)
+    {
+        var tratamiento = await _db.TratamientosEnfermedad
+            .Include(t => t.Enfermedad)
+            .Include(t => t.Productos).ThenInclude(p => p.Insumo!).ThenInclude(i => i.UnidadMedida)
+            .FirstOrDefaultAsync(t => t.Id == id);
+
+        if (tratamiento is null)
+            return NotFound();
+
+        var enfermedad = tratamiento.Enfermedad;
+        if (enfermedad.Estado == EstadoEnfermedad.Cerrada)
+        {
+            TempData["Error"] = "La enfermedad está cerrada; sus tratamientos ya no se pueden anular.";
+            return RedirectToAction(nameof(Detalle), new { id = enfermedad.Id });
+        }
+
+        var devueltos = new List<string>();
+        foreach (var producto in tratamiento.Productos)
+        {
+            if (producto.Insumo is not { } insumo) continue;
+            await _inventario.RegistrarEntradaAsync(insumo, producto.Cantidad, DateTime.Today, null,
+                $"Devolución por tratamiento anulado de {enfermedad.Nombre}");
+            devueltos.Add(Ui.CantidadConUnidad(producto.Cantidad, insumo.UnidadMedida.Nombre) + " de " + insumo.Nombre);
+        }
+
+        var detalle = $"{tratamiento.Tratamiento}; {tratamiento.FechaAplicacion:dd/MM/yyyy}; Productos: " +
+                      string.Join(", ", tratamiento.Productos.Select(p => $"{p.NombreProducto} {p.Cantidad:0.##} {p.Unidad}"));
+
+        _db.TratamientosEnfermedad.Remove(tratamiento);
+        if (!await _db.TratamientosEnfermedad.AnyAsync(t => t.EnfermedadId == enfermedad.Id && t.Id != id))
+            enfermedad.Estado = EstadoEnfermedad.Activa;
+        enfermedad.ModificadoPor = NombreUsuario;
+
+        try
+        {
+            await _db.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            TempData["Error"] = InventarioService.MensajeConcurrencia;
+            return RedirectToAction(nameof(Detalle), new { id = enfermedad.Id });
+        }
+
+        await _audit.RegistrarAsync(AccionAuditoria.Eliminar, nameof(TratamientoEnfermedad), id.ToString(),
+            $"Tratamiento anulado de la enfermedad {enfermedad.Nombre}", valorAnterior: detalle);
+
+        TempData["Ok"] = devueltos.Count == 0
+            ? "El tratamiento fue anulado."
+            : "El tratamiento fue anulado y volvió al inventario: " + string.Join(", ", devueltos) + ".";
+        return RedirectToAction(nameof(Detalle), new { id = enfermedad.Id });
     }
 
 
@@ -568,30 +675,16 @@ public class EnfermedadesController : Controller
     [HttpGet]
     public async Task<IActionResult> Alertas(int pagina = 1)
     {
-        var enfermedades = await _db.Enfermedades
+        var recurrentes = (await RecurrentesAsync()).ToList();
+        var alertas = await _db.Enfermedades
             .AsNoTracking()
             .Include(e => e.Terreno)
             .Include(e => e.Tratamientos)
                 .ThenInclude(t => t.Productos)
-            .OrderBy(e => e.TerrenoId)
-            .ThenBy(e => e.Nombre)
-            .ThenBy(e => e.FechaDeteccion)
-            .ThenBy(e => e.Id)
-            .ToListAsync();
-
-        var alertas = enfermedades
-            .GroupBy(e => new
-            {
-                e.TerrenoId,
-                Nombre = e.Nombre.Trim().ToLower()
-            })
-            .SelectMany(grupo =>
-                grupo
-                    .OrderBy(e => e.FechaDeteccion)
-                    .ThenBy(e => e.Id)
-                    .Skip(1))
+            .Where(e => recurrentes.Contains(e.Id))
             .OrderByDescending(e => e.FechaDeteccion)
-            .ToList();
+            .ThenByDescending(e => e.Id)
+            .ToListAsync();
 
         var (paginaAlertas, infoAlertas) = alertas.Paginar(pagina);
         ViewBag.Paginacion = infoAlertas;
@@ -610,9 +703,17 @@ public class EnfermedadesController : Controller
         if (enfermedad is null)
             return NotFound();
 
+        if (enfermedad.Atendida || !(await RecurrentesAsync(enfermedad.TerrenoId)).Contains(id))
+        {
+            TempData["Error"] = enfermedad.Atendida
+                ? "Esa alerta ya estaba atendida."
+                : "Esa enfermedad no es recurrente: no tiene ninguna alerta que atender.";
+            return RedirectToAction(nameof(Index));
+        }
+
         enfermedad.Atendida = true;
         enfermedad.FechaAtendida = DateTime.UtcNow;
-        enfermedad.AtendidaPor = User.Identity?.Name;
+        enfermedad.AtendidaPor = NombreUsuario;
 
         await _db.SaveChangesAsync();
 

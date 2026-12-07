@@ -254,6 +254,8 @@ erDiagram
         int PeriodoProductivoId FK "opcional"
         nvarchar AdjuntoRuta
         bigint AdjuntoTamanoBytes
+        bit Anulado "con motivo, quién y cuándo"
+        nvarchar MotivoAnulacion
     }
     Ventas {
         int Id PK
@@ -264,6 +266,8 @@ erDiagram
         decimal PrecioUnitario
         decimal Total "calculada"
         int PeriodoProductivoId FK
+        bit Anulado "con motivo, quién y cuándo"
+        nvarchar MotivoAnulacion
     }
     PagosColaborador {
         int Id PK

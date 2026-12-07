@@ -59,7 +59,8 @@ public class ReporteFinancieroController : Controller
         if (!filtro.PeriodoProductivoId.HasValue) return "Todos los períodos";
         var nombre = filtro.Periodos
             .FirstOrDefault(p => p.Value == filtro.PeriodoProductivoId.Value.ToString())?.Text;
-        return $"Período: {nombre ?? filtro.PeriodoProductivoId.Value.ToString()}";
+        nombre ??= filtro.PeriodoProductivoId.Value.ToString();
+        return nombre.StartsWith("Período", StringComparison.OrdinalIgnoreCase) ? nombre : $"Período: {nombre}";
     }
 
     private async Task ConstruirAsync(ReporteFinancieroViewModel filtro)

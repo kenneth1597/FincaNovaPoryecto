@@ -47,6 +47,7 @@ public class TerrenoFormViewModel
 
     [Required(ErrorMessage = "El nombre es obligatorio.")]
     [StringLength(120)]
+    [RegularExpression(Validaciones.Titulo, ErrorMessage = Validaciones.TituloMsg)]
     [Display(Name = "Nombre")]
     public string Nombre { get; set; } = string.Empty;
 
@@ -56,7 +57,7 @@ public class TerrenoFormViewModel
     [Display(Name = "Finca a la que pertenece")]
     public int? FincaPadreId { get; set; }
 
-    [Range(0.01, 100000, ErrorMessage = "El área debe ser mayor a cero.")]
+    [Range(0.01, 100000, ErrorMessage = "El área debe estar entre 0,01 y 100 000 hectáreas.")]
     [Display(Name = "Área (hectáreas)")]
     public decimal AreaHectareas { get; set; }
 

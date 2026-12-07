@@ -70,7 +70,7 @@
         }
     </nav>
 
-    <form method="get" asp-action="Index" class="fn-v2-toolbar" aria-label="Filtros">
+    <form method="get" asp-action="Index" class="fn-v2-toolbar" data-fechas-futuras aria-label="Filtros">
         @if (Model.Estado is not null)
         {
             <input type="hidden" name="Estado" value="@Model.Estado" />
@@ -113,7 +113,7 @@
         @if (Model.TieneColaborador)
         {
             <label class="fn-v2-check">
-                <input type="checkbox" name="SoloMias" value="true" checked="@Model.SoloMias" onchange="this.form.submit()" />
+                <input type="checkbox" name="SoloMias" value="true" checked="@Model.SoloMias" />
                 Ver solo las labores asignadas a mí
             </label>
         }
@@ -167,7 +167,7 @@
                                 </td>
                                 <td class="fn-v2-strong">@l.NombreLabor</td>
                                 <td><span class="fn-v2-status @ClaseEstado(l.Estado)">@Ui.EstadoLaborTexto(l.Estado)</span></td>
-                                <td class="fn-v2-right fn-v2-num">@l.HorasTotales.ToString("N2") h</td>
+                                <td class="fn-v2-right fn-v2-num">@l.HorasTotales.ToString("N2")&nbsp;h</td>
                                 <td class="fn-v2-right fn-v2-num">
                                     @if (Model.EsAdmin)
                                     {
@@ -190,7 +190,8 @@
                                     }
                                 </td>
                                 <td class="fn-v2-right">
-                                    <a asp-action="Detalle" asp-route-id="@l.Id" class="fn-v2-row-action @(puedeActualizar ? "is-accent" : "")">
+                                    <a asp-action="Detalle" asp-route-id="@l.Id" class="fn-v2-row-action @(puedeActualizar ? "is-accent" : "")"
+                                       aria-label="@(puedeActualizar ? "Actualizar" : "Ver") @l.NombreLabor en @l.TerrenoCodigo del @l.Fecha.ToString("dd/MM/yyyy")">
                                         @(puedeActualizar ? "Actualizar" : "Ver")
                                     </a>
                                 </td>

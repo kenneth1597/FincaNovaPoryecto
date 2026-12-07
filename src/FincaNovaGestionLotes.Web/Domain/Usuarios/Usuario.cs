@@ -11,6 +11,7 @@ public class Usuario : AuditableEntity
     public bool Activo { get; set; } = true;
     public string? PasswordResetToken { get; set; }
     public DateTime? PasswordResetTokenExpiration { get; set; }
+    // Sin uso: los intentos y bloqueos se cuentan ahora por origen en IntentosContrasena.
     public int IntentosFallidos { get; set; } = 0;
     public bool Bloqueado { get; set; } = false;
 

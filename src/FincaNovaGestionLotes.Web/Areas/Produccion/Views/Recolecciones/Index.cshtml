@@ -2,6 +2,7 @@
 
 @{
     ViewData["Title"] = "Recolecciones";
+    var esAdmin = Roles.EsAdmin(Context);
     var totalCajuelas = Model.Sum(r => r.Cajuelas);
     var totalKg = Model.Sum(r => r.PesoEstimadoKg);
     var totalMonto = Model.Sum(r => r.MontoPago);
@@ -22,8 +23,11 @@
             <p class="fn-v2-subtitle">Producción diaria en cajuelas por colaborador y lote, con el peso estimado en kilogramos.</p>
         </div>
         <div class="fn-v2-header-actions">
-            <a asp-action="ConsultaPeriodo" class="fn-v2-btn fn-v2-btn-secondary">Total por período</a>
-            <a asp-area="Finanzas" asp-controller="PagosTrabajadores" asp-action="Index" class="fn-v2-btn fn-v2-btn-secondary">Pago a trabajadores</a>
+            @if (esAdmin)
+            {
+                <a asp-action="ConsultaPeriodo" class="fn-v2-btn fn-v2-btn-secondary">Total por período</a>
+                <a asp-area="Finanzas" asp-controller="PagosTrabajadores" asp-action="Index" class="fn-v2-btn fn-v2-btn-secondary">Pago a trabajadores</a>
+            }
             <a asp-action="Crear" class="fn-v2-btn fn-v2-btn-primary">
                 <svg class="fn-v2-btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
                 Registrar recolección
@@ -49,8 +53,8 @@
             {
                 <span class="fn-v2-total">
                     <span class="fn-v2-meta">En total</span>
-                    <strong class="fn-v2-num">@totalCajuelas.ToString("N2") cajuelas</strong>
-                    <span class="fn-v2-meta">· @totalKg.ToString("N0") kg estimados · ₡@totalMonto.ToString("N0") a pagar</span>
+                    <strong class="fn-v2-num">@totalCajuelas.ToString("#,##0.##") @(totalCajuelas == 1 ? "cajuela" : "cajuelas")</strong>
+                    <span class="fn-v2-meta">· @totalKg.ToString("N0")&nbsp;kg estimados · ₡@totalMonto.ToString("N0") a pagar</span>
                 </span>
             }
         </div>
@@ -65,50 +69,71 @@
         else
         {
             <div class="fn-v2-table-wrap">
-                <table class="fn-v2-table">
+                <table class="fn-v2-table fn-v2-table-compacta">
                     <thead>
                         <tr>
                             <th scope="col">Fecha</th>
                             <th scope="col">Colaborador</th>
-                            <th scope="col">Lote</th>
-                            <th scope="col">Período</th>
+                            <th scope="col">Lote y período</th>
                             <th scope="col" class="fn-v2-right">Cajuelas</th>
-                            <th scope="col" class="fn-v2-right">Peso estimado</th>
-                            <th scope="col" class="fn-v2-right">Precio por cajuela</th>
-                            <th scope="col" class="fn-v2-right">Monto</th>
+                            <th scope="col" class="fn-v2-right">Monto a pagar</th>
                             <th scope="col">Registrado por</th>
-                            <th scope="col"><span class="visually-hidden">Acciones</span></th>
+                            @if (esAdmin)
+                            {
+                                <th scope="col"><span class="visually-hidden">Acciones</span></th>
+                            }
                         </tr>
                     </thead>
                     <tbody>
                         @foreach (var item in Model)
                         {
                             <tr>
-                                <td class="fn-v2-num fn-v2-muted">@item.Fecha.ToString("dd/MM/yyyy")</td>
+                                <td class="fn-v2-num fn-v2-muted">
+                                    @item.Fecha.ToString("dd/MM/yyyy")
+                                    @if (item.Hora is { } hora)
+                                    {
+                                        <span class="fn-v2-sub">@hora.ToString("HH:mm")</span>
+                                    }
+                                </td>
                                 <td>
                                     <span class="fn-v2-person">
                                         <span class="fn-v2-avatar" aria-hidden="true">@Iniciales(item.Colaborador?.Nombre)</span>
                                         <span class="fn-v2-strong">@item.Colaborador?.Nombre</span>
                                     </span>
                                 </td>
-                                <td>@item.Terreno?.Nombre</td>
-                                <td class="fn-v2-muted">@item.PeriodoProductivo?.Nombre</td>
-                                <td class="fn-v2-right fn-v2-num fn-v2-strong">@item.Cajuelas.ToString("N2")</td>
-                                <td class="fn-v2-right fn-v2-num">@item.PesoEstimadoKg.ToString("N2") kg</td>
+                                <td>
+                                    @item.Terreno?.Nombre
+                                    <span class="fn-v2-sub">@item.Terreno?.Codigo · @item.PeriodoProductivo?.Nombre</span>
+                                </td>
+                                <td class="fn-v2-right fn-v2-num">
+                                    <span class="fn-v2-strong">@item.Cajuelas.ToString("#,##0.##")</span>
+                                    <span class="fn-v2-sub">@item.PesoEstimadoKg.ToString("N2")&nbsp;kg</span>
+                                </td>
                                 @if (item.TarifaCajuela > 0)
                                 {
-                                    <td class="fn-v2-right fn-v2-num">₡@item.TarifaCajuela.ToString("N2")</td>
-                                    <td class="fn-v2-right fn-v2-num fn-v2-strong">₡@item.MontoPago.ToString("N2")</td>
+                                    <td class="fn-v2-right fn-v2-num">
+                                        <span class="fn-v2-strong">₡@item.MontoPago.ToString("N2")</span>
+                                        <span class="fn-v2-sub">₡@item.TarifaCajuela.ToString("N2") por cajuela</span>
+                                    </td>
                                 }
                                 else
                                 {
-                                    <td class="fn-v2-right fn-v2-muted" colspan="2">Sin precio · <a asp-action="Editar" asp-route-id="@item.Id">asignar</a></td>
+                                    <td class="fn-v2-right fn-v2-muted">
+                                        Sin precio
+                                        @if (esAdmin)
+                                        {
+                                            <text>· <a asp-action="Editar" asp-route-id="@item.Id" class="fn-v2-link" aria-label="asignar precio a la recolección de @item.Colaborador?.Nombre del @item.Fecha.ToString("dd/MM/yyyy"): @item.Cajuelas.ToString("#,##0.##") cajuelas en @item.Terreno?.Nombre">asignar</a></text>
+                                        }
+                                    </td>
                                 }
                                 <td class="@(item.RegistradoPor is null ? "fn-v2-muted" : "")">@(item.RegistradoPor ?? "—")</td>
-                                <td class="fn-v2-right fn-v2-nowrap">
-                                    <a asp-action="Editar" asp-route-id="@item.Id" class="fn-v2-row-action">Editar</a>
-                                    <a asp-action="Eliminar" asp-route-id="@item.Id" class="fn-v2-row-action is-danger">Eliminar</a>
-                                </td>
+                                @if (esAdmin)
+                                {
+                                    <td class="fn-v2-right fn-v2-nowrap">
+                                        <a asp-action="Editar" asp-route-id="@item.Id" class="fn-v2-row-action" aria-label="Editar la recolección de @item.Colaborador?.Nombre del @item.Fecha.ToString("dd/MM/yyyy"): @item.Cajuelas.ToString("#,##0.##") cajuelas en @item.Terreno?.Nombre">Editar</a>
+                                        <a asp-action="Eliminar" asp-route-id="@item.Id" class="fn-v2-row-action is-danger" aria-label="Eliminar la recolección de @item.Colaborador?.Nombre del @item.Fecha.ToString("dd/MM/yyyy"): @item.Cajuelas.ToString("#,##0.##") cajuelas en @item.Terreno?.Nombre">Eliminar</a>
+                                    </td>
+                                }
                             </tr>
                         }
                     </tbody>

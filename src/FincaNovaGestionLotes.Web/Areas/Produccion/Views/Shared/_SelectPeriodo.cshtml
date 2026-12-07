@@ -1,0 +1,15 @@
+@model (IReadOnlyList<FincaNovaGestionLotes.Web.Services.Produccion.PeriodoOpcion> Periodos, int? Elegido)
+
+@* Al cambiar el período, la lista de fincas y lotes muestra solo los que participan en él (site.js). *@
+<select id="PeriodoProductivoId" name="PeriodoProductivoId" class="form-select" data-val="true"
+        data-val-required="Selecciona el período productivo." data-filtra-lotes="#TerrenoId">
+    <option value="">Selecciona el período</option>
+    @foreach (var p in Model.Periodos)
+    {
+        <option value="@p.Id" selected="@(p.Id == Model.Elegido)">@p.Nombre@(p.Cerrado ? " (cerrado)" : "")</option>
+    }
+</select>
+@if (Model.Periodos.Count == 0)
+{
+    <div class="form-text">No hay períodos abiertos. El administrador los crea en Períodos productivos.</div>
+}

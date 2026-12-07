@@ -8,6 +8,7 @@ using FincaNovaGestionLotes.Web.ViewSupport;
 using Microsoft.EntityFrameworkCore;
 using FincaNovaGestionLotes.Web.Domain;
 using FincaNovaGestionLotes.Web.Services.Auditoria;
+using FincaNovaGestionLotes.Web.Services.Seguridad;
 
 namespace FincaNovaGestionLotes.Web.Controllers;
 
@@ -19,6 +20,20 @@ public class UsuariosController(AppDbContext context, IAuditService audit) : Con
 
     // Resumen de los datos de acceso de un usuario, para el antes/después de la bitácora (sin contraseñas).
     private static string Acceso(Usuario u) => $"Nombre: {u.Nombre}; Correo: {u.Email}; Rol: {u.Rol}; Activo: {(u.Activo ? "Sí" : "No")}";
+
+    // Las cuentas de Dueño solo las maneja otro Dueño. Si todavía no hay ninguno activo,
+    // un administrador puede crear el primero.
+    private async Task<bool> PuedeManejarDuenosAsync() =>
+        HttpContext.Session.GetString("UsuarioRol") == Roles.Duenio ||
+        !await _context.Usuarios.AnyAsync(u => u.Rol == Roles.Duenio && u.Activo);
+
+    private bool EsMiCuenta(int id) => id == HttpContext.Session.GetInt32("UsuarioId");
+
+    private RedirectToActionResult AvisoSoloDueno()
+    {
+        TempData["ErrorMessage"] = "Solo un usuario con rol Dueño puede cambiar la cuenta de otro Dueño.";
+        return RedirectToAction(nameof(Index));
+    }
 
     // Método auxiliar para proteger que solo Administrador o Dueño entren
     private bool EsAdminODueno()
@@ -43,14 +58,16 @@ public class UsuariosController(AppDbContext context, IAuditService audit) : Con
             .PaginarAsync(pagina);
 
         ViewBag.Paginacion = paginacion;
+        ViewBag.PuedeManejarDuenos = await PuedeManejarDuenosAsync();
         return View(usuarios);
     }
 
     // GET: /Usuarios/Create
-    public IActionResult Create()
+    public async Task<IActionResult> Create()
     {
         if (!EsAdminODueno()) return Forbid();
 
+        ViewBag.PuedeManejarDuenos = await PuedeManejarDuenosAsync();
         return View(new UsuarioCreateViewModel());
     }
 
@@ -61,7 +78,10 @@ public class UsuariosController(AppDbContext context, IAuditService audit) : Con
     {
         if (!EsAdminODueno()) return Forbid();
 
-        if (!Roles.EsValido(model.Rol)) ModelState.AddModelError(nameof(model.Rol), "Seleccione un rol válido.");
+        var puedeDuenos = await PuedeManejarDuenosAsync();
+        ViewBag.PuedeManejarDuenos = puedeDuenos;
+        if (!Roles.EsValido(model.Rol)) ModelState.AddModelError(nameof(model.Rol), "Selecciona un rol válido.");
+        else if (model.Rol == Roles.Duenio && !puedeDuenos) ModelState.AddModelError(nameof(model.Rol), "Solo un Dueño puede dar el rol Dueño.");
 
         if (!ModelState.IsValid) return View(model);
 
@@ -78,8 +98,8 @@ public class UsuariosController(AppDbContext context, IAuditService audit) : Con
 
         var nuevoUsuario = new Usuario
         {
-            Nombre = model.Nombre,
-            Email = model.Email.ToLower(),
+            Nombre = model.Nombre.Trim(),
+            Email = model.Email.Trim().ToLower(),
             PasswordHash = BCrypt.Net.BCrypt.HashPassword(model.Password),
             Rol = model.Rol,
             Activo = model.Activo,
@@ -106,6 +126,10 @@ public class UsuariosController(AppDbContext context, IAuditService audit) : Con
         var usuario = await _context.Usuarios.FindAsync(id);
         if (usuario == null) return NotFound();
 
+        var puedeDuenos = await PuedeManejarDuenosAsync();
+        if (usuario.Rol == Roles.Duenio && !puedeDuenos) return AvisoSoloDueno();
+        ViewBag.PuedeManejarDuenos = puedeDuenos;
+
         var model = new UsuarioEditViewModel
         {
             Id = usuario.Id,
@@ -125,12 +149,23 @@ public class UsuariosController(AppDbContext context, IAuditService audit) : Con
     {
         if (!EsAdminODueno()) return Forbid();
 
-        if (!Roles.EsValido(model.Rol)) ModelState.AddModelError(nameof(model.Rol), "Seleccione un rol válido.");
-
-        if (!ModelState.IsValid) return View(model);
-
         var usuario = await _context.Usuarios.FindAsync(model.Id);
         if (usuario == null) return NotFound();
+
+        var puedeDuenos = await PuedeManejarDuenosAsync();
+        ViewBag.PuedeManejarDuenos = puedeDuenos;
+        if (usuario.Rol == Roles.Duenio && !puedeDuenos) return AvisoSoloDueno();
+
+        if (!Roles.EsValido(model.Rol)) ModelState.AddModelError(nameof(model.Rol), "Selecciona un rol válido.");
+        else if (model.Rol == Roles.Duenio && !puedeDuenos) ModelState.AddModelError(nameof(model.Rol), "Solo un Dueño puede dar el rol Dueño.");
+
+        // Así siempre queda al menos una cuenta con acceso a la administración.
+        if (EsMiCuenta(usuario.Id) && model.Rol != usuario.Rol)
+            ModelState.AddModelError(nameof(model.Rol), "No puedes cambiar tu propio rol. Pídeselo a otro administrador.");
+        if (EsMiCuenta(usuario.Id) && !model.Activo)
+            ModelState.AddModelError(nameof(model.Activo), "No puedes desactivar tu propia cuenta.");
+
+        if (!ModelState.IsValid) return View(model);
 
         // Corrección de la Línea 116: Traducción compatible con EF Core a SQL LOWER()
         var emailExiste = await _context.Usuarios
@@ -146,8 +181,8 @@ public class UsuariosController(AppDbContext context, IAuditService audit) : Con
         var antes = Acceso(usuario);
 
         // Actualizar datos
-        usuario.Nombre = model.Nombre;
-        usuario.Email = model.Email.ToLower();
+        usuario.Nombre = model.Nombre.Trim();
+        usuario.Email = model.Email.Trim().ToLower();
         usuario.Rol = model.Rol;
         usuario.Activo = model.Activo;
 
@@ -157,6 +192,7 @@ public class UsuariosController(AppDbContext context, IAuditService audit) : Con
         if (!string.IsNullOrWhiteSpace(model.NewPassword))
         {
             usuario.PasswordHash = BCrypt.Net.BCrypt.HashPassword(model.NewPassword);
+            if (EsMiCuenta(usuario.Id)) SesionUsuario.RenovarSello(HttpContext, usuario.PasswordHash);
         }
 
         _context.Usuarios.Update(usuario);
@@ -172,6 +208,7 @@ public class UsuariosController(AppDbContext context, IAuditService audit) : Con
         return RedirectToAction(nameof(Index));
     }
 
+    // Las cuentas no se borran: se desactivan, para conservar el historial de quién hizo cada cosa.
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ToggleEstado(int id)
@@ -184,6 +221,7 @@ public class UsuariosController(AppDbContext context, IAuditService audit) : Con
 
         var usuario = await _context.Usuarios.FindAsync(id);
         if (usuario == null) return NotFound();
+        if (usuario.Rol == Roles.Duenio && !await PuedeManejarDuenosAsync()) return AvisoSoloDueno();
 
         var usuarioActualId = HttpContext.Session.GetInt32("UsuarioId");
         if (usuario.Id == usuarioActualId)
@@ -193,6 +231,7 @@ public class UsuariosController(AppDbContext context, IAuditService audit) : Con
         }
 
         usuario.Activo = !usuario.Activo;
+        usuario.ModificadoPor = HttpContext.Session.GetString("UsuarioNombre");
         _context.Usuarios.Update(usuario);
         await _context.SaveChangesAsync();
 
@@ -203,43 +242,6 @@ public class UsuariosController(AppDbContext context, IAuditService audit) : Con
 
         string mensajeEstado = usuario.Activo ? "reactivado" : "desactivado";
         TempData["SuccessMessage"] = $"El usuario {usuario.Nombre} ha sido {mensajeEstado}.";
-
-        return RedirectToAction(nameof(Index));
-    }
-
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Delete(int id)
-    {
-        var rolActual = HttpContext.Session.GetString("UsuarioRol");
-        if (rolActual != "Administrador" && rolActual != "Dueño")
-        {
-            return RedirectToAction("AccessDenied", "Account");
-        }
-
-        var usuario = await _context.Usuarios.FindAsync(id);
-        if (usuario == null) return NotFound();
-
-        var usuarioActualId = HttpContext.Session.GetInt32("UsuarioId");
-        if (usuario.Id == usuarioActualId)
-        {
-            TempData["ErrorMessage"] = "No puedes borrar tu propia cuenta de la base de datos.";
-            return RedirectToAction(nameof(Index));
-        }
-
-        try
-        {
-            var antes = Acceso(usuario);
-            _context.Usuarios.Remove(usuario);
-            await _context.SaveChangesAsync();
-            await _audit.RegistrarAsync(AccionAuditoria.Eliminar, nameof(Usuario), id.ToString(),
-                $"Eliminación del usuario {usuario.Email}", antes);
-            TempData["SuccessMessage"] = $"El usuario {usuario.Nombre} ha sido eliminado permanentemente de la base de datos.";
-        }
-        catch (DbUpdateException)
-        {
-            TempData["ErrorMessage"] = "No se puede eliminar el usuario de la base de datos porque tiene registros asociados. Te recomendamos desactivarlo en su lugar.";
-        }
 
         return RedirectToAction(nameof(Index));
     }

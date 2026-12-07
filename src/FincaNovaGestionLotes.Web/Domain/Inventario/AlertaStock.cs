@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using FincaNovaGestionLotes.Web.Domain.Common;
 
 namespace FincaNovaGestionLotes.Web.Domain.Inventario;
@@ -20,4 +21,8 @@ public class AlertaStock : AuditableEntity
     public bool Activa { get; set; } = true;
 
     public DateTime? FechaResolucion { get; set; }
+
+    /// <summary>Por qué se cerró: se reabasteció, se eliminó el insumo o se cambió el mínimo.</summary>
+    [StringLength(60)]
+    public string? MotivoResolucion { get; set; }
 }

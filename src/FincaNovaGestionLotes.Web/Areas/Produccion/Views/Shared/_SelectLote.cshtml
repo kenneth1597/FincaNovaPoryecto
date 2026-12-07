@@ -1,0 +1,10 @@
+@model (IReadOnlyList<FincaNovaGestionLotes.Web.Services.Produccion.LoteOpcion> Lotes, int? Elegido)
+
+<select id="TerrenoId" name="TerrenoId" class="form-select" data-val="true"
+        data-val-required="Selecciona la finca o el lote.">
+    <option value="">Selecciona la finca o el lote</option>
+    @foreach (var l in Model.Lotes)
+    {
+        <option value="@l.Id" data-periodos="@string.Join(" ", l.Periodos)" selected="@(l.Id == Model.Elegido)">@l.Texto</option>
+    }
+</select>

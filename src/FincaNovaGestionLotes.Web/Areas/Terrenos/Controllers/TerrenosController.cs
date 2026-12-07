@@ -46,13 +46,14 @@ public class TerrenosController : Controller
         if (!string.IsNullOrWhiteSpace(filtro.Q))
         {
             var q = filtro.Q.Trim();
-            query = query.Where(t => t.Codigo.Contains(q) || t.Nombre.Contains(q) ||
-                                     (t.Ubicacion != null && t.Ubicacion.Contains(q)));
+            query = query.Where(t => EF.Functions.Collate(t.Codigo, Validaciones.SinTildes).Contains(q) ||
+                                     EF.Functions.Collate(t.Nombre, Validaciones.SinTildes).Contains(q) ||
+                                     (t.Ubicacion != null && EF.Functions.Collate(t.Ubicacion, Validaciones.SinTildes).Contains(q)));
         }
         if (!string.IsNullOrWhiteSpace(filtro.Ubicacion))
         {
             var u = filtro.Ubicacion.Trim();
-            query = query.Where(t => t.Ubicacion != null && t.Ubicacion.Contains(u));
+            query = query.Where(t => t.Ubicacion != null && EF.Functions.Collate(t.Ubicacion, Validaciones.SinTildes).Contains(u));
         }
         if (filtro.Tipo is { } tipo) query = query.Where(t => t.Tipo == tipo);
         if (filtro.Estado is { } estado) query = query.Where(t => t.Estado == estado);
@@ -167,7 +168,7 @@ public class TerrenosController : Controller
 
         if (tipo == TipoTerreno.Lote && !fincas.Any())
         {
-            TempData["Error"] = "Primero registre una finca activa: todo lote debe pertenecer a una finca.";
+            TempData["Error"] = "Primero registra una finca activa: todo lote debe pertenecer a una finca.";
             return RedirectToAction(nameof(Crear), new { tipo = TipoTerreno.Finca });
         }
 
@@ -207,6 +208,7 @@ public class TerrenosController : Controller
         }
 
         await ValidarCodigoAsync(model, empresaId);
+        ValidarAnioSiembra(model, anterior: null);
 
         if (!ModelState.IsValid)
             return View(model);
@@ -214,7 +216,7 @@ public class TerrenosController : Controller
         var terreno = new Terreno
         {
             EmpresaId = empresaId!.Value,
-            Codigo = model.Codigo.Trim(),
+            Codigo = model.Codigo!.Trim(),
             Nombre = model.Nombre.Trim(),
             Tipo = model.Tipo,
             FincaPadreId = model.Tipo == TipoTerreno.Lote ? model.FincaPadreId : null,
@@ -292,6 +294,8 @@ public class TerrenosController : Controller
                     $"La finca no puede quedar más pequeña que la suma de sus lotes ({asignado:N2} ha asignadas).");
         }
 
+        ValidarAnioSiembra(model, terreno.AnioSiembra);
+
         if (!ModelState.IsValid)
             return View(model);
 
@@ -324,7 +328,7 @@ public class TerrenosController : Controller
 
         if (estado is null || !Enum.IsDefined(estado.Value))
         {
-            TempData["Error"] = "Debe seleccionar un estado válido.";
+            TempData["Error"] = "Selecciona un estado válido.";
             return RedirectToAction(nameof(Detalle), new { id });
         }
 
@@ -334,6 +338,18 @@ public class TerrenosController : Controller
             return RedirectToAction(nameof(Detalle), new { id });
         }
 
+        // Con la finca inactiva sus lotes también lo están: se reactiva primero la finca.
+        if (estado != EstadoTerreno.Inactivo && terreno.FincaPadreId is { } fincaId &&
+            await _db.Terrenos.Where(t => t.Id == fincaId && t.Estado == EstadoTerreno.Inactivo).Select(t => t.Codigo).FirstOrDefaultAsync() is { } fincaInactiva)
+        {
+            TempData["Error"] = $"La finca «{fincaInactiva}» está inactiva. Reactívala antes de activar este lote.";
+            return RedirectToAction(nameof(Detalle), new { id });
+        }
+
+        if (estado == EstadoTerreno.Inactivo)
+            return await Desactivar(id);
+
+        var estabaInactiva = terreno.Estado == EstadoTerreno.Inactivo;
         terreno.Estado = estado.Value;
         terreno.FechaUltimoCambioEstado = DateTime.UtcNow;
         terreno.EstadoCambiadoPor = NombreUsuario;
@@ -343,6 +359,10 @@ public class TerrenosController : Controller
             $"Cambio de estado de {conArticulo} {terreno.Codigo} a {Ui.EstadoTerrenoTexto(estado.Value)}");
 
         TempData["Ok"] = $"{Mayuscula(conArticulo)} «{terreno.Codigo}» pasó a estado «{Ui.EstadoTerrenoTexto(estado.Value)}».";
+        if (estabaInactiva && await _db.Terrenos.CountAsync(t => t.FincaPadreId == id && !t.Eliminado && t.Estado == EstadoTerreno.Inactivo) is var inactivos and > 0)
+            TempData["Ok"] += inactivos == 1
+                ? " Su lote sigue inactivo: ábrelo y cámbiale el estado si lo vas a usar."
+                : $" Sus {inactivos} lotes siguen inactivos: abre los que vayas a usar y cámbiales el estado.";
         return RedirectToAction(nameof(Detalle), new { id });
     }
 
@@ -355,15 +375,27 @@ public class TerrenosController : Controller
 
         var conArticulo = Ui.TipoTerrenoConArticulo(terreno.Tipo);
 
-        terreno.Estado = EstadoTerreno.Inactivo;
-        terreno.FechaUltimoCambioEstado = DateTime.UtcNow;
-        terreno.EstadoCambiadoPor = NombreUsuario;
+        // Los lotes forman parte de la finca: se desactivan con ella para que no queden disponibles por separado.
+        var lotes = await _db.Terrenos
+            .Where(t => t.FincaPadreId == id && !t.Eliminado && t.Estado != EstadoTerreno.Inactivo)
+            .OrderBy(t => t.Codigo)
+            .ToListAsync();
+
+        foreach (var t in lotes.Append(terreno))
+        {
+            t.Estado = EstadoTerreno.Inactivo;
+            t.FechaUltimoCambioEstado = DateTime.UtcNow;
+            t.EstadoCambiadoPor = NombreUsuario;
+        }
         await _db.SaveChangesAsync();
 
         await _audit.RegistrarAsync(AccionAuditoria.Inactivar, nameof(Terreno), terreno.Id.ToString(),
-            $"Inactivación de {conArticulo} {terreno.Codigo}; su historial se conserva");
+            $"Inactivación de {conArticulo} {terreno.Codigo}; su historial se conserva" +
+            (lotes.Count > 0 ? $". También: {string.Join(", ", lotes.Select(l => l.Codigo).Take(10))}{(lotes.Count > 10 ? "…" : "")}" : ""));
 
-        TempData["Ok"] = $"{Mayuscula(conArticulo)} «{terreno.Codigo}» fue desactivad{Ui.TerminacionGenero(terreno.Tipo)}. Su historial se conservó.";
+        TempData["Ok"] = $"{Mayuscula(conArticulo)} «{terreno.Codigo}» fue desactivad{Ui.TerminacionGenero(terreno.Tipo)}" +
+                         (lotes.Count switch { 0 => "", 1 => " junto con su lote", var n => $" junto con sus {n} lotes" }) +
+                         ". Su historial se conservó.";
         return RedirectToAction(nameof(Index));
     }
 
@@ -378,7 +410,7 @@ public class TerrenosController : Controller
 
         if (await TieneRegistrosRelacionadosAsync(id))
         {
-            TempData["Error"] = $"{Mayuscula(conArticulo)} tiene lotes, labores, enfermedades o períodos asociados. Use «Desactivar» para conservar su historial.";
+            TempData["Error"] = $"{Mayuscula(conArticulo)} tiene lotes, labores, enfermedades o períodos asociados. Usa «Desactivar» para conservar su historial.";
             return RedirectToAction(nameof(Detalle), new { id });
         }
 
@@ -411,11 +443,17 @@ public class TerrenosController : Controller
             ModelState.AddModelError(nameof(model.Codigo), "El código ya existe: ya hay una finca o un lote registrado con ese código.");
     }
 
+    private void ValidarAnioSiembra(TerrenoFormViewModel model, int? anterior)
+    {
+        if (model.AnioSiembra > DateTime.Today.Year && model.AnioSiembra <= 2100 && model.AnioSiembra != anterior)
+            ModelState.AddModelError(nameof(model.AnioSiembra), $"El año de siembra no puede ser mayor a {DateTime.Today.Year}.");
+    }
+
     private async Task ValidarFincaPadreAsync(TerrenoFormViewModel model, int? empresaId)
     {
         if (model.FincaPadreId is not { } fincaId)
         {
-            ModelState.AddModelError(nameof(model.FincaPadreId), "Debe indicar la finca a la que pertenece el lote.");
+            ModelState.AddModelError(nameof(model.FincaPadreId), "Indica la finca a la que pertenece el lote.");
             return;
         }
 
@@ -435,7 +473,7 @@ public class TerrenosController : Controller
 
         if (finca.Estado == EstadoTerreno.Inactivo)
         {
-            ModelState.AddModelError(nameof(model.FincaPadreId), "La finca seleccionada está inactiva; actívela antes de agregarle lotes.");
+            ModelState.AddModelError(nameof(model.FincaPadreId), "La finca seleccionada está inactiva; actívala antes de agregarle lotes.");
             return;
         }
 

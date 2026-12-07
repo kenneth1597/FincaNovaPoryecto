@@ -1,0 +1,89 @@
+﻿@model FincaNovaGestionLotes.Web.Areas.Produccion.Models.PesoFormViewModel
+@{
+    var textos = (FincaNovaGestionLotes.Web.Areas.Produccion.Models.TextosPeso)ViewBag.Textos;
+    var editando = Model.Id != 0;
+    var titulo = editando ? textos.Editar : textos.Registrar;
+    ViewData["Title"] = titulo;
+}
+
+<div class="fn-v2">
+
+    <header class="fn-v2-header">
+        <a asp-action="Index" class="fn-v2-back">@textos.Titulo</a>
+        <h1 class="fn-v2-title">@titulo</h1>
+        <p class="fn-v2-subtitle">@textos.Ayuda</p>
+    </header>
+
+    <form asp-action="@(editando ? "Editar" : "Crear")" asp-route-id="@(editando ? Model.Id : null)" method="post" class="fn-v2-form">
+        <div asp-validation-summary="ModelOnly" class="fn-v2-flash is-error" role="alert"></div>
+
+        <fieldset class="fn-v2-fieldset">
+            <legend>Dónde y cuándo</legend>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label asp-for="PeriodoProductivoId" class="form-label"></label>
+                    <partial name="_SelectPeriodo" model="(Model.Periodos, Model.PeriodoProductivoId)" />
+                    <span asp-validation-for="PeriodoProductivoId" class="text-danger"></span>
+                </div>
+
+                <div class="col-md-6">
+                    <label asp-for="TerrenoId" class="form-label">Finca o lote</label>
+                    <partial name="_SelectLote" model="(Model.Lotes, Model.TerrenoId)" />
+                    <span asp-validation-for="TerrenoId" class="text-danger"></span>
+                </div>
+
+                <div class="col-md-6">
+                    <label asp-for="Fecha" class="form-label"></label>
+                    <input asp-for="Fecha" type="date" asp-format="{0:yyyy-MM-dd}" max="@DateTime.Today.ToString("yyyy-MM-dd")" class="form-control"
+                           data-msg-max="La fecha no puede ser futura." />
+                    <span asp-validation-for="Fecha" class="text-danger"></span>
+                </div>
+            </div>
+        </fieldset>
+
+        <fieldset class="fn-v2-fieldset">
+            <legend>El peso</legend>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label asp-for="PesoKg" class="form-label">@textos.EtiquetaPeso</label>
+                    <input asp-for="PesoKg" type="number" inputmode="decimal" step="0.01" min="0.01" class="form-control" placeholder="@textos.EjemploPeso"
+                           data-msg-min="El peso debe ser mayor a 0 y no pasar de 1 000 000&nbsp;kg."
+                           data-msg-number="Escribe el peso con números."
+                           data-msg-step="Usa como máximo dos decimales." />
+                    <span asp-validation-for="PesoKg" class="text-danger"></span>
+                </div>
+
+                @if (ViewBag.ConHumedad)
+                {
+                    <div class="col-md-6">
+                        <label asp-for="HumedadPorcentaje" class="form-label"></label>
+                        <input asp-for="HumedadPorcentaje" type="number" inputmode="decimal" step="0.01" min="5" max="30" class="form-control" placeholder="Ej. 11…"
+                               aria-describedby="ayudaHumedad"
+                               data-msg-min="La humedad debe estar entre 5 y 30&nbsp;%. Si no la mediste, déjala vacía."
+                               data-msg-max="La humedad debe estar entre 5 y 30&nbsp;%. Si no la mediste, déjala vacía."
+                               data-msg-number="Escribe la humedad con números."
+                               data-msg-step="Usa como máximo dos decimales." />
+                        <span asp-validation-for="HumedadPorcentaje" class="text-danger"></span>
+                        <div class="form-text" id="ayudaHumedad">Opcional. El ICAFE compara el café oro al 11&nbsp;% de humedad; si la dejas vacía, se toma ese 11&nbsp;%.</div>
+                    </div>
+                }
+
+                <div class="col-12">
+                    <label asp-for="Observaciones" class="form-label"></label>
+                    <textarea asp-for="Observaciones" rows="3" class="form-control"
+                              placeholder="@textos.EjemploNota"></textarea>
+                    <span asp-validation-for="Observaciones" class="text-danger"></span>
+                </div>
+            </div>
+        </fieldset>
+
+        <div class="fn-v2-form-actions">
+            <button type="submit" class="fn-v2-btn fn-v2-btn-primary">@(editando ? "Guardar cambios" : "Guardar peso")</button>
+            <a asp-action="Index" class="fn-v2-link">Cancelar</a>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

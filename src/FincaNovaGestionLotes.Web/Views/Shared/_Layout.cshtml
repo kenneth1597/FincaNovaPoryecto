@@ -80,7 +80,9 @@
     }
 
     // Navegación en dos niveles: módulos en la columna y páginas del módulo en pestañas.
-    var visibles = menu.Where(m => !m.SoloAdmin || esAdmin).ToList();
+    // El capataz también anota recolecciones.
+    var esCapataz = string.Equals(usuarioRol, Roles.Capataz, StringComparison.OrdinalIgnoreCase);
+    var visibles = menu.Where(m => !m.SoloAdmin || esAdmin || (esCapataz && m.Controlador == "Recolecciones")).ToList();
     var modulos = visibles.Where(m => m.Seccion != "Mi cuenta").GroupBy(m => m.Seccion).ToList();
     var itemActivo = visibles.FirstOrDefault(m => EsActivo(m.Area, m.Controlador, m.Accion, m.Excluir));
     var moduloActual = itemActivo.Seccion;
@@ -104,12 +106,15 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#2B1F18" />
     <title>@ViewData["Title"] - FincaNova</title>
     <link rel="icon" type="image/svg+xml" href="~/favicon.svg" asp-append-version="true" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    @* Archivo de la letra Geist que usa la hoja de abajo; si Google cambia la dirección, actualizarla aquí o quitar la línea. *@
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="https://fonts.gstatic.com/s/geist/v5/gyByhwUxId8gMEwcGFU.woff2" />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" />
-    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
 <body class="@(haySesion ? "fn-con-menu" : "fn-sin-menu")">
@@ -121,6 +126,10 @@
             <a class="fn-skip" href="#contenido">Saltar al contenido</a>
 
             <aside class="fn-sidebar fn-rail" id="fnSidebar" aria-label="Módulos">
+
+                <button type="button" class="fn-menu-cerrar" id="fnMenuCerrar" aria-label="Cerrar menú">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                </button>
 
                 <a class="fn-rail-brand" asp-area="" asp-controller="Home" asp-action="Index" title="FincaNova · Café Chaperno, Poás">
                     <span class="fn-brand-icon">
@@ -187,9 +196,11 @@
                         <strong>@usuarioNombre</strong>
                         <span>@usuarioRol</span>
                     </span>
-                    <a class="fn-rail-logout" asp-area="" asp-controller="Account" asp-action="Logout" title="Cerrar sesión" aria-label="Cerrar sesión">
+                    <form asp-area="" asp-controller="Account" asp-action="Logout" method="post">
+                        <button type="submit" class="fn-rail-logout" title="Cerrar sesión" aria-label="Cerrar sesión">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/></svg>
-                    </a>
+                        </button>
+                    </form>
                 </div>
 
             </aside>
@@ -225,7 +236,7 @@
                                     @item.Texto
                                     @if (aviso > 0)
                                     {
-                                        <span class="fn-tab-count" title="@(item.Texto == "Labores" ? "Labores que esperan su revisión" : "Insumos en el stock mínimo")">@aviso</span>
+                                        <span class="fn-tab-count" title="@(item.Texto == "Labores" ? "Labores que esperan tu revisión" : "Insumos en el stock mínimo")">@aviso</span>
                                     }
                                 </a>
                             }
@@ -273,10 +284,10 @@
         </div>
     }
 
-    <script src="~/lib/jquery/dist/jquery.min.js"></script>
-    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="~/lib/jquery-validation/dist/jquery.validate.min.js"></script>
-    <script src="~/lib/jquery-validation-unobtrusive/jquery.validate.unobtrusive.min.js"></script>
+    <script src="~/lib/jquery/dist/jquery.min.js" asp-append-version="true"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js" asp-append-version="true"></script>
+    <script src="~/lib/jquery-validation/dist/jquery.validate.min.js" asp-append-version="true"></script>
+    <script src="~/lib/jquery-validation-unobtrusive/jquery.validate.unobtrusive.min.js" asp-append-version="true"></script>
     <script src="~/js/validacion-es.js" asp-append-version="true"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
 

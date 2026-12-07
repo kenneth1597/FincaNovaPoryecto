@@ -17,7 +17,7 @@ public class InventarioService : IInventarioService
 {
     /// <summary>Se muestra cuando otra persona movió el mismo insumo mientras se registraba.</summary>
     public const string MensajeConcurrencia =
-        "Otra persona actualizó el inventario de este insumo al mismo tiempo. No se guardó nada; revise las existencias e intente de nuevo.";
+        "Otra persona actualizó el inventario de este insumo al mismo tiempo. No se guardó nada; revisa las existencias e intenta de nuevo.";
 
     private readonly AppDbContext _db;
     private readonly IHttpContextAccessor _http;
@@ -77,6 +77,33 @@ public class InventarioService : IInventarioService
         await SincronizarAlertaAsync(insumo);
     }
 
+    public async Task<Dictionary<int, VencimientoInsumo>> VencimientosAsync()
+    {
+        var entradas = await _db.MovimientosInventario.AsNoTracking()
+            .Where(m => m.Tipo == TipoMovimientoInventario.Entrada && m.FechaVencimiento != null && m.Insumo.StockActual > 0)
+            .Select(m => new { m.InsumoId, m.Cantidad, Vence = m.FechaVencimiento!.Value, m.Insumo.StockActual })
+            .ToListAsync();
+
+        var resultado = new Dictionary<int, VencimientoInsumo>();
+        foreach (var insumo in entradas.GroupBy(e => e.InsumoId))
+        {
+            // Lo que queda es lo que vence más tarde: se reparte la existencia de la última fecha hacia atrás.
+            var queda = insumo.First().StockActual;
+            var vencida = 0m;
+            var proxima = DateTime.MaxValue;
+            foreach (var e in insumo.OrderByDescending(e => e.Vence))
+            {
+                if (queda <= 0) break;
+                var parte = Math.Min(queda, e.Cantidad);
+                queda -= parte;
+                proxima = e.Vence;
+                if (e.Vence.Date < DateTime.Today) vencida += parte;
+            }
+            resultado[insumo.Key] = new VencimientoInsumo(proxima, vencida);
+        }
+        return resultado;
+    }
+
     /// <summary>
     /// HU-25: abre una alerta cuando el stock llega al mínimo y la cierra cuando
     /// se reabastece. Un mínimo de 0 significa que no se configuró.
@@ -111,6 +138,9 @@ public class InventarioService : IInventarioService
         {
             activa.Activa = false;
             activa.FechaResolucion = DateTime.UtcNow;
+            activa.MotivoResolucion = !insumo.Activo ? "Insumo eliminado"
+                : insumo.StockActual > activa.StockMinimo ? "Reabastecido"
+                : "Se cambió el mínimo";
             activa.ModificadoPor = NombreUsuario;
         }
     }

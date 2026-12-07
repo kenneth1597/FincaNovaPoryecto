@@ -6,7 +6,7 @@ namespace FincaNovaGestionLotes.Web.Areas.Enfermedades.Models;
 
 public class EnfermedadCrearViewModel
 {
-    [Required(ErrorMessage = "Debe seleccionar un lote.")]
+    [Required(ErrorMessage = "Selecciona la finca o el lote.")]
     [Display(Name = "Finca o lote")]
     public int TerrenoId { get; set; }
 
@@ -16,10 +16,11 @@ public class EnfermedadCrearViewModel
     public string Nombre { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "La fecha de detección es obligatoria.")]
+    [FechaValida]
     [Display(Name = "Fecha de detección")]
     public DateTime FechaDeteccion { get; set; } = DateTime.Today;
 
-    [Required(ErrorMessage = "Debe indicar la severidad.")]
+    [Required(ErrorMessage = "Indica la severidad.")]
     [Display(Name = "Severidad")]
     public string Severidad { get; set; } = string.Empty;
 
@@ -94,7 +95,7 @@ public class EnfermedadListaViewModel
 
 public class CierreEnfermedadViewModel
 {
-    [Required(ErrorMessage = "Seleccione el resultado final.")]
+    [Required(ErrorMessage = "Selecciona el resultado final.")]
     [Display(Name = "Resultado final")]
     public ResultadoCierreEnfermedad? ResultadoCierre { get; set; }
 
@@ -114,12 +115,16 @@ public class TratamientoCrearViewModel
 {
     public int EnfermedadId { get; set; }
 
+    /// <summary>Fecha en que se detectó la enfermedad: el tratamiento no puede ser anterior.</summary>
+    public DateTime FechaDeteccion { get; set; }
+
     [Required(ErrorMessage = "El tratamiento es obligatorio.")]
     [StringLength(250)]
     [Display(Name = "Tratamiento aplicado")]
     public string Tratamiento { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "La fecha de aplicación es obligatoria.")]
+    [FechaValida]
     [Display(Name = "Fecha de aplicación")]
     public DateTime FechaAplicacion { get; set; } = DateTime.Today;
 
@@ -131,7 +136,7 @@ public class TratamientoCrearViewModel
     [Display(Name = "Resultado")]
     public string? Resultado { get; set; }
 
-    [Required(ErrorMessage = "Indique la efectividad del tratamiento.")]
+    [Required(ErrorMessage = "Indica la efectividad del tratamiento.")]
     [Display(Name = "Efectividad")]
     public EfectividadTratamiento? Efectividad { get; set; }
 
@@ -160,7 +165,8 @@ public class ProductoViewModel
     [Display(Name = "Producto")]
     public string? NombreProducto { get; set; }
 
-    [Range(0.01, 100000, ErrorMessage = "La cantidad debe ser mayor a cero.")]
+    [Required(ErrorMessage = "La cantidad es obligatoria.")]
+    [Range(0.01, 100000, ErrorMessage = "La cantidad debe estar entre 0,01 y 100 000.")]
     public decimal Cantidad { get; set; }
 
     [StringLength(30)]
@@ -175,13 +181,14 @@ public class InsumoTratamientoOpcion
     public string Nombre { get; set; } = string.Empty;
     public string Unidad { get; set; } = string.Empty;
     public decimal StockActual { get; set; }
+    public bool Vencido { get; set; }
 }
 
 public class EnfermedadEditarViewModel
 {
     public int Id { get; set; }
 
-    [Required(ErrorMessage = "Debe seleccionar un lote.")]
+    [Required(ErrorMessage = "Selecciona la finca o el lote.")]
     [Display(Name = "Finca o lote")]
     public int TerrenoId { get; set; }
 
@@ -191,10 +198,11 @@ public class EnfermedadEditarViewModel
     public string Nombre { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "La fecha de detección es obligatoria.")]
+    [FechaValida]
     [Display(Name = "Fecha de detección")]
     public DateTime FechaDeteccion { get; set; }
 
-    [Required(ErrorMessage = "Debe indicar la severidad.")]
+    [Required(ErrorMessage = "Indica la severidad.")]
     [Display(Name = "Severidad")]
     public string Severidad { get; set; } = string.Empty;
 

@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using FincaNovaGestionLotes.Web.Services.Seguridad;
 
 namespace FincaNovaGestionLotes.Web.Models;
 
@@ -12,14 +13,12 @@ public class ResetPasswordViewModel
     public string Email { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "La nueva contraseña es obligatoria.")]
-    [StringLength(100, MinimumLength = 6, ErrorMessage = "La contraseña debe tener al menos {2} caracteres.")]
-    [RegularExpression(@"^(?=.*[A-Z])(?=.*[!@#$%^&*()_+\-=\[\]{};':""\\|,.<>/?]).*$",
-        ErrorMessage = "La contraseña debe incluir al menos una letra mayúscula y un carácter especial.")]
+    [RegularExpression(PoliticaContrasena.Patron, ErrorMessage = PoliticaContrasena.Mensaje)]
     [DataType(DataType.Password)]
     [Display(Name = "Nueva Contraseña")]
     public string NewPassword { get; set; } = string.Empty;
 
-    [Required(ErrorMessage = "Debe confirmar la nueva contraseña.")]
+    [Required(ErrorMessage = "Confirma la nueva contraseña.")]
     [DataType(DataType.Password)]
     [Compare("NewPassword", ErrorMessage = "Las contraseñas no coinciden.")]
     [Display(Name = "Confirmar Nueva Contraseña")]

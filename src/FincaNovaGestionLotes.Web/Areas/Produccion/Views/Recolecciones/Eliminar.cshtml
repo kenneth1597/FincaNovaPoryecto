@@ -22,10 +22,10 @@
             </div>
             <div class="fn-v2-fact">
                 <dt>Fecha</dt>
-                <dd class="fn-v2-num">@Model.Fecha.ToString("dd/MM/yyyy")</dd>
+                <dd class="fn-v2-num">@Model.Fecha.ToString("dd/MM/yyyy")@(Model.Hora is { } hora ? $" · {hora:HH:mm}" : "")</dd>
             </div>
             <div class="fn-v2-fact">
-                <dt>Lote / terreno</dt>
+                <dt>Finca o lote</dt>
                 <dd>@(Model.Terreno?.Nombre ?? "—")</dd>
             </div>
             <div class="fn-v2-fact">
@@ -38,7 +38,7 @@
             </div>
             <div class="fn-v2-fact">
                 <dt>Peso estimado</dt>
-                <dd class="fn-v2-num">@Model.PesoEstimadoKg.ToString("N2") kg</dd>
+                <dd class="fn-v2-num">@Model.PesoEstimadoKg.ToString("N2")&nbsp;kg</dd>
             </div>
         </dl>
 

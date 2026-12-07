@@ -3,6 +3,7 @@
 @{
     ViewData["Title"] = "Períodos productivos";
     var paginacion = (PaginaInfo)ViewBag.Paginacion;
+    var sinRegistros = (HashSet<int>)ViewBag.SinRegistros;
 }
 
 <div class="fn-v2">
@@ -22,6 +23,10 @@
     {
         <p class="fn-v2-flash" role="status">@ok</p>
     }
+    @if (TempData["Error"] is string error)
+    {
+        <p class="fn-v2-flash is-error" role="alert">@error</p>
+    }
 
     <section class="fn-v2-section" aria-labelledby="titulo-periodos">
         <div class="fn-v2-section-head">
@@ -40,7 +45,7 @@
         else
         {
             <div class="fn-v2-table-wrap">
-                <table class="fn-v2-table">
+                <table class="fn-v2-table fn-v2-table-compacta">
                     <thead>
                         <tr>
                             <th scope="col">Período</th>
@@ -53,6 +58,7 @@
                     <tbody>
                         @foreach (var periodo in Model)
                         {
+                            var estado = Ui.EstadoPeriodo(periodo.FechaInicio, periodo.FechaFin, periodo.Cerrado);
                             <tr>
                                 <td>
                                     <span class="fn-v2-strong">@periodo.Nombre</span>
@@ -74,7 +80,7 @@
                                     }
                                 </td>
                                 <td>
-                                    <span class="fn-v2-status @(periodo.Cerrado ? "fn-v2-status-neutral" : "fn-v2-status-good")">@(periodo.Cerrado ? "Cerrado" : "Abierto")</span>
+                                    <span class="fn-v2-status @estado.Clase">@estado.Texto</span>
                                 </td>
                                 <td>
                                     @if (!periodo.Terrenos.Any())
@@ -86,13 +92,45 @@
                                         <span class="fn-v2-codes">
                                             @foreach (var pt in periodo.Terrenos.OrderBy(x => x.Terreno.Codigo))
                                             {
-                                                <span class="fn-v2-code" title="@pt.Terreno.Nombre">@pt.Terreno.Codigo</span>
+                                                <span class="fn-v2-code">@pt.Terreno.Codigo · @pt.Terreno.Nombre</span>
                                             }
                                         </span>
                                     }
                                 </td>
-                                <td class="fn-v2-right">
-                                    <a asp-action="Terrenos" asp-route-id="@periodo.Id" class="fn-v2-row-action">Asignar fincas y lotes</a>
+                                <td class="fn-v2-right fn-acciones-periodo">
+                                    @if (periodo.Cerrado)
+                                    {
+                                        <form asp-action="Reabrir" asp-route-id="@periodo.Id" method="post" class="fn-v2-inline-form"
+                                              data-confirmar="@($"¿Reabrir «{periodo.Nombre}»? Volverá a admitir recolecciones, pesos y gastos.")">
+                                            <button type="submit" class="fn-v2-row-action" aria-label="Reabrir @periodo.Nombre">Reabrir</button>
+                                        </form>
+                                    }
+                                    else
+                                    {
+                                        @if (periodo.FechaFin?.Date < DateTime.Today)
+                                        {
+                                            <form asp-action="Continuar" asp-route-id="@periodo.Id" method="post" class="fn-v2-inline-form"
+                                                  data-confirmar="@($"¿«{periodo.Nombre}» sigue en curso? Se quitará su fecha de fin ({periodo.FechaFin:dd/MM/yyyy}) y podrás anotarle recolecciones de hoy.")">
+                                                <button type="submit" class="fn-v2-row-action is-accent" aria-label="Sigue en curso: @periodo.Nombre">Sigue en curso</button>
+                                            </form>
+                                        }
+                                        <a asp-action="Editar" asp-route-id="@periodo.Id" class="fn-v2-row-action" aria-label="Editar @periodo.Nombre">Editar</a>
+                                        <a asp-action="Terrenos" asp-route-id="@periodo.Id" class="fn-v2-row-action" aria-label="Fincas y lotes de @periodo.Nombre">Fincas y lotes</a>
+                                        @if (periodo.FechaInicio.Date <= DateTime.Today)
+                                        {
+                                            <form asp-action="Cerrar" asp-route-id="@periodo.Id" method="post" class="fn-v2-inline-form"
+                                                  data-confirmar="@($"¿Cerrar «{periodo.Nombre}»? Ya no admitirá recolecciones, pesos ni gastos nuevos. Puedes reabrirlo después.")">
+                                                <button type="submit" class="fn-v2-row-action" aria-label="Cerrar @periodo.Nombre">Cerrar</button>
+                                            </form>
+                                        }
+                                    }
+                                    @if (sinRegistros.Contains(periodo.Id))
+                                    {
+                                        <form asp-action="Eliminar" asp-route-id="@periodo.Id" method="post" class="fn-v2-inline-form"
+                                              data-confirmar="@($"¿Eliminar «{periodo.Nombre}»? No tiene registros. No se puede deshacer.")">
+                                            <button type="submit" class="fn-v2-row-action is-danger" aria-label="Eliminar @periodo.Nombre">Eliminar</button>
+                                        </form>
+                                    }
                                 </td>
                             </tr>
                         }

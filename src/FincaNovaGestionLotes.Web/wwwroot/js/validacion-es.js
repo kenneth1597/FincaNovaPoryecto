@@ -4,13 +4,13 @@
     if (!$ || !$.validator) return;
     $.extend($.validator.messages, {
         required: 'Este campo es obligatorio.',
-        remote: 'Revise este campo.',
-        email: 'Escriba un correo válido.',
-        url: 'Escriba una dirección web válida.',
-        date: 'Escriba una fecha válida.',
-        dateISO: 'Escriba una fecha válida.',
-        number: 'Escriba un número válido.',
-        digits: 'Escriba solo números.',
+        remote: 'Revisa este campo.',
+        email: 'Escribe un correo válido.',
+        url: 'Escribe una dirección web válida.',
+        date: 'Escribe una fecha válida.',
+        dateISO: 'Escribe una fecha válida.',
+        number: 'Escribe un número válido.',
+        digits: 'Escribe solo números.',
         equalTo: 'Los valores no coinciden.',
         maxlength: $.validator.format('No puede pasar de {0} caracteres.'),
         minlength: $.validator.format('Debe tener al menos {0} caracteres.'),
@@ -19,14 +19,14 @@
         max: function (limite, campo) {
             return campo && campo.type === 'date'
                 ? 'La fecha no puede ser posterior al ' + fecha(limite) + '.'
-                : 'Debe ser menor o igual a ' + limite + '.';
+                : 'Debe ser menor o igual a ' + String(limite).replace('.', ',') + '.';
         },
         min: function (limite, campo) {
             return campo && campo.type === 'date'
                 ? 'La fecha no puede ser anterior al ' + fecha(limite) + '.'
-                : 'Debe ser mayor o igual a ' + limite + '.';
+                : 'Debe ser mayor o igual a ' + String(limite).replace('.', ',') + '.';
         },
-        step: $.validator.format('Escriba un múltiplo de {0}.')
+        step: $.validator.format('Escribe un múltiplo de {0}.')
     });
 
     function fecha(iso) {

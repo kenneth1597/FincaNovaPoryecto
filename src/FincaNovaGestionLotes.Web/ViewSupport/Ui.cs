@@ -58,6 +58,16 @@ public static class Ui
 
     public static string TerminacionGenero(TipoTerreno t) => t == TipoTerreno.Lote ? "o" : "a";
 
+    /// <summary>
+    /// Estado de un período. Solo «Cerrado» es una decisión del usuario; «Terminó» avisa que
+    /// ya pasó su fecha de fin y falta cerrarlo.
+    /// </summary>
+    public static (string Texto, string Clase) EstadoPeriodo(DateTime inicio, DateTime? fin, bool cerrado) =>
+        cerrado ? ("Cerrado", "fn-v2-status-neutral")
+        : inicio.Date > DateTime.Today ? ("Próximo", "fn-v2-status-info")
+        : fin?.Date < DateTime.Today ? ("Terminó, sin cerrar", "fn-v2-status-warn")
+        : ("Abierto", "fn-v2-status-good");
+
     public static string TipoLaborTexto(TipoLabor t) => t switch
     {
         TipoLabor.Poda => "Poda",

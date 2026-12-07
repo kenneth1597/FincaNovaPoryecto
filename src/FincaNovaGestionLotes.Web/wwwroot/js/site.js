@@ -1,24 +1,96 @@
-﻿(function () {
+﻿// Menú del celular. Cerrado queda oculto para el teclado (visibility en el CSS);
+// abierto, el resto de la página se bloquea y el foco entra al menú.
+(function () {
     var boton = document.getElementById('fnMenuButton');
+    var cerrar = document.getElementById('fnMenuCerrar');
     var fondo = document.getElementById('fnBackdrop');
-    if (!boton || !fondo) return;
+    if (!boton || !cerrar || !fondo) return;
+    var resto = document.querySelectorAll('.fn-main, .fn-skip');
+    var movil = window.matchMedia('(max-width: 991px)');
 
     function abrir(abierto) {
+        if (abierto === document.body.classList.contains('fn-sidebar-open')) return;
         document.body.classList.toggle('fn-sidebar-open', abierto);
         boton.setAttribute('aria-expanded', abierto ? 'true' : 'false');
+        resto.forEach(function (el) { el.inert = abierto; });
+        (abierto ? cerrar : boton).focus();
     }
 
-    boton.addEventListener('click', function () {
-        abrir(!document.body.classList.contains('fn-sidebar-open'));
-    });
+    // En el celular el nombre del módulo es solo un título: sus páginas van debajo.
+    function ajustar() {
+        if (!movil.matches) abrir(false);
+        document.querySelectorAll('.fn-rail-link').forEach(function (a) {
+            if (movil.matches) a.setAttribute('tabindex', '-1'); else a.removeAttribute('tabindex');
+        });
+    }
 
-    fondo.addEventListener('click', function () {
-        abrir(false);
-    });
-
+    boton.addEventListener('click', function () { abrir(true); });
+    cerrar.addEventListener('click', function () { abrir(false); });
+    fondo.addEventListener('click', function () { abrir(false); });
     document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') abrir(false);
     });
+    movil.addEventListener('change', ajustar);
+    ajustar();
+})();
+
+// Pestañas del módulo: deja a la vista la pestaña activa y difumina el borde
+// donde todavía hay más pestañas.
+(function () {
+    var tabs = document.querySelector('.fn-tabs');
+    if (!tabs) return;
+    var activa = tabs.querySelector('.active');
+
+    function bordes() {
+        tabs.classList.toggle('hay-antes', tabs.scrollLeft > 4);
+        tabs.classList.toggle('hay-mas', tabs.scrollLeft + tabs.clientWidth < tabs.scrollWidth - 4);
+    }
+    if (activa) {
+        tabs.scrollLeft += activa.getBoundingClientRect().left - tabs.getBoundingClientRect().left
+            - (tabs.clientWidth - activa.offsetWidth) / 2;
+    }
+    tabs.addEventListener('scroll', bordes, { passive: true });
+    window.addEventListener('resize', bordes);
+    bordes();
+})();
+
+// Tablas más anchas que la pantalla: se pueden desplazar con las flechas del teclado.
+(function () {
+    var tablas = document.querySelectorAll('.fn-v2-table-wrap');
+    if (!tablas.length || !window.ResizeObserver) return;
+
+    function revisar(caja) {
+        if (caja.scrollWidth > caja.clientWidth + 1) {
+            var seccion = caja.closest('section');
+            var titulo = seccion && seccion.querySelector('h2, h3');
+            if (titulo) {
+                titulo = titulo.cloneNode(true);
+                titulo.querySelectorAll('[aria-hidden="true"]').forEach(function (x) { x.remove(); });
+            }
+            caja.tabIndex = 0;
+            caja.setAttribute('role', 'region');
+            caja.setAttribute('aria-label', 'Tabla: ' + (titulo ? titulo.textContent.replace(/\s+/g, ' ').trim() : 'datos'));
+        } else {
+            ['tabindex', 'role', 'aria-label'].forEach(function (a) { caja.removeAttribute(a); });
+        }
+    }
+    var observador = new ResizeObserver(function (cambios) {
+        cambios.forEach(function (c) { revisar(c.target); });
+    });
+    tablas.forEach(function (caja) { observador.observe(caja); });
+})();
+
+// "Volver a la página anterior" (páginas de error): solo aparece si hay una página anterior.
+document.querySelectorAll('[data-volver]').forEach(function (boton) {
+    if (history.length < 2) return;
+    boton.hidden = false;
+    boton.addEventListener('click', function () { history.back(); });
+});
+
+// Foco inicial solo con mouse: en el celular abriría el teclado al entrar.
+(function () {
+    var campo = document.querySelector('[data-autofocus]');
+    if (campo && window.matchMedia('(hover: hover) and (pointer: fine)').matches) campo.focus();
 })();
 
 // HU-52: revisa el archivo apenas se elige. Si no es PDF/JPG/PNG o pesa demasiado,
@@ -54,7 +126,8 @@
     });
 })();
 
-// Filtros de fechas (Desde / Hasta): no se puede elegir una fecha futura y
+// Filtros de fechas (Desde / Hasta): no se puede elegir una fecha futura
+// (salvo en formularios con data-fechas-futuras) y
 // "Desde" no puede quedar después de "Hasta". El calendario del celular
 // respeta min y max; al buscar se revisa de nuevo. El servidor también lo corrige.
 (function () {
@@ -68,8 +141,13 @@
         return d.getFullYear() + '-' + m + '-' + dia;
     }
 
+    // Último día que se puede elegir: hoy, o sin límite si el listado tiene fechas futuras.
+    function tope(campo) {
+        return campo.form.hasAttribute('data-fechas-futuras') ? '9999-12-31' : hoyIso();
+    }
+
     function ajustar(desde, hasta) {
-        var hoy = hoyIso();
+        var hoy = tope(desde || hasta);
         if (desde) {
             desde.max = hasta && hasta.value && hasta.value < hoy ? hasta.value : hoy;
         }
@@ -80,7 +158,7 @@
     }
 
     function revisar(desde, hasta) {
-        var hoy = hoyIso();
+        var hoy = tope(desde || hasta);
         [desde, hasta].forEach(function (c) {
             if (!c) return;
             var msg = '';
@@ -115,5 +193,118 @@
                 form.reportValidity();
             }
         });
+    });
+})();
+
+// Al elegir el período, la lista de fincas y lotes deja solo los que participan en él.
+(function () {
+    document.querySelectorAll('select[data-filtra-lotes]').forEach(function (periodo) {
+        var lotes = document.querySelector(periodo.dataset.filtraLotes);
+        if (!lotes) return;
+        var todas = Array.from(lotes.options);
+
+        function filtrar() {
+            var elegido = lotes.value;
+            lotes.replaceChildren.apply(lotes, todas.filter(function (o) {
+                return !o.value || !periodo.value || (o.dataset.periodos || '').split(' ').indexOf(periodo.value) !== -1;
+            }));
+            lotes.value = elegido;
+            if (lotes.selectedIndex < 0) lotes.value = '';
+        }
+        periodo.addEventListener('change', filtrar);
+        filtrar();
+    });
+})();
+
+// Listas de casillas en las que hay que marcar al menos una (data-elige-uno="campo"):
+// el aviso sale junto con los demás errores del formulario.
+(function () {
+    document.querySelectorAll('[data-elige-uno]').forEach(function (lista) {
+        var form = lista.closest('form');
+        var span = form && form.querySelector('[data-valmsg-for="' + lista.dataset.eligeUno + '"]');
+        if (!span) return;
+        function marcar(texto) {
+            span.textContent = texto;
+            span.classList.toggle('field-validation-error', !!texto);
+            span.classList.toggle('field-validation-valid', !texto);
+        }
+        function falta() { return !lista.querySelector('input:checked'); }
+
+        form.addEventListener('submit', function (e) {
+            if (!falta()) return;
+            e.preventDefault();
+            // Después de la validación propia del formulario, que limpia los mensajes.
+            setTimeout(function () {
+                marcar(lista.dataset.msg);
+                if (!form.querySelector('.input-validation-error')) lista.querySelector('input').focus();
+            });
+        }, true);
+        lista.addEventListener('change', function () { if (!falta()) marcar(''); });
+    });
+})();
+
+// Envío de formularios: pide confirmación si hace falta (data-confirmar), evita
+// que un doble toque guarde dos veces y avisa si se sale con cambios sin guardar.
+// Va en document para correr después de las validaciones de cada formulario.
+(function () {
+    var conCambios = false;
+    var enviados = [];
+
+    function esFormularioDeDatos(form) {
+        return form && form.method === 'post' && form.querySelector('.fn-v2-form-actions');
+    }
+    ['input', 'change'].forEach(function (evento) {
+        document.addEventListener(evento, function (e) {
+            if (e.isTrusted && esFormularioDeDatos(e.target.form)) conCambios = true;
+        });
+    });
+
+    // "Cancelar" ya es una decisión: no se vuelve a preguntar.
+    document.addEventListener('click', function (e) {
+        if (e.target.closest && e.target.closest('.fn-v2-form-actions a')) conCambios = false;
+    });
+
+    window.addEventListener('beforeunload', function (e) {
+        if (!conCambios) return;
+        e.preventDefault();
+        e.returnValue = '';
+    });
+
+    document.addEventListener('submit', function (e) {
+        var form = e.target;
+        if (e.defaultPrevented) return;
+        if (form.method !== 'post') return;
+        if (form.dataset.enviando) { e.preventDefault(); return; }
+        if (form.dataset.confirmar && !confirm(form.dataset.confirmar)) { e.preventDefault(); return; }
+
+        conCambios = false;
+        form.dataset.enviando = '1';
+        var boton = e.submitter;
+        var envio = { form: form, boton: boton, contenido: null };
+        enviados.push(envio);
+        if (!boton) return;
+        boton.setAttribute('aria-disabled', 'true');
+        boton.classList.add('is-enviando');
+        if (boton.matches('.fn-v2-btn, .fn-btn')) {
+            envio.contenido = Array.from(boton.childNodes);
+            boton.style.minWidth = boton.offsetWidth + 'px';
+            boton.textContent = 'Procesando…';
+        }
+    });
+
+    // Al volver con "Atrás" el navegador puede mostrar la página tal como quedó.
+    window.addEventListener('pageshow', function (e) {
+        if (!e.persisted) return;
+        enviados.forEach(function (envio) {
+            delete envio.form.dataset.enviando;
+            if (!envio.boton) return;
+            envio.boton.removeAttribute('aria-disabled');
+            envio.boton.classList.remove('is-enviando');
+            if (envio.contenido) {
+                envio.boton.replaceChildren.apply(envio.boton, envio.contenido);
+                envio.boton.style.minWidth = '';
+            }
+        });
+        enviados = [];
     });
 })();

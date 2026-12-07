@@ -25,13 +25,13 @@ public class ReporteFinancieroExportService
             (vm.IngresosPorTipo.Count > 0
                 ? $"Ingresos: {Dinero(vm.TotalIngresos)} por la venta de {vendido}."
                 : $"Ingresos: {Dinero(vm.TotalIngresos)}. No se registran ventas en el período.", false),
-            ($"Egresos: {Dinero(vm.TotalEgresos)}, compuestos por {Dinero(vm.TotalRecoleccion)} en pago de recolección ({vm.CajuelasPagadas:#,##0.##} cajuelas), " +
+            ($"Egresos: {Dinero(vm.TotalEgresos)}, compuestos por {Dinero(vm.TotalRecoleccion)} en pago de recolección ({vm.CajuelasPagadas:#,##0.##} {(vm.CajuelasPagadas == 1 ? "cajuela" : "cajuelas")}), " +
              $"{Dinero(vm.TotalLabores)} en mano de obra de labores ({vm.HorasLabores:#,##0.##} horas) y {Dinero(vm.TotalGastos)} en gastos operativos (insumos, transporte y servicios).", false)
         };
         if (vm.PorPagar > 0)
             lineas.Add(($"Pendiente de pago a trabajadores: {Dinero(vm.PorPagar)}.", false));
         lineas.Add((ResultadoFormal(vm.Balance), true));
-        lineas.Add(($"Cajuelas: {vm.CajuelasRecolectadas:#,##0.##} recolectadas, {vm.CajuelasPagadas:#,##0.##} pagadas a recolectores y {vm.CajuelasVendidas:#,##0.##} vendidas.", false));
+        lineas.Add(($"Cajuelas: {vm.CajuelasRecolectadas:#,##0.##} recolectadas, {vm.CajuelasPagadas:#,##0.##} con precio asignado y {vm.CajuelasVendidas:#,##0.##} vendidas.", false));
         return lineas;
     }
 
@@ -107,7 +107,7 @@ public class ReporteFinancieroExportService
         r = TituloSeccion(ws, r, "Balance final");
         int ini = r;
         r = Renglon(ws, r, "Ventas de café", "Ingresos", vm.TotalIngresos, VerdeIngreso);
-        r = Renglon(ws, r, "Pago de recolección", $"{vm.CajuelasPagadas:#,##0.##} cajuelas", -vm.TotalRecoleccion, RojoEgreso);
+        r = Renglon(ws, r, "Pago de recolección", $"{vm.CajuelasPagadas:#,##0.##} {(vm.CajuelasPagadas == 1 ? "cajuela" : "cajuelas")}", -vm.TotalRecoleccion, RojoEgreso);
         r = Renglon(ws, r, "Mano de obra de labores", $"{vm.HorasLabores:#,##0.##} horas", -vm.TotalLabores, RojoEgreso);
         r = Renglon(ws, r, "Gastos registrados", "Insumos, transporte, servicios…", -vm.TotalGastos, RojoEgreso);
         ws.Cell(r, 1).Value = "Balance";
@@ -296,7 +296,16 @@ public class ReporteFinancieroExportService
             ws.Range(4, 1, r - 1, 10).SetAutoFilter();
         }
         ws.Range(5, 10, Math.Max(r, 5), 10).Style.NumberFormat.Format = FormatoColones;
-        ws.Columns().AdjustToContents();
+        // El ancho sale de la tabla, no del título; los textos largos bajan de línea.
+        ws.Columns(1, 10).AdjustToContents(4, Math.Max(r, 4));
+        ws.Column(10).Width = Math.Max(ws.Column(10).Width, 18);
+        foreach (var col in new[] { 4, 7 })
+        {
+            if (ws.Column(col).Width <= 50) continue;
+            ws.Column(col).Width = 50;
+            ws.Range(5, col, Math.Max(r, 5), col).Style.Alignment.WrapText = true;
+        }
+        ws.Range(5, 1, Math.Max(r, 5), 10).Style.Alignment.Vertical = XLAlignmentVerticalValues.Top;
         ws.SheetView.FreezeRows(4);
     }
 
@@ -343,18 +352,18 @@ public class ReporteFinancieroExportService
                         }
                     });
 
-                    col.Item().Element(c => TablaDetalle(c, "Ingresos por tipo de café", "Tipo de café", vm.IngresosPorTipo, false));
-                    col.Item().Element(c => TablaDetalle(c, "Ingresos por comprador", "Comprador", vm.IngresosPorComprador, false));
-                    col.Item().Element(c => TablaDetalle(c, "Egresos por concepto", "Concepto", vm.EgresosPorConcepto, true));
-                    col.Item().Element(c => TablaDetalle(c, "Recolección por trabajador", "Trabajador", vm.RecoleccionPorTrabajador, true));
-                    col.Item().Element(c => TablaDetalle(c, "Recolección por finca o lote", "Finca o lote", vm.RecoleccionPorLote, true));
-                    col.Item().Element(c => TablaDetalle(c, "Labores por trabajador", "Trabajador", vm.LaboresPorTrabajador, true));
-                    col.Item().Element(c => TablaDetalle(c, "Labores por tipo de trabajo", "Labor", vm.LaboresPorTipo, true));
+                    col.Item().EnsureSpace(110).Element(c => TablaDetalle(c, "Ingresos por tipo de café", "Tipo de café", vm.IngresosPorTipo, false));
+                    col.Item().EnsureSpace(110).Element(c => TablaDetalle(c, "Ingresos por comprador", "Comprador", vm.IngresosPorComprador, false));
+                    col.Item().EnsureSpace(110).Element(c => TablaDetalle(c, "Egresos por concepto", "Concepto", vm.EgresosPorConcepto, true));
+                    col.Item().EnsureSpace(110).Element(c => TablaDetalle(c, "Recolección por trabajador", "Trabajador", vm.RecoleccionPorTrabajador, true));
+                    col.Item().EnsureSpace(110).Element(c => TablaDetalle(c, "Recolección por finca o lote", "Finca o lote", vm.RecoleccionPorLote, true));
+                    col.Item().EnsureSpace(110).Element(c => TablaDetalle(c, "Labores por trabajador", "Trabajador", vm.LaboresPorTrabajador, true));
+                    col.Item().EnsureSpace(110).Element(c => TablaDetalle(c, "Labores por tipo de trabajo", "Labor", vm.LaboresPorTipo, true));
 
-                    col.Item().Element(c => TablaGastos(c, vm.Gastos));
-                    col.Item().Element(c => Tabla(c, "Por período productivo", "Período", vm.PorPeriodo, true));
-                    col.Item().Element(c => Tabla(c, "Por mes", "Mes", vm.PorMes, false));
-                    col.Item().Element(c => BalanceFinal(c, vm));
+                    col.Item().EnsureSpace(110).Element(c => TablaGastos(c, vm.Gastos));
+                    col.Item().EnsureSpace(110).Element(c => Tabla(c, "Por período productivo", "Período", vm.PorPeriodo, true));
+                    col.Item().EnsureSpace(110).Element(c => Tabla(c, "Por mes", "Mes", vm.PorMes, false));
+                    col.Item().ShowEntire().Element(c => BalanceFinal(c, vm));
                 });
 
                 page.Footer().AlignCenter().Text(x =>
@@ -529,7 +538,7 @@ public class ReporteFinancieroExportService
                     t.Cell().Element(Celda).AlignRight().Text(monto);
                 }
                 Fila("Ventas de café", "Ingresos", "+" + Dinero(vm.TotalIngresos));
-                Fila("Pago de recolección", $"{vm.CajuelasPagadas:#,##0.##} cajuelas", "−" + Dinero(vm.TotalRecoleccion));
+                Fila("Pago de recolección", $"{vm.CajuelasPagadas:#,##0.##} {(vm.CajuelasPagadas == 1 ? "cajuela" : "cajuelas")}", "−" + Dinero(vm.TotalRecoleccion));
                 Fila("Mano de obra de labores", $"{vm.HorasLabores:#,##0.##} horas", "−" + Dinero(vm.TotalLabores));
                 Fila("Gastos registrados", "Insumos, transporte, servicios…", "−" + Dinero(vm.TotalGastos));
                 t.Cell().Element(Total).Text("Balance").Bold();
@@ -543,8 +552,9 @@ public class ReporteFinancieroExportService
         c.Background(Colors.Grey.Lighten3).BorderBottom(1).Padding(4)
          .DefaultTextStyle(x => x.Bold());
 
+    // ShowEntire: una fila con texto largo pasa completa a la página siguiente.
     private static IContainer Celda(IContainer c) =>
-        c.BorderBottom(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(4);
+        c.ShowEntire().BorderBottom(0.5f).BorderColor(Colors.Grey.Lighten2).Padding(4);
 
     private static IContainer Total(IContainer c) =>
         c.BorderTop(1).Padding(4);

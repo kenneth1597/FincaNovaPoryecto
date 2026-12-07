@@ -15,12 +15,14 @@ public static class DbSeeder
 
         if (!await db.Empresas.AnyAsync())
         {
+            // Los datos reales del propietario no van en el código: se configuran en EmpresaInicial.
+            var config = services.GetRequiredService<IConfiguration>();
             db.Empresas.Add(new Empresa
             {
-                Nombre = "Café Chaperno",
-                Ubicacion = "Poás, Alajuela, Costa Rica",
-                Propietario = "Edy Alberto Salazar Quesada",
-                Telefono = "83222672"
+                Nombre = config["EmpresaInicial:Nombre"] ?? "Café Chaperno",
+                Ubicacion = config["EmpresaInicial:Ubicacion"] ?? "Poás, Alajuela, Costa Rica",
+                Propietario = config["EmpresaInicial:Propietario"],
+                Telefono = config["EmpresaInicial:Telefono"]
             });
             await db.SaveChangesAsync();
         }

@@ -1,0 +1,59 @@
+@model string
+@* Pide el motivo para anular un gasto o una venta. El botón de cada fila manda data-id, data-titulo y data-detalle. *@
+<div class="modal fade fn-v2-modal" id="modalAnular" tabindex="-1" aria-labelledby="modalAnularTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form asp-action="Anular" method="post" novalidate>
+                <input type="hidden" name="id" />
+                <div class="modal-header">
+                    <h2 class="modal-title" id="modalAnularTitulo">¿Anular?</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="fn-v2-strong" id="modalAnularDetalle"></p>
+                    <p class="fn-v2-muted">@Model</p>
+                    <div class="fn-v2-field">
+                        <label for="motivoAnular" class="fn-v2-label">Motivo de la anulación</label>
+                        <textarea id="motivoAnular" name="motivo" class="fn-v2-control" rows="3" maxlength="500" required
+                                  autocomplete="off" placeholder="Ej. Se anotó dos veces…" aria-describedby="motivoAnularError"></textarea>
+                        <span id="motivoAnularError" class="fn-v2-error" role="alert"></span>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="fn-v2-btn fn-v2-btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="fn-v2-btn fn-v2-btn-danger">Anular</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<script>
+    (function () {
+        const modal = document.getElementById('modalAnular');
+        const form = modal.querySelector('form');
+        const motivo = document.getElementById('motivoAnular');
+        const error = document.getElementById('motivoAnularError');
+
+        function avisar(texto) {
+            error.textContent = texto;
+            motivo.setAttribute('aria-invalid', texto ? 'true' : 'false');
+        }
+
+        modal.addEventListener('show.bs.modal', function (e) {
+            const datos = e.relatedTarget.dataset;
+            form.elements.id.value = datos.id;
+            document.getElementById('modalAnularTitulo').textContent = datos.titulo;
+            document.getElementById('modalAnularDetalle').textContent = datos.detalle;
+            motivo.value = '';
+            avisar('');
+        });
+        modal.addEventListener('shown.bs.modal', function () { motivo.focus(); });
+        motivo.addEventListener('input', function () { if (motivo.value.trim()) avisar(''); });
+        form.addEventListener('submit', function (e) {
+            if (motivo.value.trim()) return;
+            e.preventDefault();
+            avisar('Escribe el motivo de la anulación.');
+            motivo.focus();
+        });
+    })();
+</script>

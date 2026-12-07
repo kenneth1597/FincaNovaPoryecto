@@ -1,0 +1,51 @@
+@model AjusteFormViewModel
+
+@{
+    ViewData["Title"] = "Ajustar existencias";
+}
+
+<div class="fn-v2">
+
+    <header class="fn-v2-header">
+        <a asp-action="Detalle" asp-route-id="@Model.Id" class="fn-v2-back">@Model.NombreInsumo</a>
+        <h1 class="fn-v2-title">Ajustar existencias</h1>
+        <p class="fn-v2-subtitle">
+            El sistema tiene <strong class="fn-v2-strong fn-v2-num">@Ui.CantidadConUnidad(Model.StockActual, Model.Unidad)</strong> de @Model.NombreInsumo.
+            Si al contar hay más o menos, corrígelo aquí.
+        </p>
+    </header>
+
+    @if (TempData["Error"] is string error)
+    {
+        <p class="fn-v2-flash is-error" role="alert">@error</p>
+    }
+
+    <form asp-action="Ajustar" asp-route-id="@Model.Id" method="post" class="fn-v2-form">
+        <fieldset class="fn-v2-fieldset">
+            <legend>Conteo físico</legend>
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label asp-for="CantidadReal" class="form-label"></label>
+                    <input asp-for="CantidadReal" type="number" inputmode="decimal" step="0.01" min="0" class="form-control" aria-describedby="ayudaReal"
+                           data-msg-min="La cantidad no puede ser negativa." data-msg-number="Escribe la cantidad con números." />
+                    <div class="form-text" id="ayudaReal">Escribe el total que contaste, no la diferencia.</div>
+                    <span asp-validation-for="CantidadReal" class="text-danger"></span>
+                </div>
+                <div class="col-12">
+                    <label asp-for="Motivo" class="form-label"></label>
+                    <textarea asp-for="Motivo" class="form-control" rows="2" placeholder="Ej. Se derramó un galón en la bodega…"></textarea>
+                    <span asp-validation-for="Motivo" class="text-danger"></span>
+                </div>
+            </div>
+        </fieldset>
+
+        <div class="fn-v2-form-actions">
+            <button type="submit" class="fn-v2-btn fn-v2-btn-primary">Guardar ajuste</button>
+            <a asp-action="Detalle" asp-route-id="@Model.Id" class="fn-v2-link">Cancelar</a>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

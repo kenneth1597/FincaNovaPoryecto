@@ -89,9 +89,9 @@
 
         @if (Model.RecoleccionesSinPrecio > 0)
         {
-            <p class="fn-v2-flash is-error" role="note">
+            <p class="fn-v2-flash is-error" role="note"><span>
                 @Model.RecoleccionesSinPrecio @(Model.RecoleccionesSinPrecio == 1 ? "recolección no tiene" : "recolecciones no tienen") precio por cajuela; su pago no se está sumando a los egresos.
-                <a asp-area="Produccion" asp-controller="Recolecciones" asp-action="Index">Asignar precio</a>
+                <a asp-area="Produccion" asp-controller="Recolecciones" asp-action="Index">Asignar precio</a></span>
             </p>
         }
 
@@ -99,7 +99,7 @@
         {
             <p class="fn-v2-note" role="note">
                 <span>Hay <strong class="fn-v2-num">@Dinero(Model.GastosPlanilla)</strong> en gastos de "Planilla" o "Mano de obra".
-                Los pagos de recolección y de labores ya se suman solos: revise que esos gastos no sean los mismos pagos, para no contarlos dos veces.</span>
+                Los pagos de recolección y de labores ya se suman solos: revisa que esos gastos no sean los mismos pagos, para no contarlos dos veces.</span>
                 <a asp-controller="Gastos" asp-action="Index" class="fn-v2-link">Revisar gastos</a>
             </p>
         }
@@ -148,7 +148,7 @@
                     <p class="fn-v2-empty-text">
                         @(hayFiltros
                             ? "Ningún ingreso ni egreso coincide con los filtros elegidos."
-                            : "Registre una venta, un gasto, una recolección o una labor y aparecerán aquí.")
+                            : "Registra una venta, un gasto, una recolección o una labor y aparecerán aquí.")
                     </p>
                 </div>
             }

@@ -22,27 +22,31 @@ public class ReporteProduccionExportService
     private const string VerdeTexto = "#2E6B2E";
     private const string RojoTexto = "#A33A2A";
 
-    /// <summary>Totales de todas las filas, con los porcentajes calculados sobre el total (no promediados).</summary>
+    /// <summary>Totales de todas las filas; el rendimiento y las pérdidas usan solo los lotes que tienen los dos datos.</summary>
     private sealed class Totales
     {
         public int Recolecciones;
-        public decimal Cajuelas, RecolectadoKg, SecadoKg, ProcesadoKg, Hectareas;
+        public decimal Hectareas;
+        public ResumenCafe Cafe = null!;
+        public bool ConFechas, Incompleto;
 
-        public decimal? MermaSecadoPct => RecolectadoKg > 0 && SecadoKg > 0 ? Math.Round((RecolectadoKg - SecadoKg) / RecolectadoKg * 100, 2) : null;
-        public decimal? MermaTotalPct => RecolectadoKg > 0 && ProcesadoKg > 0 ? Math.Round((RecolectadoKg - ProcesadoKg) / RecolectadoKg * 100, 2) : null;
+        public decimal Cajuelas => Cafe.Total.Cajuelas;
+        public decimal RecolectadoKg => Cafe.Total.FrutaKg;
+        public decimal SecadoKg => Cafe.Total.SecoKg;
+        public decimal ProcesadoKg => Cafe.Total.OroKg;
+        public decimal Fanegas => Cafe.Total.Fanegas;
         public decimal? RecolectadoKgPorHa => Hectareas > 0 ? Math.Round(RecolectadoKg / Hectareas, 2) : null;
-        public decimal? SecadoKgPorHa => Hectareas > 0 && SecadoKg > 0 ? Math.Round(SecadoKg / Hectareas, 2) : null;
-        public decimal? PerdidaTrillaPct => SecadoKg > 0 && ProcesadoKg > 0 ? Math.Round((SecadoKg - ProcesadoKg) / SecadoKg * 100, 2) : null;
-        public decimal Fanegas => ReferenciaIcafe.Fanegas(Cajuelas);
-        public decimal? KgOroPorFanega => ReferenciaIcafe.KgOroPorFanega(Cajuelas, ProcesadoKg);
+
+        public decimal? MermaSecadoPct => Cafe.PerdidaSecadoPct;
+        public decimal? PerdidaTrillaPct => Cafe.PerdidaTrillaPct;
+        public decimal? KgOroPorFanega => Cafe.KgOroPorFanega;
 
         public static Totales De(List<ReporteProduccionFilaDto> filas) => new()
         {
             Recolecciones = filas.Sum(f => f.Recolecciones),
-            Cajuelas = filas.Sum(f => f.Cajuelas),
-            RecolectadoKg = filas.Sum(f => f.RecolectadoKg),
-            SecadoKg = filas.Sum(f => f.SecadoKg),
-            ProcesadoKg = filas.Sum(f => f.ProcesadoKg),
+            Cafe = ReporteProduccionFilaDto.Sumar(filas),
+            ConFechas = filas.Any(f => f.ConRangoDeFechas),
+            Incompleto = filas.Any(f => !f.ConRangoDeFechas && f.Etapas.Incompleto),
             // Cada lote cuenta su área una sola vez aunque aparezca en varios períodos.
             Hectareas = filas.GroupBy(f => f.TerrenoId).Sum(g => g.First().Hectareas)
         };
@@ -52,11 +56,11 @@ public class ReporteProduccionExportService
     {
         ("Fanegas", "Cajuelas ÷ 20. Una fanega son 20 cajuelas (400 litros) de café en fruta."),
         ("Kilos recolectados", "Peso estimado del café en fruta: cajuelas × kilos por cajuela."),
-        ("Kilos secos", "Peso del café después del secado."),
+        ("Kilos secos", "Peso del café ya seco, con la humedad adecuada para almacenarlo."),
         ("Pérdida al secar", "Cuánto peso se pierde del café en fruta al secarlo (pulpa, miel y agua)."),
-        ("Café oro", "Café ya trillado (procesado), listo para vender o tostar."),
+        ("Café oro", "Café procesado: ya trillado y listo para tostar."),
         ("Pérdida en la trilla", "Cuánto peso se pierde del café seco al trillarlo (cascarilla e impurezas)."),
-        ("Kg de café oro por fanega", "Rendimiento como lo mide el ICAFE: kilos de café oro ÷ fanegas."),
+        ("Kg de café oro por fanega", "Rendimiento como lo mide el ICAFE: kilos de café oro al 11 % de humedad ÷ fanegas. El total usa solo los lotes que ya tienen café oro."),
         ("Contra el promedio", $"Kilos por fanega de más (+) o de menos (−) que el promedio nacional de {ReferenciaIcafe.KgOroPorFanegaNacional:0.00} kg ({ReferenciaIcafe.FuenteReferencia})."),
         ("Kilos por hectárea", "Kilos de café en fruta ÷ hectáreas del lote.")
     };
@@ -87,7 +91,9 @@ public class ReporteProduccionExportService
     private static string Dif(decimal? v) => v is { } d ? (d >= 0 ? "+" : "−") + $"{Math.Abs(d):N2} kg" : "—";
     private static decimal Nacional => ReferenciaIcafe.KgOroPorFanegaNacional;
 
-    private static string Comparacion(decimal? kgFanega) => kgFanega is not { } k ? "Falta café oro o cajuelas"
+    private static string Comparacion(Totales t) => t.KgOroPorFanega is not { } k
+            ? t.ConFechas ? "Se calcula sin filtro de fechas" : "Falta café oro o cajuelas"
+        : t.Incompleto ? $"Resultado parcial · promedio nacional: {Nacional:N2}"
         : k >= Nacional ? $"{k - Nacional:N1} kg más que el promedio ({Nacional:N1})"
         : $"{Nacional - k:N1} kg menos que el promedio ({Nacional:N1})";
 
@@ -96,20 +102,24 @@ public class ReporteProduccionExportService
     {
         var lineas = new List<string>
         {
-            $"Recolección: {t.Cajuelas:#,##0.##} cajuelas ({t.Fanegas:N2} fanegas) en {t.Recolecciones} {(t.Recolecciones == 1 ? "recolección" : "recolecciones")} " +
+            $"Recolección: {t.Cajuelas:#,##0.##} {(t.Cajuelas == 1 ? "cajuela" : "cajuelas")} ({t.Fanegas:N2} fanegas) en {t.Recolecciones} {(t.Recolecciones == 1 ? "recolección" : "recolecciones")} " +
             $"de {lotes} {(lotes == 1 ? "finca o lote" : "fincas o lotes")}, equivalentes a {Kg(t.RecolectadoKg)} de café en fruta."
         };
         lineas.Add(t.SecadoKg > 0
-            ? $"Secado: {Kg(t.SecadoKg)} de café seco, con una pérdida de peso del {Pct(t.MermaSecadoPct)} respecto a la fruta."
+            ? $"Secado: {Kg(t.SecadoKg)} de café seco" + (t.MermaSecadoPct is null ? "." : $", con una pérdida de peso del {Pct(t.MermaSecadoPct)} respecto a la fruta.")
             : "Secado: no se registran pesos de secado en el período.");
         lineas.Add(t.ProcesadoKg > 0
-            ? $"Trillado: {Kg(t.ProcesadoKg)} de café oro, con una pérdida del {Pct(t.PerdidaTrillaPct)} respecto al café seco."
+            ? $"Trillado: {Kg(t.ProcesadoKg)} de café oro" + (t.PerdidaTrillaPct is null ? "." : $", con una pérdida del {Pct(t.PerdidaTrillaPct)} respecto al café seco.")
             : "Trillado: no se registran pesos de café procesado en el período.");
         if (t.KgOroPorFanega is { } kf)
             lineas.Add($"Rendimiento (metodología ICAFE): {kf:N2} kg de café oro por fanega, " +
                        (kf >= Nacional
                            ? $"{kf - Nacional:N2} kg por encima del promedio nacional ({Nacional:N2} kg)."
-                           : $"{Nacional - kf:N2} kg por debajo del promedio nacional ({Nacional:N2} kg)."));
+                           : $"{Nacional - kf:N2} kg por debajo del promedio nacional ({Nacional:N2} kg).")
+                       + (t.Cafe.FanegasSinOro > 0 ? $" No cuenta {t.Cafe.FanegasSinOro:N2} fanegas que aún no tienen café oro." : "")
+                       + (t.Incompleto ? " Es un resultado parcial: falta café por secar, trillar o registrar." : ""));
+        else if (t.ConFechas)
+            lineas.Add("Rendimiento: no se calcula con un rango de fechas, porque el café se recoge en un mes y se trilla en otro.");
         if (t.RecolectadoKgPorHa is { } kh)
             lineas.Add($"Productividad: {Kg(kh)} de café en fruta por hectárea.");
         return lineas;
@@ -157,7 +167,7 @@ public class ReporteProduccionExportService
                         Kpi(row.RelativeItem(), "Cajuelas recolectadas", $"{tot.Cajuelas:#,##0.##}", $"{tot.Fanegas:N2} fanegas · {Kg(tot.RecolectadoKg)}");
                         Kpi(row.RelativeItem(), "Kilos secos", Kg(tot.SecadoKg), $"Pérdida al secar: {Pct(tot.MermaSecadoPct)}");
                         Kpi(row.RelativeItem(), "Café oro (trillado)", Kg(tot.ProcesadoKg), $"Pérdida en la trilla: {Pct(tot.PerdidaTrillaPct)}");
-                        Kpi(row.RelativeItem(), "Rendimiento", tot.KgOroPorFanega is { } kf ? $"{kf:N2} kg por fanega" : "—", Comparacion(tot.KgOroPorFanega));
+                        Kpi(row.RelativeItem(), "Rendimiento", tot.KgOroPorFanega is { } kf ? $"{kf:N2} kg por fanega" : "—", Comparacion(tot));
                     });
 
                     // Resumen ejecutivo
@@ -171,7 +181,7 @@ public class ReporteProduccionExportService
                         });
 
                     // Tabla 1: lo recolectado
-                    col.Item().Column(sec =>
+                    col.Item().EnsureSpace(130).Column(sec =>
                     {
                         sec.Item().PaddingBottom(5).Text("1. Lo recolectado").FontSize(13).Bold().FontColor(Cafe);
                         sec.Item().Table(t =>
@@ -220,7 +230,7 @@ public class ReporteProduccionExportService
                     });
 
                     // Tabla 2: secado, café oro y rendimiento ICAFE
-                    col.Item().Column(sec =>
+                    col.Item().EnsureSpace(130).Column(sec =>
                     {
                         sec.Item().PaddingBottom(5).Text("2. Secado, café oro y rendimiento").FontSize(13).Bold().FontColor(Cafe);
                         sec.Item().Table(t =>
@@ -383,14 +393,14 @@ public class ReporteProduccionExportService
 
         // Resumen
         r = TituloSeccion(ws, r, "Indicadores principales");
-        r = Dato(ws, r, "Cajuelas recolectadas", tot.Cajuelas, FormatoNumero, $"{tot.Recolecciones} recolecciones · {tot.Fanegas:N2} fanegas");
+        r = Dato(ws, r, "Cajuelas recolectadas", tot.Cajuelas, FormatoNumero, $"{tot.Recolecciones} {(tot.Recolecciones == 1 ? "recolección" : "recolecciones")} · {tot.Fanegas:N2} fanegas");
         r = Dato(ws, r, "Kilos recolectados", tot.RecolectadoKg, FormatoKg, "Café en fruta");
         r = Dato(ws, r, "Kilos secos", tot.SecadoKg, FormatoKg, $"Pérdida al secar: {Pct(tot.MermaSecadoPct)}");
         r = Dato(ws, r, "Café oro (trillado)", tot.ProcesadoKg, FormatoKg, $"Pérdida en la trilla: {Pct(tot.PerdidaTrillaPct)}");
         if (tot.KgOroPorFanega is { } kfTot)
-            r = Dato(ws, r, "Rendimiento (kg oro por fanega)", kfTot, "#,##0.00 \"kg\"", Comparacion(kfTot));
+            r = Dato(ws, r, "Rendimiento (kg oro por fanega)", kfTot, "#,##0.00 \"kg\"", Comparacion(tot));
         else
-            r = Dato(ws, r, "Rendimiento (kg oro por fanega)", 0, "\"—\"", Comparacion(null));
+            r = Dato(ws, r, "Rendimiento (kg oro por fanega)", 0, "\"—\"", Comparacion(tot));
 
         // Resumen ejecutivo
         r = TituloSeccion(ws, r + 1, "Resumen ejecutivo");
@@ -458,10 +468,19 @@ public class ReporteProduccionExportService
             ws.Cell(r, 3).Value = $"{Periodo(f)} ({EstadoPeriodo(f).ToLowerInvariant()})";
             ws.Cell(r, 4).Value = f.RecolectadoKg;
             ws.Cell(r, 5).Value = f.SecadoKg;
-            ws.Cell(r, 6).FormulaA1 = $"IF(AND(D{r}>0,E{r}>0),(D{r}-E{r})/D{r}*100,\"—\")";
             ws.Cell(r, 7).Value = f.ProcesadoKg;
-            ws.Cell(r, 8).FormulaA1 = $"IF(AND(E{r}>0,G{r}>0),(E{r}-G{r})/E{r}*100,\"—\")";
-            ws.Cell(r, 9).FormulaA1 = $"IF(AND(G{fanegasT1}>0,G{r}>0),G{r}/G{fanegasT1},\"—\")";
+            if (f.ConRangoDeFechas)
+            {
+                foreach (var c in new[] { 6, 8, 9 }) ws.Cell(r, c).Value = "—";
+            }
+            else
+            {
+                ws.Cell(r, 6).FormulaA1 = $"IF(AND(D{r}>0,E{r}>0),(D{r}-E{r})/D{r}*100,\"—\")";
+                ws.Cell(r, 8).FormulaA1 = $"IF(AND(E{r}>0,G{r}>0),(E{r}-G{r})/E{r}*100,\"—\")";
+                // Con la humedad anotada, el peso se lleva al 11 %.
+                var oro = f.ProcesadoBaseKg == f.ProcesadoKg ? $"G{r}" : f.ProcesadoBaseKg.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                ws.Cell(r, 9).FormulaA1 = $"IF(AND(G{fanegasT1}>0,G{r}>0),{oro}/G{fanegasT1},\"—\")";
+            }
             ws.Cell(r, 10).FormulaA1 = $"IF(ISNUMBER(I{r}),I{r}-{Nacional.ToString(System.Globalization.CultureInfo.InvariantCulture)},\"—\")";
             FilaDatos(ws, r);
         }
@@ -469,10 +488,11 @@ public class ReporteProduccionExportService
         ws.Cell(r, 1).Value = "Total";
         ws.Cell(r, 4).FormulaA1 = $"SUM(D{ini}:D{r - 1})";
         ws.Cell(r, 5).FormulaA1 = $"SUM(E{ini}:E{r - 1})";
-        ws.Cell(r, 6).FormulaA1 = $"IF(AND(D{r}>0,E{r}>0),(D{r}-E{r})/D{r}*100,\"—\")";
         ws.Cell(r, 7).FormulaA1 = $"SUM(G{ini}:G{r - 1})";
-        ws.Cell(r, 8).FormulaA1 = $"IF(AND(E{r}>0,G{r}>0),(E{r}-G{r})/E{r}*100,\"—\")";
-        ws.Cell(r, 9).FormulaA1 = $"IF(AND(G{finTabla1}>0,G{r}>0),G{r}/G{finTabla1},\"—\")";
+        // Estos totales usan solo los lotes que tienen los dos datos; por eso van ya calculados.
+        foreach (var (c, v) in new[] { (6, tot.MermaSecadoPct), (8, tot.PerdidaTrillaPct), (9, tot.KgOroPorFanega) })
+            if (v is { } valor) ws.Cell(r, c).Value = valor;
+            else ws.Cell(r, c).Value = "—";
         ws.Cell(r, 10).FormulaA1 = $"IF(ISNUMBER(I{r}),I{r}-{Nacional.ToString(System.Globalization.CultureInfo.InvariantCulture)},\"—\")";
         FilaTotal(ws, r);
         ws.Range(ini, 4, r, 5).Style.NumberFormat.Format = FormatoKg;

@@ -1,0 +1,20 @@
+﻿@{
+    ViewData["Title"] = "Página no encontrada";
+}
+
+<div class="fn-v2">
+    <section class="fn-v2-denied" aria-labelledby="titulo-no-encontrada">
+        <span class="fn-login-insignia fn-v2-error-insignia" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path d="M16.2 16.2L21 21" /></svg>
+        </span>
+        <h1 class="fn-v2-title" id="titulo-no-encontrada">No encontramos esta página</h1>
+        <p class="fn-v2-subtitle">
+            Puede que la dirección esté mal escrita o que el registro ya no exista.
+        </p>
+
+        <div class="fn-v2-form-actions">
+            <a asp-area="" asp-controller="Home" asp-action="Index" class="fn-v2-btn fn-v2-btn-primary">Ir al inicio</a>
+            <button type="button" class="fn-v2-btn fn-v2-btn-secondary" data-volver hidden>Volver a la página anterior</button>
+        </div>
+    </section>
+</div>

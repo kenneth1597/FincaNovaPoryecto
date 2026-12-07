@@ -65,7 +65,9 @@ public enum AccionAuditoria
     IniciarSesion = 5,
     CerrarSesion = 6,
     /// <summary>Intento de inicio de sesión con correo o contraseña incorrectos.</summary>
-    IntentoFallido = 7
+    IntentoFallido = 7,
+    /// <summary>Gasto o venta que se deja sin efecto con un motivo; el registro se conserva.</summary>
+    Anular = 8
 }
 
 public enum TipoMovimientoInventario

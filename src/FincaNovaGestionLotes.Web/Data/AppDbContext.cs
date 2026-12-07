@@ -366,6 +366,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasIndex(r => new { r.PeriodoProductivoId, r.Fecha });
             e.HasIndex(r => new { r.ColaboradorId, r.Fecha });
             e.HasIndex(r => new { r.TerrenoId, r.Fecha });
+            // La misma entrega no se registra dos veces: mismo recolector, fecha, hora y cantidad.
+            e.Property(r => r.Hora).HasColumnType("time(0)");
+            e.HasIndex(r => new { r.ColaboradorId, r.Fecha, r.Hora, r.Cajuelas })
+                .IsUnique()
+                .HasDatabaseName("UX_Recolecciones_MismaEntrega")
+                .HasFilter("[Eliminado] = 0 AND [Hora] IS NOT NULL");
             e.Property(r => r.PesoEstimadoKg)
                 .HasComputedColumnSql("[Cajuelas] * [KgPorCajuela]", stored: true);
             e.HasOne(r => r.Colaborador).WithMany()
@@ -398,6 +404,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         {
             e.ToTable("PesosProcesado", t =>
                 t.HasCheckConstraint("CK_PesosProcesado_PesoKg", "[PesoKg] > 0"));
+            // Peso al 11 % de humedad, la base del ICAFE para comparar rendimientos.
+            e.Property(p => p.PesoBaseKg)
+                .HasComputedColumnSql("CAST([PesoKg] * (100 - COALESCE([HumedadPorcentaje], 11)) / 89 AS decimal(18,2))", stored: true);
             e.HasIndex(p => new { p.TerrenoId, p.PeriodoProductivoId });
             e.HasOne(p => p.Terreno).WithMany()
                 .HasForeignKey(p => p.TerrenoId).OnDelete(DeleteBehavior.Restrict);
@@ -427,7 +436,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
         builder.Entity<Gasto>(e =>
         {
-            e.ToTable(t => t.HasCheckConstraint("CK_Gastos_Monto", "[Monto] > 0"));
+            e.ToTable(t =>
+            {
+                t.HasCheckConstraint("CK_Gastos_Monto", "[Monto] > 0");
+                t.HasCheckConstraint("CK_Gastos_Anulacion", "[Anulado] = 0 OR ([MotivoAnulacion] IS NOT NULL AND [MotivoAnulacion] <> '')");
+            });
+            // Los gastos anulados no cuentan en ningún cálculo; solo se ven en la lista de gastos.
+            e.HasQueryFilter(g => !g.Anulado);
+            e.Property(g => g.Anulado).HasDefaultValue(false);
             e.HasIndex(g => g.Fecha);
             e.HasIndex(g => new { g.TerrenoId, g.Fecha });
             e.HasOne(g => g.CategoriaGasto).WithMany(c => c.Gastos)
@@ -444,7 +460,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             {
                 t.HasCheckConstraint("CK_Ventas_Cantidad", "[Cantidad] > 0");
                 t.HasCheckConstraint("CK_Ventas_PrecioUnitario", "[PrecioUnitario] > 0");
+                t.HasCheckConstraint("CK_Ventas_Anulacion", "[Anulado] = 0 OR ([MotivoAnulacion] IS NOT NULL AND [MotivoAnulacion] <> '')");
             });
+            // Las ventas anuladas no cuentan en ningún cálculo y su café vuelve a estar disponible.
+            e.HasQueryFilter(v => !v.Anulado);
+            e.Property(v => v.Anulado).HasDefaultValue(false);
             e.HasIndex(v => v.Fecha);
             e.Property(v => v.Total).HasComputedColumnSql("[Cantidad] * [PrecioUnitario]", stored: true);
             e.HasOne(v => v.PeriodoProductivo).WithMany()
@@ -504,10 +524,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             {
                 entry.Entity.FechaCreacion = ahora;
             }
-            else if (entry.State == EntityState.Modified)
+            else if (entry.State == EntityState.Modified && !SoloCambiaElAcceso(entry))
             {
                 entry.Entity.FechaModificacion = ahora;
             }
         }
     }
+
+    // Iniciar sesión o pedir otra contraseña no es modificar la cuenta: no cambia «Última modificación».
+    private static bool SoloCambiaElAcceso(Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry entry) =>
+        entry.Entity is Usuario && entry.Properties.Where(p => p.IsModified).All(p => p.Metadata.Name is
+            nameof(Usuario.IntentosFallidos) or nameof(Usuario.Bloqueado) or nameof(Usuario.BloqueadoHasta) or
+            nameof(Usuario.PasswordResetToken) or nameof(Usuario.PasswordResetTokenExpiration));
 }

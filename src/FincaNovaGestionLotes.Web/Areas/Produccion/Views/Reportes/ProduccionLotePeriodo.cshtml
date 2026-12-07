@@ -2,18 +2,11 @@
 @{
     ViewData["Title"] = "Reporte de producción por lote y período";
     var filas = Model.Filas;
-    var totalRecolectado = filas.Sum(x => x.RecolectadoKg);
-    var totalSecado = filas.Sum(x => x.SecadoKg);
-    var totalProcesado = filas.Sum(x => x.ProcesadoKg);
-    // Merma solo sobre los lotes que ya tienen café procesado (igual que la columna "Merma total")
-    var conProcesado = filas.Where(x => x.RecolectadoKg > 0 && x.ProcesadoKg > 0).ToList();
-    var recolectadoConProcesado = conProcesado.Sum(x => x.RecolectadoKg);
-    var mermaTotal = recolectadoConProcesado > 0 ? (recolectadoConProcesado - conProcesado.Sum(x => x.ProcesadoKg)) / recolectadoConProcesado * 100 : (decimal?)null;
-    var totalCajuelas = filas.Sum(x => x.Cajuelas);
-    var ref_ = FincaNovaGestionLotes.Web.Domain.Produccion.ReferenciaIcafe.KgOroPorFanegaNacional;
-    var totalFanegas = FincaNovaGestionLotes.Web.Domain.Produccion.ReferenciaIcafe.Fanegas(totalCajuelas);
-    var totalKgFanega = FincaNovaGestionLotes.Web.Domain.Produccion.ReferenciaIcafe.KgOroPorFanega(totalCajuelas, totalProcesado);
-    decimal? perdidaTrilla = totalSecado > 0 && totalProcesado > 0 ? (totalSecado - totalProcesado) / totalSecado * 100 : null;
+    var resumen = FincaNovaGestionLotes.Web.Services.Reportes.ReporteProduccionFilaDto.Sumar(filas.ToList());
+    var total = resumen.Total;
+    var ref_ = ReferenciaIcafe.KgOroPorFanegaNacional;
+    var conFechas = filas.Any(x => x.ConRangoDeFechas);
+    var incompleto = !conFechas && filas.Any(x => x.Etapas.Incompleto);
     var hayFiltro = Model.TerrenoId.HasValue || Model.PeriodoProductivoId.HasValue || Model.Desde.HasValue || Model.Hasta.HasValue;
 }
 
@@ -25,9 +18,8 @@
         return i < 0 ? (terreno, "") : (terreno[(i + 3)..], terreno[..i]);
     }
 
-    static string Pct(decimal? valor) => valor.HasValue ? valor.Value.ToString("N2") + " %" : "—";
     static string Num(decimal? valor) => valor.HasValue ? valor.Value.ToString("N2") : "—";
-    static string Dif(decimal? valor) => valor is decimal d ? (d >= 0 ? "+" : "−") + Math.Abs(d).ToString("N2") + " kg" : "—";
+    static string Dif(decimal? valor) => valor is decimal d ? (d >= 0 ? "+" : "−") + Math.Abs(d).ToString("N2") + "\u00A0kg" : "—";
 }
 
 <div class="fn-v2">
@@ -87,32 +79,36 @@
     {
         <section class="fn-v2-kpis fn-v2-kpis-4" aria-label="Totales">
             <div class="fn-v2-kpi">
-                <span class="fn-v2-kpi-label">Recolectado</span>
-                <span class="fn-v2-kpi-value fn-v2-num">@totalCajuelas.ToString("#,##0.##") cajuelas</span>
-                <span class="fn-v2-kpi-note">@totalFanegas.ToString("N2") fanegas · @totalRecolectado.ToString("N0") kg · @filas.Sum(x => x.Recolecciones) recolecciones</span>
+                <span class="fn-v2-kpi-label">Café en fruta recolectado</span>
+                <span class="fn-v2-kpi-value fn-v2-num">@total.Cajuelas.ToString("#,##0.##") @(total.Cajuelas == 1 ? "cajuela" : "cajuelas")</span>
+                <span class="fn-v2-kpi-note">@total.Fanegas.ToString("N2") fanegas · @total.FrutaKg.ToString("N0")&nbsp;kg estimados</span>
             </div>
             <div class="fn-v2-kpi">
-                <span class="fn-v2-kpi-label">Después del secado</span>
-                <span class="fn-v2-kpi-value fn-v2-num">@totalSecado.ToString("N2") kg</span>
-                <span class="fn-v2-kpi-note">Peso del café seco</span>
+                <span class="fn-v2-kpi-label">Café seco</span>
+                <span class="fn-v2-kpi-value fn-v2-num">@total.SecoKg.ToString("N2")&nbsp;kg</span>
+                <span class="fn-v2-kpi-note">@(resumen.PerdidaSecadoPct is { } ps ? $"Perdió el {ps:N1}\u00A0% entre cáscara, miel y agua" : "Listo para almacenar")</span>
             </div>
             <div class="fn-v2-kpi">
                 <span class="fn-v2-kpi-label">Café oro (trillado)</span>
-                <span class="fn-v2-kpi-value fn-v2-num">@totalProcesado.ToString("N2") kg</span>
-                <span class="fn-v2-kpi-note">@(perdidaTrilla is decimal pt ? "Se perdió el " + pt.ToString("N1") + " % en la trilla" : "Aún sin café procesado")</span>
+                <span class="fn-v2-kpi-value fn-v2-num">@total.OroKg.ToString("N2")&nbsp;kg</span>
+                <span class="fn-v2-kpi-note">@(resumen.PerdidaTrillaPct is { } pt ? $"Perdió el {pt:N1}\u00A0% en la trilla" : total.OroKg > 0 ? "Listo para tostar" : "Aún sin café procesado")</span>
             </div>
             <div class="fn-v2-kpi fn-v2-kpi-main">
                 <span class="fn-v2-kpi-label">Rendimiento</span>
-                @if (totalKgFanega is decimal kgf)
+                @if (resumen.KgOroPorFanega is { } kgf)
                 {
-                    <span class="fn-v2-kpi-value fn-v2-num">@kgf.ToString("N2") kg por fanega</span>
-                    <span class="fn-v2-status @(kgf >= ref_ ? "fn-v2-status-good" : "fn-v2-status-bad")">@(kgf >= ref_ ? "Por encima del promedio" : "Por debajo del promedio")</span>
-                    <span class="fn-v2-kpi-note">Promedio nacional: @ref_.ToString("N2") kg de café oro por fanega</span>
+                    <span class="fn-v2-kpi-value fn-v2-num">@kgf.ToString("N2")&nbsp;kg por fanega</span>
+                    <partial name="_EstadoRendimiento" model="(kgf, incompleto)" />
+                    <span class="fn-v2-kpi-note">Promedio nacional: @ref_.ToString("N2")&nbsp;kg de café oro por fanega</span>
+                    @if (resumen.FanegasSinOro > 0)
+                    {
+                        <span class="fn-v2-kpi-note">No cuenta @resumen.FanegasSinOro.ToString("N2") fanegas que aún no tienen café oro</span>
+                    }
                 }
                 else
                 {
                     <span class="fn-v2-kpi-value fn-v2-muted">—</span>
-                    <span class="fn-v2-kpi-note">Falta registrar cajuelas o café procesado</span>
+                    <span class="fn-v2-kpi-note">@(conFechas ? "Quita las fechas para verlo: se calcula con la cosecha completa" : "Falta registrar cajuelas o café procesado del mismo lote")</span>
                 }
             </div>
         </section>
@@ -123,22 +119,17 @@
                 <span class="fn-v2-meta">@filas.Count @(filas.Count == 1 ? "fila" : "filas")</span>
             </div>
             <div class="fn-v2-table-wrap">
-                <table class="fn-v2-table fn-v2-table-report">
+                <table class="fn-v2-table fn-v2-table-report fn-v2-table-compacta">
                     <thead>
                         <tr>
                             <th scope="col">Lote y período</th>
                             <th scope="col" class="fn-v2-right">Hectáreas</th>
-                            <th scope="col" class="fn-v2-right">Recolecciones</th>
                             <th scope="col" class="fn-v2-right">Cajuelas</th>
-                            <th scope="col" class="fn-v2-right">Fanegas</th>
-                            <th scope="col" class="fn-v2-right">Recolectado (kg)</th>
-                            <th scope="col" class="fn-v2-right">Secado (kg)</th>
+                            <th scope="col" class="fn-v2-right">Fruta (kg)</th>
+                            <th scope="col" class="fn-v2-right">Seco (kg)</th>
                             <th scope="col" class="fn-v2-right">Café oro (kg)</th>
-                            <th scope="col" class="fn-v2-right">Pérdida al secar</th>
-                            <th scope="col" class="fn-v2-right">Pérdida en trilla</th>
                             <th scope="col" class="fn-v2-right">Kg oro por fanega</th>
-                            <th scope="col" class="fn-v2-right">Contra el promedio (@ref_.ToString("N1"))</th>
-                            <th scope="col" class="fn-v2-right">Kg/ha recolectado</th>
+                            <th scope="col" class="fn-v2-right">Contra el promedio (@ref_.ToString("N2"))</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -149,36 +140,52 @@
                                 <td>
                                     <span class="fn-v2-strong">@nombre</span>
                                     <span class="fn-v2-sub">@codigo@(codigo.Length > 0 ? " · " : "")@f.PeriodoInicio.ToString("dd/MM/yyyy") – @(f.PeriodoFin?.ToString("dd/MM/yyyy") ?? "en curso")</span>
+                                    @if (f.Aviso is { } aviso)
+                                    {
+                                        <span class="fn-v2-sub fn-rend-aviso-tabla">@aviso</span>
+                                    }
                                 </td>
                                 <td class="fn-v2-right fn-v2-num">@f.Hectareas.ToString("N2")</td>
-                                <td class="fn-v2-right fn-v2-num">@f.Recolecciones</td>
-                                <td class="fn-v2-right fn-v2-num">@f.Cajuelas.ToString("#,##0.##")</td>
-                                <td class="fn-v2-right fn-v2-num">@f.Fanegas.ToString("N2")</td>
-                                <td class="fn-v2-right fn-v2-num">@f.RecolectadoKg.ToString("N2")</td>
-                                <td class="fn-v2-right fn-v2-num">@f.SecadoKg.ToString("N2")</td>
-                                <td class="fn-v2-right fn-v2-num">@f.ProcesadoKg.ToString("N2")</td>
-                                <td class="fn-v2-right fn-v2-num fn-v2-muted">@Pct(f.MermaSecadoPct)</td>
-                                <td class="fn-v2-right fn-v2-num fn-v2-muted">@Pct(f.PerdidaTrillaPct)</td>
+                                <td class="fn-v2-right fn-v2-num">
+                                    @f.Cajuelas.ToString("#,##0.##")
+                                    <span class="fn-v2-sub">@f.Fanegas.ToString("N2") fanegas</span>
+                                    <span class="fn-v2-sub">@f.Recolecciones @(f.Recolecciones == 1 ? "recolección" : "recolecciones")</span>
+                                </td>
+                                <td class="fn-v2-right fn-v2-num">
+                                    @f.RecolectadoKg.ToString("N2")
+                                    @if (f.RecolectadoKgPorHa is { } ha)
+                                    {
+                                        <span class="fn-v2-sub">@ha.ToString("N2") por ha</span>
+                                    }
+                                </td>
+                                <td class="fn-v2-right fn-v2-num">
+                                    @f.SecadoKg.ToString("N2")
+                                    @if (f.MermaSecadoPct is { } ms)
+                                    {
+                                        <span class="fn-v2-sub">perdió @ms.ToString("N1")&nbsp;%</span>
+                                    }
+                                </td>
+                                <td class="fn-v2-right fn-v2-num">
+                                    @f.ProcesadoKg.ToString("N2")
+                                    @if (f.PerdidaTrillaPct is { } mt)
+                                    {
+                                        <span class="fn-v2-sub">perdió @mt.ToString("N1")&nbsp;%</span>
+                                    }
+                                </td>
                                 <td class="fn-v2-right fn-v2-num fn-v2-strong">@Num(f.KgOroPorFanega)</td>
-                                <td class="fn-v2-right fn-v2-num @(f.DiferenciaNacional is null ? "fn-v2-muted" : f.DiferenciaNacional >= 0 ? "fn-monto-ingreso" : "fn-monto-egreso")">@Dif(f.DiferenciaNacional)</td>
-                                <td class="fn-v2-right fn-v2-num">@Num(f.RecolectadoKgPorHa)</td>
+                                <td class="fn-v2-right fn-v2-num @(f.DiferenciaNacional is null || f.Etapas.Incompleto ? "fn-v2-muted" : f.DiferenciaNacional >= 0 ? "fn-monto-ingreso" : "fn-monto-egreso")">@Dif(f.DiferenciaNacional)</td>
                             </tr>
                         }
                     </tbody>
                     <tfoot>
                         <tr>
                             <th scope="row" colspan="2">Total</th>
-                            <td class="fn-v2-right fn-v2-num">@filas.Sum(x => x.Recolecciones)</td>
-                            <td class="fn-v2-right fn-v2-num">@totalCajuelas.ToString("#,##0.##")</td>
-                            <td class="fn-v2-right fn-v2-num">@totalFanegas.ToString("N2")</td>
-                            <td class="fn-v2-right fn-v2-num">@totalRecolectado.ToString("N2")</td>
-                            <td class="fn-v2-right fn-v2-num">@totalSecado.ToString("N2")</td>
-                            <td class="fn-v2-right fn-v2-num">@totalProcesado.ToString("N2")</td>
-                            <td></td>
-                            <td class="fn-v2-right fn-v2-num">@Pct(perdidaTrilla is decimal p ? Math.Round(p, 2) : null)</td>
-                            <td class="fn-v2-right fn-v2-num">@Num(totalKgFanega)</td>
-                            <td class="fn-v2-right fn-v2-num">@Dif(totalKgFanega - ref_)</td>
-                            <td></td>
+                            <td class="fn-v2-right fn-v2-num">@total.Cajuelas.ToString("#,##0.##")</td>
+                            <td class="fn-v2-right fn-v2-num">@total.FrutaKg.ToString("N2")</td>
+                            <td class="fn-v2-right fn-v2-num">@total.SecoKg.ToString("N2")</td>
+                            <td class="fn-v2-right fn-v2-num">@total.OroKg.ToString("N2")</td>
+                            <td class="fn-v2-right fn-v2-num">@Num(resumen.KgOroPorFanega)</td>
+                            <td class="fn-v2-right fn-v2-num">@Dif(resumen.DiferenciaNacional)</td>
                         </tr>
                     </tfoot>
                 </table>

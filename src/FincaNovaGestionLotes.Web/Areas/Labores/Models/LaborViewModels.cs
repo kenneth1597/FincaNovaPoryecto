@@ -75,11 +75,11 @@ public class LaborFormViewModel
 {
     public int Id { get; set; }
 
-    [Required(ErrorMessage = "Debe seleccionar el lote.")]
+    [Required(ErrorMessage = "Selecciona la finca.")]
     [Display(Name = "Finca o lote")]
     public int? TerrenoId { get; set; }
 
-    [Required(ErrorMessage = "Debe seleccionar el tipo de labor.")]
+    [Required(ErrorMessage = "Selecciona el tipo de labor.")]
     [Display(Name = "Tipo de labor")]
     public TipoLabor? Tipo { get; set; }
 
@@ -172,7 +172,7 @@ public class CierreFormViewModel
 /// <summary>El revisor rechaza la labor y la devuelve a los colaboradores.</summary>
 public class DevolucionFormViewModel
 {
-    [Required(ErrorMessage = "Indique por qué se devuelve la labor.")]
+    [Required(ErrorMessage = "Indica por qué se devuelve la labor.")]
     [StringLength(500, ErrorMessage = Validaciones.LongitudMsg)]
     [Display(Name = "Motivo de la devolución")]
     public string? Motivo { get; set; }
@@ -194,6 +194,7 @@ public class ColaboradorLaborViewModel
     public int Id { get; set; }
     public string Nombre { get; set; } = string.Empty;
     public string Cargo { get; set; } = string.Empty;
+    public bool Activo { get; set; }
     public decimal TarifaJornada { get; set; }
     public int Dias { get; set; }
     public decimal Horas { get; set; }
@@ -270,6 +271,9 @@ public class LaborDetalleViewModel
     /// <summary>Se aceptan horas, insumos y confirmaciones solo mientras nadie la ha enviado a revisión.</summary>
     public bool Abierta => Estado is EstadoLabor.Pendiente or EstadoLabor.EnProceso;
 
+    /// <summary>Labor programada: todavía no admite horas ni insumos.</summary>
+    public bool EsFutura => Fecha.Date > DateTime.Today;
+
     // HU-24 esc. 2: insumos consumidos en la labor, rebajados del inventario.
     public List<LaborInsumoItemViewModel> Insumos { get; set; } = new();
     public List<OpcionViewModel> InsumosDisponibles { get; set; } = new();
@@ -278,6 +282,7 @@ public class LaborDetalleViewModel
 
 public class LaborInsumoItemViewModel
 {
+    public int Id { get; set; }
     public string Insumo { get; set; } = string.Empty;
     public decimal Cantidad { get; set; }
     public string Unidad { get; set; } = string.Empty;
@@ -285,11 +290,11 @@ public class LaborInsumoItemViewModel
 
 public class LaborInsumoFormViewModel
 {
-    [Required(ErrorMessage = "Seleccione el insumo utilizado.")]
+    [Required(ErrorMessage = "Selecciona el insumo utilizado.")]
     [Display(Name = "Insumo")]
     public int? InsumoId { get; set; }
 
-    [Required(ErrorMessage = "Indique la cantidad utilizada.")]
+    [Required(ErrorMessage = "Indica la cantidad utilizada.")]
     [Range(0.01, 100000000, ErrorMessage = "La cantidad debe ser mayor a cero.")]
     [Display(Name = "Cantidad utilizada")]
     public decimal? Cantidad { get; set; }

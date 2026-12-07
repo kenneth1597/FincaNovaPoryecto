@@ -15,8 +15,13 @@ public class InicioViewModel
     public int Recolecciones { get; set; }
 
     public decimal Ingresos { get; set; }
-    public decimal Gastos { get; set; }
-    public decimal Balance => Ingresos - Gastos;
+    /// <summary>Gastos, pago de recolección y mano de obra de labores, igual que en Control financiero.</summary>
+    public decimal Egresos { get; set; }
+    public decimal Balance => Ingresos - Egresos;
+
+    /// <summary>No hay ninguna cosecha empezada: la que se muestra es la próxima.</summary>
+    public bool PeriodoFuturo => PeriodoInicio > DateTime.Today;
+    public bool PeriodoTerminado => !PeriodoCerrado && PeriodoFin?.Date < DateTime.Today;
     /// <summary>Costo de producción por cajuela (gastos + recolección + labores), igual que en Finanzas.</summary>
     public decimal? CostoPorCajuela { get; set; }
 

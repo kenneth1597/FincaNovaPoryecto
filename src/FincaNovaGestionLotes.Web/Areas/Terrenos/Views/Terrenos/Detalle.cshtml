@@ -70,7 +70,7 @@
                 <dl class="fn-v2-facts">
                     <div class="fn-v2-fact">
                         <dt>Área</dt>
-                        <dd class="fn-v2-num">@terreno.AreaHectareas.ToString("N2") ha</dd>
+                        <dd class="fn-v2-num">@terreno.AreaHectareas.ToString("N2")&nbsp;ha</dd>
                     </div>
                     <div class="fn-v2-fact">
                         <dt>Variedad de café</dt>
@@ -109,8 +109,8 @@
 
                     <div class="fn-v2-area">
                         <div class="fn-v2-area-text">
-                            <span><strong class="fn-v2-num">@Model.AreaAsignada.ToString("N2") ha</strong> asignadas a lotes de @terreno.AreaHectareas.ToString("N2") ha</span>
-                            <span class="fn-v2-num @(llena ? "fn-v2-alert-text" : "fn-v2-muted")">@Model.AreaDisponible.ToString("N2") ha libres</span>
+                            <span><strong class="fn-v2-num">@Model.AreaAsignada.ToString("N2")&nbsp;ha</strong> asignadas a lotes de @terreno.AreaHectareas.ToString("N2")&nbsp;ha</span>
+                            <span class="fn-v2-num @(llena ? "fn-v2-alert-text" : "fn-v2-muted")">@Model.AreaDisponible.ToString("N2")&nbsp;ha libres</span>
                         </div>
                         <div class="fn-v2-area-bar @(llena ? "is-full" : "")" role="progressbar"
                              aria-valuenow="@Model.PorcentajeAsignado" aria-valuemin="0" aria-valuemax="100"
@@ -196,7 +196,7 @@
                         <div class="fn-v2-kpi">
                             <span class="fn-v2-kpi-label">Jornadas</span>
                             <span class="fn-v2-kpi-value fn-v2-num">@totalJornadas.ToString("N2")</span>
-                            <span class="fn-v2-kpi-note">De @Model.HorasPorJornada.ToString("0.##") h cada una</span>
+                            <span class="fn-v2-kpi-note">De @Model.HorasPorJornada.ToString("0.##")&nbsp;h cada una</span>
                         </div>
                         <div class="fn-v2-kpi fn-v2-kpi-main">
                             <span class="fn-v2-kpi-label">Costo operativo</span>
@@ -287,13 +287,13 @@
                                             <span class="fn-v2-strong">@l.NombreLabor</span>
                                             @if (!string.IsNullOrWhiteSpace(l.Observaciones))
                                             {
-                                                <span class="fn-v2-sub fn-v2-clamp" title="@l.Observaciones">@l.Observaciones</span>
+                                                <span class="fn-v2-sub fn-v2-clamp">@l.Observaciones</span>
                                             }
                                         </td>
                                         <td class="fn-v2-right fn-v2-num">@l.HorasTotales.ToString("N2")</td>
                                         <td><span class="fn-v2-status @ClaseLabor(l.Estado)">@Ui.EstadoLaborTexto(l.Estado)</span></td>
                                         <td>@string.Join(", ", l.Colaboradores)</td>
-                                        <td class="fn-v2-right"><a asp-area="Labores" asp-controller="Labores" asp-action="Detalle" asp-route-id="@l.Id" class="fn-v2-row-action">Ver</a></td>
+                                        <td class="fn-v2-right"><a asp-area="Labores" asp-controller="Labores" asp-action="Detalle" asp-route-id="@l.Id" class="fn-v2-row-action" aria-label="Ver @l.NombreLabor del @l.Fecha.ToString("dd/MM/yyyy")">Ver</a></td>
                                     </tr>
                                 }
                             </tbody>
@@ -363,6 +363,10 @@
                     </div>
                     <div class="modal-body">
                         <p>@terreno.Codigo · @terreno.Nombre pasará a estado <strong>Inactivo</strong> y dejará de aparecer entre los registros activos.</p>
+                        @if (Model.Lotes.Count(l => l.Estado != EstadoTerreno.Inactivo) is var lotesActivos and > 0)
+                        {
+                            <p><strong>@(lotesActivos == 1 ? "También se desactivará su lote activo." : $"También se desactivarán sus {lotesActivos} lotes activos.")</strong></p>
+                        }
                         <p class="fn-v2-muted">
                             Su historial se conserva y puedes reactivarl@(g) más adelante cambiando su estado.
                             @if (esFinca)
