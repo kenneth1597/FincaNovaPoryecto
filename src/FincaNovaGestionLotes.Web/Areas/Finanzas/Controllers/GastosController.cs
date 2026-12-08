@@ -296,7 +296,7 @@ public class GastosController : Controller
 
         var periodo = await _db.PeriodosProductivos.AsNoTracking()
             .Where(p => p.Id == periodoId)
-            .Select(p => new { p.Nombre, p.FechaInicio, p.Cerrado })
+            .Select(p => new { p.Nombre, p.FechaInicio, p.FechaFin, p.Cerrado })
             .FirstOrDefaultAsync();
         if (periodo is null)
         {
@@ -308,10 +308,18 @@ public class GastosController : Controller
             ModelState.AddModelError(nameof(model.PeriodoProductivoId),
                 $"El período «{periodo.Nombre}» está cerrado. Reábrelo en Períodos productivos, elige otro o deja el gasto sin período.");
 
-        if (model.Fecha is { } fecha && fecha.Date >= Validaciones.FechaMinima && fecha.Date < periodo.FechaInicio.Date &&
-            !(mismoPeriodo && fecha.Date == actual!.Fecha.Date))
-            ModelState.AddModelError(nameof(model.Fecha),
-                $"La fecha es anterior al período «{periodo.Nombre}», que empieza el {periodo.FechaInicio:dd/MM/yyyy}.");
+        if (model.Fecha is { } fecha)
+        {
+            var mismaFecha = mismoPeriodo && fecha.Date == actual!.Fecha.Date;
+
+            if (!mismaFecha && fecha.Date >= Validaciones.FechaMinima && fecha.Date < periodo.FechaInicio.Date)
+                ModelState.AddModelError(nameof(model.Fecha),
+                    $"La fecha es anterior al período «{periodo.Nombre}», que empieza el {periodo.FechaInicio:dd/MM/yyyy}.");
+
+            if (!mismaFecha && periodo.FechaFin is { } finPeriodo && fecha.Date > finPeriodo.Date)
+                ModelState.AddModelError(nameof(model.Fecha),
+                    $"La fecha no puede ser posterior al cierre del período «{periodo.Nombre}» ({finPeriodo:dd/MM/yyyy}).");
+        }
 
         // Vale el lote que participa, su finca, o cualquier lote de una finca que participa.
         if (model.TerrenoId is { } terrenoId && !(mismoPeriodo && terrenoId == actual!.TerrenoId) &&
@@ -403,6 +411,7 @@ public class GastosController : Controller
             .ToListAsync();
 
         model.Periodos = await _db.PeriodosProductivos.AsNoTracking()
+            .Where(p => !p.Cerrado || p.Id == model.PeriodoProductivoId)
             .OrderByDescending(p => p.FechaInicio)
             .Select(p => new SelectListItem(p.Nombre, p.Id.ToString()))
             .ToListAsync();

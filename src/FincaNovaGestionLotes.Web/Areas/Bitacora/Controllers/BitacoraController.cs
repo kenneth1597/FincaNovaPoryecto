@@ -35,7 +35,6 @@ public class BitacoraController : Controller
         if (!string.IsNullOrWhiteSpace(entidad))
         {
             entidad = entidad.Trim();
-            // Se busca por el nombre guardado y por el que se ve en pantalla.
             var porNombre = NombresAuditoria.EntidadesQueContienen(entidad);
 
             query = query.Where(x =>
@@ -54,19 +53,14 @@ public class BitacoraController : Controller
 
         if (desde.HasValue)
         {
-            // La bitácora guarda la hora en UTC; el filtro se escribe en días de Costa Rica.
-            var desdeUtc = desde.Value.Date.ToUniversalTime();
-            query = query.Where(x =>
-                x.FechaHora >= desdeUtc);
+            var desdeLocal = desde.Value.Date;
+            query = query.Where(x => x.FechaHora >= desdeLocal);
         }
 
         if (hasta.HasValue)
         {
-            var fechaHasta =
-                hasta.Value.Date.AddDays(1).ToUniversalTime();
-
-            query = query.Where(x =>
-                x.FechaHora < fechaHasta);
+            var hastaLocal = hasta.Value.Date.AddDays(1);
+            query = query.Where(x => x.FechaHora < hastaLocal);
         }
 
         ViewBag.Entidad = entidad;
@@ -78,7 +72,6 @@ public class BitacoraController : Controller
             .OrderByDescending(x => x.FechaHora)
             .PaginarAsync(pagina);
 
-        // Los registros viejos guardaron números internos: se muestran con nombres, sin tocar la bitácora.
         await _nombres.TraducirAsync(registros);
 
         ViewBag.Paginacion = paginacion;

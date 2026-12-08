@@ -30,39 +30,50 @@ public class PagosTrabajadoresController : Controller
     [HttpGet]
     public async Task<IActionResult> Index(DateTime? desde, DateTime? hasta, int? colaboradorId, string? mostrar)
     {
+        var rangoInvertido = desde.HasValue && hasta.HasValue && desde.Value.Date > hasta.Value.Date;
+        if (rangoInvertido)
+        {
+            ModelState.AddModelError(nameof(hasta), "La fecha final no puede ser menor que la fecha inicial.");
+            TempData["ErrorMessage"] = "La fecha final no puede ser menor que la fecha inicial.";
+        }
+
         var vm = new PagosTrabajadoresViewModel
         {
             Desde = desde?.Date,
-            Hasta = (hasta ?? DateTime.Today).Date,
+            Hasta = rangoInvertido ? desde?.Date : (hasta ?? DateTime.Today).Date,
             ColaboradorId = colaboradorId,
             Mostrar = mostrar is "pagados" or "todos" ? mostrar : "pendientes"
         };
 
-        var lineas = await _pagos.LineasAsync(vm.Desde, vm.Hasta, colaboradorId);
-        lineas = vm.Mostrar switch
+        if (!rangoInvertido && vm.Hasta.HasValue)
         {
-            "pendientes" => lineas.Where(l => !l.Pagado).ToList(),
-            "pagados" => lineas.Where(l => l.Pagado).ToList(),
-            _ => lineas
-        };
-
-        vm.Grupos = lineas
-            .GroupBy(l => new { l.ColaboradorId, l.Trabajador })
-            .Select(g => new PagoTrabajadorGrupo
+            var lineas = await _pagos.LineasAsync(vm.Desde, vm.Hasta, colaboradorId);
+            lineas = vm.Mostrar switch
             {
-                ColaboradorId = g.Key.ColaboradorId,
-                Trabajador = g.Key.Trabajador,
-                Lineas = g.OrderBy(l => l.Fecha).ThenBy(l => l.Tipo).ToList()
-            })
-            .OrderBy(g => g.Trabajador)
-            .ToList();
+                "pendientes" => lineas.Where(l => !l.Pagado).ToList(),
+                "pagados" => lineas.Where(l => l.Pagado).ToList(),
+                _ => lineas
+            };
 
-        var hastaExcl = vm.Hasta!.Value.AddDays(1);
-        vm.SinPrecio = await _db.Recolecciones.CountAsync(r => r.MontoPago <= 0
-            && (vm.Desde == null || r.Fecha >= vm.Desde) && r.Fecha < hastaExcl
-            && (colaboradorId == null || r.ColaboradorId == colaboradorId));
+            vm.Grupos = lineas
+                .GroupBy(l => new { l.ColaboradorId, l.Trabajador })
+                .Select(g => new PagoTrabajadorGrupo
+                {
+                    ColaboradorId = g.Key.ColaboradorId,
+                    Trabajador = g.Key.Trabajador,
+                    Lineas = g.OrderBy(l => l.Fecha).ThenBy(l => l.Tipo).ToList()
+                })
+                .OrderBy(g => g.Trabajador)
+                .ToList();
 
-        vm.Pagos = await _pagos.PagosAsync(vm.Desde, vm.Hasta, colaboradorId);
+            var hastaExcl = vm.Hasta.Value.AddDays(1);
+            vm.SinPrecio = await _db.Recolecciones.CountAsync(r => r.MontoPago <= 0
+                && (vm.Desde == null || r.Fecha >= vm.Desde) && r.Fecha < hastaExcl
+                && (colaboradorId == null || r.ColaboradorId == colaboradorId));
+
+            vm.Pagos = await _pagos.PagosAsync(vm.Desde, vm.Hasta, colaboradorId);
+        }
+
         vm.Trabajadores = (await _db.Colaboradores.AsNoTracking()
                 .OrderBy(c => c.Nombre)
                 .Select(c => new { c.Id, c.Nombre })
@@ -78,11 +89,23 @@ public class PagosTrabajadoresController : Controller
     public async Task<IActionResult> RegistrarPago(int colaboradorId, string[]? claves, string? observaciones,
         DateTime? desde, DateTime? hasta, string? mostrar, int? filtroColaboradorId)
     {
+        if (desde.HasValue && hasta.HasValue && desde.Value.Date > hasta.Value.Date)
+        {
+            TempData["ErrorMessage"] = "La fecha final no puede ser menor que la fecha inicial.";
+            return RedirectToAction(nameof(Index), new
+            {
+                desde = desde.Value.ToString("yyyy-MM-dd"),
+                hasta = hasta.Value.ToString("yyyy-MM-dd"),
+                mostrar,
+                colaboradorId = filtroColaboradorId
+            });
+        }
+
         var (pago, error) = await _pagos.RegistrarPagoAsync(colaboradorId, claves ?? Array.Empty<string>(), UsuarioActual, observaciones);
         if (error is not null)
             TempData["ErrorMessage"] = error;
         else
-            TempData["SuccessMessage"] = $"Pago registrado: ₡{pago!.MontoTotal:N2}. Esos trabajos ya aparecen como pagados.";
+            TempData["SuccessMessage"] = $"Pago registrado: ₡{Math.Max(0m, pago!.MontoTotal):N2}. Esos trabajos ya aparecen como pagados.";
 
         return RedirectToAction(nameof(Index), new
         {

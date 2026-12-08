@@ -1,12 +1,13 @@
 @model VentaFiltroViewModel
 
 @functions {
-    // "1 cajuela", "4 cajuelas", "12 kilogramos".
     static string Unidad(decimal cantidad, UnidadVentaCafe unidad)
     {
         var nombre = unidad.ToString().ToLowerInvariant();
         return cantidad == 1 ? nombre : nombre + "s";
     }
+
+    static string FormatearColon(decimal valor) => $"₡{Math.Max(0m, valor):N2}";
 }
 
 @{
@@ -70,7 +71,7 @@
             </h2>
             <span class="fn-v2-total">
                 <span class="fn-v2-meta">Total vendido</span>
-                <strong class="fn-v2-num">₡@Model.TotalVendido.ToString("N2")</strong>
+                <strong class="fn-v2-num">@FormatearColon(Model.TotalVendido)</strong>
             </span>
         </div>
 
@@ -116,15 +117,15 @@
                                 </td>
                                 <td class="fn-v2-muted">@(v.Periodo ?? "—")</td>
                                 <td class="fn-v2-right fn-v2-num">@v.Cantidad.ToString("0.##") @Unidad(v.Cantidad, v.Unidad)<div class="fn-v2-sub">@Ui.TipoCafeTexto(v.TipoCafe)</div></td>
-                                <td class="fn-v2-right fn-v2-num fn-v2-muted">₡@v.PrecioUnitario.ToString("N2")</td>
-                                <td class="fn-v2-right fn-v2-num @(v.Anulado ? "fn-v2-muted fn-v2-tachado" : "fn-v2-strong")">₡@v.Total.ToString("N2")</td>
+                                <td class="fn-v2-right fn-v2-num fn-v2-muted">@FormatearColon(v.PrecioUnitario)</td>
+                                <td class="fn-v2-right fn-v2-num @(v.Anulado ? "fn-v2-muted fn-v2-tachado" : "fn-v2-strong")">@FormatearColon(v.Total)</td>
                                 <td class="fn-v2-right fn-v2-nowrap">
                                     @if (!v.Anulado)
                                     {
                                         <a asp-action="Editar" asp-route-id="@v.Id" class="fn-v2-row-action" aria-label="Editar venta a @v.Comprador del @v.Fecha.ToString("dd/MM/yyyy")">Editar</a>
                                         <button type="button" class="fn-v2-row-action is-danger" data-bs-toggle="modal" data-bs-target="#modalAnular"
                                                 data-id="@v.Id" data-titulo="¿Anular esta venta?"
-                                                data-detalle="Venta a @v.Comprador del @v.Fecha.ToString("dd/MM/yyyy") por ₡@v.Total.ToString("N2")"
+                                                data-detalle="Venta a @v.Comprador del @v.Fecha.ToString("dd/MM/yyyy") por @FormatearColon(v.Total)"
                                                 aria-label="Anular venta a @v.Comprador del @v.Fecha.ToString("dd/MM/yyyy")">Anular</button>
                                     }
                                 </td>

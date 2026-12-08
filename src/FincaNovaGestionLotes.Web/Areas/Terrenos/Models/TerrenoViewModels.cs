@@ -4,7 +4,6 @@ using FincaNovaGestionLotes.Web.ViewSupport;
 
 namespace FincaNovaGestionLotes.Web.Areas.Terrenos.Models;
 
-
 public class TerrenoListItemViewModel
 {
     public int Id { get; set; }
@@ -35,7 +34,7 @@ public class TerrenoFiltroViewModel
 }
 
 /// <summary>Formulario de alta y edición de finca / lote (HU-30, HU-33).</summary>
-public class TerrenoFormViewModel
+public class TerrenoFormViewModel : IValidatableObject
 {
     public int Id { get; set; }
 
@@ -68,7 +67,7 @@ public class TerrenoFormViewModel
     public string? VariedadCafe { get; set; }
 
     [Required(ErrorMessage = "El año de siembra es obligatorio.")]
-    [Range(1900, 2100, ErrorMessage = "El año de siembra no es válido.")]
+    [Range(1900, 2099, ErrorMessage = "El año de siembra no es válido.")]
     [Display(Name = "Año de siembra")]
     public int? AnioSiembra { get; set; }
 
@@ -84,6 +83,17 @@ public class TerrenoFormViewModel
     public bool EsEdicion => Id != 0;
 
     public IEnumerable<FincaOpcionViewModel> FincasPadre { get; set; } = Enumerable.Empty<FincaOpcionViewModel>();
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        var anioActual = DateTime.Today.Year;
+        if (AnioSiembra.HasValue && AnioSiembra.Value > anioActual)
+        {
+            yield return new ValidationResult(
+                $"El año de siembra no puede ser mayor a {anioActual}.",
+                new[] { nameof(AnioSiembra) });
+        }
+    }
 }
 
 public class FincaOpcionViewModel
@@ -94,7 +104,6 @@ public class FincaOpcionViewModel
     public string SiguienteCodigoLote { get; set; } = string.Empty;
     public string? Ubicacion { get; set; }
 }
-
 
 public class TerrenoDetalleViewModel
 {

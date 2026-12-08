@@ -1,5 +1,9 @@
 @model GastoFiltroViewModel
 
+@functions {
+    static string Colon(decimal valor) => $"₡{Math.Max(0m, valor):N2}";
+}
+
 @{
     ViewData["Title"] = "Gastos";
     var hayFiltros = Model.Desde.HasValue || Model.Hasta.HasValue || Model.CategoriaId.HasValue;
@@ -67,7 +71,7 @@
             </h2>
             <span class="fn-v2-total">
                 <span class="fn-v2-meta">Total gastado</span>
-                <strong class="fn-v2-num">₡@Model.TotalGastado.ToString("N2")</strong>
+                <strong class="fn-v2-num">@Colon(Model.TotalGastado)</strong>
             </span>
         </div>
 
@@ -130,14 +134,14 @@
                                         <span class="fn-v2-muted" aria-label="Sin comprobante">—</span>
                                     }
                                 </td>
-                                <td class="fn-v2-right fn-v2-num @(g.Anulado ? "fn-v2-muted fn-v2-tachado" : "fn-v2-strong")">₡@g.Monto.ToString("N2")</td>
+                                <td class="fn-v2-right fn-v2-num @(g.Anulado ? "fn-v2-muted fn-v2-tachado" : "fn-v2-strong")">@Colon(g.Monto)</td>
                                 <td class="fn-v2-right fn-v2-nowrap">
                                     @if (!g.Anulado)
                                     {
                                         <a asp-action="Editar" asp-route-id="@g.Id" class="fn-v2-row-action" aria-label="Editar gasto: @g.Descripcion">Editar</a>
                                         <button type="button" class="fn-v2-row-action is-danger" data-bs-toggle="modal" data-bs-target="#modalAnular"
                                                 data-id="@g.Id" data-titulo="¿Anular este gasto?"
-                                                data-detalle="«@g.Descripcion» por ₡@g.Monto.ToString("N2")"
+                                                data-detalle="«@g.Descripcion» por @Colon(g.Monto)"
                                                 aria-label="Anular gasto: @g.Descripcion">Anular</button>
                                     }
                                 </td>
