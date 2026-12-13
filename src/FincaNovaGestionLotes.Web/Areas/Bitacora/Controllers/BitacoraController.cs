@@ -46,19 +46,18 @@ public class BitacoraController : Controller
                 x.Usuario.Contains(usuario));
         }
 
+        // Las fechas del filtro son de Costa Rica (UTC-6); FechaHora se guarda en UTC.
+        // 00:00 en Costa Rica equivale a 06:00 UTC del mismo día.
         if (desde.HasValue)
         {
-            query = query.Where(x =>
-                x.FechaHora >= desde.Value);
+            var desdeUtc = desde.Value.Date.AddHours(6);
+            query = query.Where(x => x.FechaHora >= desdeUtc);
         }
 
         if (hasta.HasValue)
         {
-            var fechaHasta =
-                hasta.Value.Date.AddDays(1);
-
-            query = query.Where(x =>
-                x.FechaHora < fechaHasta);
+            var hastaUtc = hasta.Value.Date.AddDays(1).AddHours(6);
+            query = query.Where(x => x.FechaHora < hastaUtc);
         }
 
         ViewBag.Entidad = entidad;

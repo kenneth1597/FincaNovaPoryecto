@@ -21,12 +21,13 @@
 
     static string Dia(DateTime fecha, System.Globalization.CultureInfo cr)
     {
-        if (fecha.Date == DateTime.Today) return "Hoy";
-        if (fecha.Date == DateTime.Today.AddDays(-1)) return "Ayer";
+        var hoy = FechaCR.AhoraCR().Date;
+        if (fecha.Date == hoy) return "Hoy";
+        if (fecha.Date == hoy.AddDays(-1)) return "Ayer";
         var texto = fecha.ToString("dddd d 'de' MMMM 'de' yyyy", cr);
         return char.ToUpper(texto[0]) + texto[1..];
     }
-}
+    }
 
 <div class="fn-v2">
 
@@ -92,7 +93,7 @@
                     <tbody>
                         @foreach (var registro in Model)
                         {
-                            var local = registro.FechaHora.ToLocalTime();
+                            var local = registro.FechaHora.ACostaRica();
                             if (diaAnterior != local.Date)
                             {
                                 diaAnterior = local.Date;

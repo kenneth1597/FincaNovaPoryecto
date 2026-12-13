@@ -77,13 +77,13 @@
                             <td><span class="fn-v2-status @(u.Activo ? "fn-v2-status-good" : "fn-v2-status-neutral")">@(u.Activo ? "Activo" : "Inactivo")</span></td>
                             <td>
                                 <span>@(u.CreadoPor ?? "Sistema")</span>
-                                <span class="fn-v2-sub fn-v2-num">@u.FechaCreacion.ToString("dd/MM/yyyy HH:mm")</span>
+                                <span class="fn-v2-sub fn-v2-num">@u.FechaCreacion.FechaHora()</span>
                             </td>
                             <td>
                                 @if (u.FechaModificacion.HasValue)
                                 {
                                     <span>@(u.ModificadoPor ?? "Desconocido")</span>
-                                    <span class="fn-v2-sub fn-v2-num">@u.FechaModificacion.Value.ToString("dd/MM/yyyy HH:mm")</span>
+                                    <span class="fn-v2-sub fn-v2-num">@u.FechaModificacion.FechaHora()</span>
                                 }
                                 else
                                 {

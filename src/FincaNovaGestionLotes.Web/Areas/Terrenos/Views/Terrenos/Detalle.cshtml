@@ -329,12 +329,12 @@
                 <dl class="fn-v2-panel-meta">
                     <div>
                         <dt>Registrad@(g)</dt>
-                        <dd class="fn-v2-num">@terreno.FechaCreacion.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</dd>
+                        <dd class="fn-v2-num">@terreno.FechaCreacion.FechaHora()</dd>
                     </div>
                     <div>
                         <dt>Último cambio de estado</dt>
                         <dd>
-                            <span class="fn-v2-num">@(terreno.FechaUltimoCambioEstado?.ToLocalTime().ToString("dd/MM/yyyy HH:mm") ?? "—")</span>
+                            <span class="fn-v2-num">@terreno.FechaUltimoCambioEstado.FechaHora()</span>
                             @if (!string.IsNullOrEmpty(terreno.EstadoCambiadoPor))
                             {
                                 <span class="fn-v2-muted">por @terreno.EstadoCambiadoPor</span>
