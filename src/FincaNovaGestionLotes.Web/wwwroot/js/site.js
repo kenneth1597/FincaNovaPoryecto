@@ -121,8 +121,24 @@ document.querySelectorAll('[data-volver]').forEach(function (boton) {
         if (permitidas.indexOf(extension) === -1) error = campo.getAttribute('data-fn-msg-formato');
         else if (maximo && archivo.size > maximo) error = campo.getAttribute('data-fn-msg-tamano');
 
-        if (error) campo.value = '';
-        mostrar(campo, error);
+        if (error) { campo.value = ''; mostrar(campo, error); return; }
+        mostrar(campo, '');
+
+        // HU-65: igual que el servidor, revisa que el contenido sea de verdad PDF, JPG o PNG
+        // (un .txt renombrado a .pdf se rechaza al elegirlo, sin esperar a guardar).
+        if (!archivo.slice || !window.FileReader) return;
+        var lector = new FileReader();
+        lector.onload = function () {
+            var b = new Uint8Array(lector.result);
+            var valido = extension === 'pdf' ? b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46
+                : extension === 'png' ? b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4E && b[3] === 0x47
+                : b[0] === 0xFF && b[1] === 0xD8 && b[2] === 0xFF;
+            if (!valido && campo.files[0] === archivo) {
+                campo.value = '';
+                mostrar(campo, campo.getAttribute('data-fn-msg-contenido') || 'El contenido del archivo no corresponde a un PDF, JPG o PNG válido.');
+            }
+        };
+        lector.readAsArrayBuffer(archivo.slice(0, 8));
     });
 })();
 
@@ -306,5 +322,29 @@ document.querySelectorAll('[data-volver]').forEach(function (boton) {
             }
         });
         enviados = [];
+    });
+})();
+
+// HU-64: en el celular, las tablas marcadas con "fn-v2-table-cards" se ven como tarjetas.
+// Cada celda toma el nombre de su columna para mostrarlo como etiqueta.
+(function () {
+    document.querySelectorAll('table.fn-v2-table-cards').forEach(function (tabla) {
+        var nombres = [];
+        var encabezado = tabla.tHead && tabla.tHead.rows[tabla.tHead.rows.length - 1];
+        if (encabezado) {
+            Array.prototype.forEach.call(encabezado.cells, function (th) {
+                var texto = th.textContent.trim().replace(/\s+/g, ' ');
+                for (var i = 0; i < (th.colSpan || 1); i++) nombres.push(texto);
+            });
+        }
+        tabla.querySelectorAll('tbody tr, tfoot tr').forEach(function (fila) {
+            var columna = 0;
+            Array.prototype.forEach.call(fila.cells, function (celda) {
+                if ((celda.colSpan || 1) > 1 || celda.tagName === 'TH') fila.classList.add('fn-v2-card-resumen');
+                if (!celda.hasAttribute('data-label') && nombres[columna]) celda.setAttribute('data-label', nombres[columna]);
+                if (!celda.textContent.trim() && !celda.querySelector('input, button, a, img, svg')) celda.classList.add('fn-v2-card-vacia');
+                columna += celda.colSpan || 1;
+            });
+        });
     });
 })();

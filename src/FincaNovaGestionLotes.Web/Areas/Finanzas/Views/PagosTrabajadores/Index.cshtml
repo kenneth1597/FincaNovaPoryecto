@@ -85,6 +85,15 @@
         </span></p>
     }
 
+    @if (Model.DiasFueraDeTope > 0)
+    {
+        <p class="fn-v2-flash is-error" role="alert"><span>
+            @Model.DiasFueraDeTope @(Model.DiasFueraDeTope == 1 ? "día de trabajo pasa" : "días de trabajo pasan") el máximo por persona
+            (@Model.MaximoHorasDia.ToString("0.##") h o @Model.MaximoCajuelasDia.ToString("0.##") cajuelas en un día).
+            Quedan marcados «Revisar» y sin seleccionar para el pago: corrige el registro en Labores o Recolecciones, o márcalo a mano si es correcto.
+        </span></p>
+    }
+
     <section class="fn-v2-kpis" aria-label="Resumen">
         <div class="fn-v2-kpi fn-v2-kpi-main">
             <span class="fn-v2-kpi-label">Por pagar</span>
@@ -114,7 +123,7 @@
     @foreach (var g in Model.Grupos)
     {
         var formId = $"pago-{g.ColaboradorId}";
-        var hayPendientes = g.PorPagarMarcado > 0;
+        var hayPendientes = g.Lineas.Any(l => !l.Pagado && !l.SinAprobar);
         <section class="fn-v2-section fn-pago-trabajador" aria-labelledby="t-@g.ColaboradorId">
             <div class="fn-v2-section-head">
                 <h2 id="t-@g.ColaboradorId" class="fn-v2-section-title">
@@ -135,7 +144,7 @@
                 <input type="hidden" name="filtroColaboradorId" value="@Model.ColaboradorId" />
 
                 <div class="fn-v2-table-wrap">
-                    <table class="fn-v2-table">
+                    <table class="fn-v2-table fn-v2-table-cards">
                         <thead>
                             <tr>
                                 @if (hayPendientes)
@@ -160,16 +169,16 @@
                                     <tr>
                                         @if (hayPendientes)
                                         {
-                                            <td class="fn-pago-check">
+                                            <td class="fn-pago-check" data-label="Pagar">
                                                 @if (!l.Pagado && !l.SinAprobar)
                                                 {
-                                                    <input type="checkbox" name="claves" value="@l.Clave" checked
+                                                    <input type="checkbox" name="claves" value="@l.Clave" checked="@(!l.FueraDeTope)" 
                                                            data-monto="@Math.Max(0m, l.Monto).ToString(System.Globalization.CultureInfo.InvariantCulture)"
                                                            aria-label="Pagar @l.Trabajo del @l.Fecha.ToString("dd/MM/yyyy")" />
                                                 }
                                             </td>
                                         }
-                                        <td class="fn-v2-nowrap">
+                                        <td class="fn-v2-nowrap fn-v2-card-head">
                                             <span class="fn-v2-strong">@cultura.TextInfo.ToTitleCase(l.Fecha.ToString("dddd", cultura))</span>
                                             <div class="fn-v2-sub">@l.Fecha.ToString("dd/MM/yyyy")</div>
                                         </td>
@@ -186,6 +195,10 @@
                                             {
                                                 <span class="fn-v2-status fn-v2-status-neutral">Sin aprobar</span>
                                             }
+                                            else if (l.FueraDeTope)
+                                            {
+                                                <span class="fn-v2-status fn-v2-status-bad">Revisar: día fuera del máximo</span>
+                                            }
                                             else
                                             {
                                                 <span class="fn-v2-status fn-v2-status-warn">Por pagar</span>
@@ -197,7 +210,7 @@
                                 {
                                     <tr class="fn-pago-dia-total">
                                         <td colspan="@(hayPendientes ? 5 : 4)" class="fn-v2-right">Total del @dia.Key.ToString("dddd dd/MM", cultura)</td>
-                                        <td class="fn-v2-right fn-v2-num fn-v2-strong">@Colon(dia.Sum(x => x.Monto))</td>
+                                        <td class="fn-v2-right fn-v2-num fn-v2-strong" data-label="Total del día">@Colon(dia.Sum(x => x.Monto))</td>
                                         <td></td>
                                     </tr>
                                 }
@@ -208,7 +221,7 @@
                             {
                                 <tr>
                                     <th scope="row" colspan="@(hayPendientes ? 5 : 4)">Recolección por pagar (@g.Lineas.Where(l => !l.Pagado).Sum(l => l.Cajuelas).ToString("#,##0.##") cajuelas)</th>
-                                    <td class="fn-v2-right fn-v2-num">@Colon(g.PorPagarRecoleccion)</td>
+                                    <td class="fn-v2-right fn-v2-num" data-label="Monto">@Colon(g.PorPagarRecoleccion)</td>
                                     <td></td>
                                 </tr>
                             }
@@ -216,7 +229,7 @@
                             {
                                 <tr>
                                     <th scope="row" colspan="@(hayPendientes ? 5 : 4)">Labores por pagar (@g.JornadasPorPagar.ToString("#,##0.##") jornadas)</th>
-                                    <td class="fn-v2-right fn-v2-num">@Colon(g.PorPagarLabores)</td>
+                                    <td class="fn-v2-right fn-v2-num" data-label="Monto">@Colon(g.PorPagarLabores)</td>
                                     <td></td>
                                 </tr>
                             }
@@ -224,13 +237,13 @@
                             {
                                 <tr>
                                     <th scope="row" colspan="@(hayPendientes ? 5 : 4)">Ya pagado</th>
-                                    <td class="fn-v2-right fn-v2-num">@Colon(g.Pagado)</td>
+                                    <td class="fn-v2-right fn-v2-num" data-label="Monto">@Colon(g.Pagado)</td>
                                     <td></td>
                                 </tr>
                             }
                             <tr>
                                 <th scope="row" colspan="@(hayPendientes ? 5 : 4)">Total por pagar</th>
-                                <td class="fn-v2-right fn-v2-num fn-v2-strong">@Colon(g.PorPagar)</td>
+                                <td class="fn-v2-right fn-v2-num fn-v2-strong" data-label="Monto">@Colon(g.PorPagar)</td>
                                 <td></td>
                             </tr>
                         </tfoot>
@@ -267,7 +280,7 @@
                 <h2 id="titulo-registrados" class="fn-v2-section-title">Pagos registrados</h2>
             </div>
             <div class="fn-v2-table-wrap">
-                <table class="fn-v2-table">
+                <table class="fn-v2-table fn-v2-table-cards">
                     <thead>
                         <tr>
                             <th scope="col">Fecha de pago</th>
@@ -346,6 +359,8 @@
                     casillas.forEach(function (c) { c.checked = todos.checked; });
                     sumar();
                 });
+                // Los días fuera del máximo llegan sin marcar: el total y «marcar todos» parten de eso.
+                sumar();
 
                 form.addEventListener('submit', function (e) {
                     var suma = sumar();

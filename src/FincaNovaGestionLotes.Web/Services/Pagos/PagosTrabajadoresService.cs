@@ -44,6 +44,12 @@ public class LineaPago
     /// <summary>Horas de una labor que el administrador todavía no aprobó (las pudo anotar el propio trabajador).</summary>
     public bool SinAprobar { get; set; }
 
+    /// <summary>
+    /// El día de este trabajo pasa el máximo de horas o de cajuelas por persona: no se marca para pagar
+    /// hasta que alguien lo revise (puede ser un error de digitación).
+    /// </summary>
+    public bool FueraDeTope { get; set; }
+
     public bool Pagado => PagoId is not null;
     public int? PagoId { get; set; }
     public DateTime? FechaPago { get; set; }

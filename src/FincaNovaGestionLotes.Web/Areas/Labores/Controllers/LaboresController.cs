@@ -124,7 +124,7 @@ public class LaboresController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Crear(LaborFormViewModel model)
     {
-        // Las horas del día se revisan y se guardan en el mismo turno: varios envíos a la vez no pueden pasar de 24 h.
+        // Las horas del día se revisan y se guardan en el mismo turno: varios envíos a la vez no pueden pasar del máximo de horas por día.
         await using var transaccion = await _db.Database.BeginTransactionAsync();
         await _db.Database.EsperarTurnoAsync(TurnoExclusivo.Horas);
 
@@ -154,14 +154,16 @@ public class LaboresController : Controller
             else
                 ModelState.AddModelError(nameof(model.ModoTrabajo), "Selecciona cómo se registra el trabajo.");
 
-            if (horasTrabajo is { } horasNuevas && model.Fecha is { } dia)
+            // Si las horas solas ya pasan el máximo, basta con el mensaje del campo.
+            if (horasTrabajo is { } horasNuevas && horasNuevas <= _jornada.MaximoHorasDia && model.Fecha is { } dia)
             {
                 foreach (var colaboradorId in idsColaboradores)
                 {
-                    if (await HorasDelDiaAsync(colaboradorId, dia) + horasNuevas > 24)
+                    var horasDelDia = await HorasDelDiaAsync(colaboradorId, dia);
+                    if (horasDelDia + horasNuevas > _jornada.MaximoHorasDia)
                     {
                         ModelState.AddModelError(nameof(model.HorasTrabajo),
-                            $"Un colaborador asignado ya supera las 24 h registradas el {dia:dd/MM/yyyy}.");
+                            MensajeTopeDiario(horasDelDia, horasNuevas, dia, "Un colaborador asignado"));
                         break;
                     }
                 }
@@ -312,7 +314,7 @@ public class LaboresController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> RegistrarAvance(int id, [Bind(Prefix = "NuevoAvance")] AvanceFormViewModel avance)
     {
-        // Las horas del día se revisan y se guardan en el mismo turno: varios envíos a la vez no pueden pasar de 24 h.
+        // Las horas del día se revisan y se guardan en el mismo turno: varios envíos a la vez no pueden pasar del máximo de horas por día.
         await using var transaccion = await _db.Database.BeginTransactionAsync();
         await _db.Database.EsperarTurnoAsync(TurnoExclusivo.Horas);
 
@@ -367,12 +369,13 @@ public class LaboresController : Controller
         else
             ModelState.AddModelError("NuevoAvance.Modo", "Selecciona cómo se registra el trabajo.");
 
-        if (colaboradorId is { } idColaborador && avance.Fecha is { } dia && horasRegistro is { } horasNuevas)
+        if (colaboradorId is { } idColaborador && avance.Fecha is { } dia && horasRegistro is { } horasNuevas
+            && horasNuevas <= _jornada.MaximoHorasDia)
         {
             var horasDelDia = await HorasDelDiaAsync(idColaborador, dia);
-            if (horasDelDia + horasNuevas > 24)
+            if (horasDelDia + horasNuevas > _jornada.MaximoHorasDia)
                 ModelState.AddModelError("NuevoAvance.Horas",
-                    $"El colaborador ya tiene {horasDelDia:N2} h registradas el {dia:dd/MM/yyyy}; el día no puede superar 24 h.");
+                    MensajeTopeDiario(horasDelDia, horasNuevas, dia, "El colaborador"));
         }
 
         if (!ModelState.IsValid)
@@ -798,6 +801,16 @@ public class LaboresController : Controller
     private static string MensajeNoEditable(EstadoLabor estado) => estado == EstadoLabor.EnRevision
         ? "La labor está en revisión del administrador; no admite cambios hasta que se apruebe o se devuelva."
         : "La labor ya está finalizada y no admite cambios.";
+
+    /// <summary>Mensaje cuando un registro haría que el colaborador pase el máximo de horas por día.</summary>
+    private string MensajeTopeDiario(decimal horasDelDia, decimal horasNuevas, DateTime dia, string quien)
+    {
+        var maximo = _jornada.MaximoHorasDia;
+        var disponibles = Math.Max(0, maximo - horasDelDia);
+        return $"{quien} ya tiene {horasDelDia:0.##} h registradas el {dia:dd/MM/yyyy} en todas sus labores; " +
+               $"con {horasNuevas:0.##} h más pasaría el máximo de {maximo:0.##} h por día. " +
+               (disponibles > 0 ? $"Puedes registrar hasta {disponibles:0.##} h más ese día." : "Ese día ya no admite más horas.");
+    }
 
     private async Task<decimal> HorasDelDiaAsync(int colaboradorId, DateTime fecha) =>
         await _db.LaboresAvances

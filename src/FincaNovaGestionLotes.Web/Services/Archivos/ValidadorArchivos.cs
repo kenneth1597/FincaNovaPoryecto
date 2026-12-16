@@ -12,6 +12,8 @@ public static class ValidadorArchivos
     public static readonly string MensajeTamano =
         $"El archivo supera el tamaño máximo permitido de {TamanoMaximoMb} MB. Comprímelo antes de subirlo.";
 
+    public const string MensajeContenido = "El contenido del archivo no corresponde a un PDF, JPG o PNG válido.";
+
     // Para el atributo accept de los campos de archivo.
     public const string ExtensionesAceptadas = ".pdf,.jpg,.jpeg,.png";
 
@@ -45,7 +47,7 @@ public static class ValidadorArchivos
         var leidos = await flujo.ReadAsync(cabecera.AsMemory(0, cabecera.Length));
 
         if (!CabeceraCoincide(extension.ToLowerInvariant(), cabecera.AsSpan(0, leidos)))
-            return "El contenido del archivo no corresponde a un PDF, JPG o PNG válido.";
+            return MensajeContenido;
 
         return null;
     }

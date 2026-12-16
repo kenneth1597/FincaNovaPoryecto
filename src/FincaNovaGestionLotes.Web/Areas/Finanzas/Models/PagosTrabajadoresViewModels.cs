@@ -14,6 +14,13 @@ public class PagosTrabajadoresViewModel
     /// <summary>Recolecciones del rango sin precio por cajuela: no se pueden pagar hasta ponérselo.</summary>
     public int SinPrecio { get; set; }
 
+    /// <summary>Topes diarios por persona (appsettings: Jornada y Recoleccion).</summary>
+    public decimal MaximoHorasDia { get; set; }
+    public decimal MaximoCajuelasDia { get; set; }
+
+    /// <summary>Días de un trabajador que pasan el máximo de horas o de cajuelas.</summary>
+    public int DiasFueraDeTope => Grupos.Sum(g => g.Lineas.Where(l => l.FueraDeTope).Select(l => l.Fecha.Date).Distinct().Count());
+
     public List<(int Id, string Nombre)> Trabajadores { get; set; } = new();
     public List<PagoTrabajadorGrupo> Grupos { get; set; } = new();
     public List<PagoRegistrado> Pagos { get; set; } = new();
@@ -31,7 +38,7 @@ public class PagoTrabajadorGrupo
 
     public decimal PorPagar => Lineas.Where(l => !l.Pagado).Sum(l => l.Monto);
     /// <summary>Lo que se puede pagar ahora (aparece marcado al abrir): lo pendiente, menos las labores sin aprobar.</summary>
-    public decimal PorPagarMarcado => Lineas.Where(l => !l.Pagado && !l.SinAprobar).Sum(l => l.Monto);
+    public decimal PorPagarMarcado => Lineas.Where(l => !l.Pagado && !l.SinAprobar && !l.FueraDeTope).Sum(l => l.Monto);
     public bool HaySinAprobar => Lineas.Any(l => !l.Pagado && l.SinAprobar);
     public decimal Pagado => Lineas.Where(l => l.Pagado).Sum(l => l.Monto);
     public decimal PorPagarRecoleccion => Lineas.Where(l => !l.Pagado && l.Tipo == TipoTrabajoPago.Recoleccion).Sum(l => l.Monto);

@@ -93,7 +93,7 @@
                         <td class="fn-v2-right fn-v2-num">@Dinero(Model.TotalPagoRecoleccion)</td>
                     </tr>
                     <tr>
-                        <td><span class="fn-v2-strong">Mano de obra de labores</span><div class="fn-v2-sub">Horas trabajadas × tarifa por jornada, dentro de las fechas del período</div></td>
+                        <td><span class="fn-v2-strong">Mano de obra de labores</span><div class="fn-v2-sub">Horas trabajadas × tarifa por jornada, en las fechas y fincas o lotes del período</div></td>
                         <td class="fn-v2-right fn-v2-num">@Dinero(Model.TotalManoObra)</td>
                     </tr>
                 </tbody>
@@ -122,7 +122,60 @@
         </p>
     }
 
-    @if (Model.GastosSinPeriodo > 0)
+    @if (!Model.TerrenoId.HasValue)
+    {
+        var haySinPeriodo = Model.GastosSinPeriodo > 0 || Model.ManoObraSinPeriodo > 0;
+        <section class="fn-v2-section" aria-labelledby="titulo-cuadre">
+            <div class="fn-v2-section-head">
+                <h2 id="titulo-cuadre" class="fn-v2-section-title">¿Cómo cuadra con el Reporte financiero?</h2>
+                <a asp-controller="ReporteFinanciero" asp-action="Index" asp-route-PeriodoProductivoId="@Model.PeriodoProductivoId" class="fn-v2-link">Ver reporte financiero</a>
+            </div>
+            <p class="fn-v2-meta">
+                Los dos módulos ubican cada hora de labor en el período cuyas fechas y fincas o lotes coinciden.
+                @if (haySinPeriodo)
+                {
+                    <text>Lo que no cae en ningún período aparece en el reporte financiero como “Sin período asignado”, pero no se puede repartir entre cajuelas.</text>
+                }
+            </p>
+            <div class="fn-v2-table-wrap">
+                <table class="fn-v2-table">
+                    <tbody>
+                        <tr>
+                            <td><span class="fn-v2-strong">Costo de producción</span><div class="fn-v2-sub">Total de esta pantalla</div></td>
+                            <td class="fn-v2-right fn-v2-num">@Dinero(Model.TotalCosto)</td>
+                        </tr>
+                        @if (Model.GastosSinPeriodo > 0)
+                        {
+                            <tr>
+                                <td>
+                                    <span class="fn-v2-strong">+ Gastos sin período asignado</span>
+                                    <div class="fn-v2-sub"><a asp-controller="Gastos" asp-action="Index" class="fn-v2-link">Revisar gastos</a></div>
+                                </td>
+                                <td class="fn-v2-right fn-v2-num">@Dinero(Model.GastosSinPeriodo)</td>
+                            </tr>
+                        }
+                        @if (Model.ManoObraSinPeriodo > 0)
+                        {
+                            <tr>
+                                <td>
+                                    <span class="fn-v2-strong">+ Mano de obra sin período asignado</span>
+                                    <div class="fn-v2-sub">@Model.HorasSinPeriodo.ToString("0.##") h trabajadas en fechas o lotes que no están en ningún período</div>
+                                </td>
+                                <td class="fn-v2-right fn-v2-num">@Dinero(Model.ManoObraSinPeriodo)</td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <th scope="row">Egresos en el Reporte financiero</th>
+                            <td class="fn-v2-right fn-v2-num">@Dinero(Model.EgresosReporteFinanciero)</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </section>
+    }
+    else if (Model.GastosSinPeriodo > 0)
     {
         <p class="fn-v2-note" role="note">
             <span><strong class="fn-v2-num">@Dinero(Model.GastosSinPeriodo)</strong> en gastos no tienen período asignado y no entran en este cálculo.</span>

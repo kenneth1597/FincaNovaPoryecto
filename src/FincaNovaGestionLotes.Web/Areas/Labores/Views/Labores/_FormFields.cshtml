@@ -171,10 +171,10 @@
                     </div>
                     <div class="col-md-6" id="bloqueHorasTrabajo">
                         <label asp-for="HorasTrabajo" class="form-label"></label>
-                        <input asp-for="HorasTrabajo" type="number" inputmode="decimal" step="0.25" min="0.25" max="24" class="form-control"
+                        <input asp-for="HorasTrabajo" type="number" inputmode="decimal" step="0.25" min="0.25" max="12" class="form-control"
                                data-msg-step="@Validaciones.CuartoDeHoraMsg"
                                data-msg-min="Registra al menos 0,25 horas."
-                               data-msg-max="Una jornada no puede pasar de 24 horas."
+                               data-msg-max="Un colaborador no puede registrar más de 12 horas en un día."
                                data-msg-number="Escribe las horas con números." />
                         <span asp-validation-for="HorasTrabajo" class="text-danger"></span>
                     </div>

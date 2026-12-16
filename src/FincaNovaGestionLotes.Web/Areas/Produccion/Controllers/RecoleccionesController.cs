@@ -9,6 +9,7 @@ using FincaNovaGestionLotes.Web.Services.Produccion;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace FincaNovaGestionLotes.Web.Areas.Produccion.Controllers;
 
@@ -20,12 +21,15 @@ public class RecoleccionesController : Controller
     private readonly AppDbContext _context;
     private readonly IAuditService _audit;
     private readonly ControlProduccionService _control;
+    private readonly ParametrosRecoleccion _parametros;
 
-    public RecoleccionesController(AppDbContext context, IAuditService audit, ControlProduccionService control)
+    public RecoleccionesController(AppDbContext context, IAuditService audit, ControlProduccionService control,
+        IOptions<ParametrosRecoleccion> parametros)
     {
         _context = context;
         _audit = audit;
         _control = control;
+        _parametros = parametros.Value;
     }
 
     // Datos de la recolección para el antes/después de la bitácora.
@@ -251,6 +255,24 @@ public class RecoleccionesController : Controller
             if ((cambioPeriodo || cambioLote) && form.TerrenoId is { } terrenoId
                 && await _control.ProblemaLoteAsync(terrenoId, periodo) is { } problema)
                 ModelState.AddModelError(nameof(form.TerrenoId), problema);
+        }
+
+        // Tope diario por colaborador: evita cantidades imposibles (ej. 500 cajuelas de una persona en un día).
+        if (form.ColaboradorId is { } idColaborador && form.Fecha is { } dia && form.Cajuelas is { } nuevas
+            && !ConErrores(nameof(form.Cajuelas)))
+        {
+            var delDia = await _context.Recolecciones.AsNoTracking()
+                .Where(r => r.Id != form.Id && r.ColaboradorId == idColaborador && r.Fecha == dia.Date)
+                .SumAsync(r => (decimal?)r.Cajuelas) ?? 0;
+            var maximo = _parametros.MaximoCajuelasDia;
+            if (delDia + nuevas > maximo)
+            {
+                var disponibles = Math.Max(0, maximo - delDia);
+                ModelState.AddModelError(nameof(form.Cajuelas),
+                    (delDia > 0 ? $"Este colaborador ya entregó {delDia:0.##} cajuelas el {dia:dd/MM/yyyy}. " : "") +
+                    $"Una persona no puede pasar de {maximo:0.##} cajuelas en un día; revisa la cantidad. " +
+                    (disponibles > 0 ? $"Puedes registrar hasta {disponibles:0.##} más ese día." : "Ese día ya no admite más cajuelas."));
+            }
         }
 
         if (ModelState.IsValid && form.Hora is { } h)

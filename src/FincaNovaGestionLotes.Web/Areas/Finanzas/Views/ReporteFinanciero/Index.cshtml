@@ -265,6 +265,16 @@
                 <a asp-area="Produccion" asp-controller="Recolecciones" asp-action="Index">Asignar precio</a></span>
             </p>
         }
+        @if (Model.GastosSinPeriodo + Model.ManoObraSinPeriodo > 0)
+        {
+            var partes = new List<string>();
+            if (Model.ManoObraSinPeriodo > 0) partes.Add($"{Dinero(Model.ManoObraSinPeriodo)} de mano de obra ({Model.HorasSinPeriodo:0.##} h)");
+            if (Model.GastosSinPeriodo > 0) partes.Add($"{Dinero(Model.GastosSinPeriodo)} de gastos");
+            <p class="fn-v2-note" role="note">
+                <span><strong class="fn-v2-num">@Dinero(Model.GastosSinPeriodo + Model.ManoObraSinPeriodo)</strong> en egresos no caen en ningún período (@string.Join(" y ", partes)): la fecha o la finca o lote no coinciden con ningún período productivo. Se suman aquí, pero no en Costo de producción, porque no se pueden repartir entre cajuelas.</span>
+                <a asp-controller="CostoCajuela" asp-action="Index" class="fn-v2-link">Ver cómo cuadra</a>
+            </p>
+        }
         @if (Model.GastosPlanilla > 0)
         {
             <p class="fn-v2-note" role="note">

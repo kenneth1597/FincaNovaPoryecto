@@ -90,6 +90,10 @@ public class ReporteFinancieroController : Controller
             .Where(r => periodoId == null || r.PeriodoProductivoId == periodoId)
             .SumAsync(r => (decimal?)r.Cajuelas, ct) ?? 0;
         filtro.RecoleccionesSinPrecio = await _movimientos.RecoleccionesSinPrecioAsync(null, null, periodoId, ct);
+        // Lo que no cae en ningún período: aparece aquí pero no en Costo de producción.
+        filtro.GastosSinPeriodo = gastos.Where(m => m.PeriodoId == null).Sum(m => m.Monto);
+        filtro.ManoObraSinPeriodo = labores.Where(m => m.PeriodoId == null).Sum(m => m.Monto);
+        filtro.HorasSinPeriodo = labores.Where(m => m.PeriodoId == null).Sum(m => m.Cantidad ?? 0);
         filtro.GastosPlanilla = gastos
             .Where(m => MovimientosFinancierosService.CategoriasDePlanilla.Contains(m.Concepto, StringComparer.OrdinalIgnoreCase))
             .Sum(m => m.Monto);

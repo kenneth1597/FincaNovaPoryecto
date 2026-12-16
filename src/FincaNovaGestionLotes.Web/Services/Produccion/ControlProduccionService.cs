@@ -1,8 +1,10 @@
 using System.Data;
 using FincaNovaGestionLotes.Web.Data;
 using FincaNovaGestionLotes.Web.Domain;
+using FincaNovaGestionLotes.Web.Domain.Produccion;
 using FincaNovaGestionLotes.Web.Services.Ventas;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace FincaNovaGestionLotes.Web.Services.Produccion;
 
@@ -23,11 +25,14 @@ public class ControlProduccionService
 {
     private readonly AppDbContext _db;
     private readonly DisponibilidadCafeService _disponibilidad;
+    private readonly ParametrosRecoleccion _recoleccion;
 
-    public ControlProduccionService(AppDbContext db, DisponibilidadCafeService disponibilidad)
+    public ControlProduccionService(AppDbContext db, DisponibilidadCafeService disponibilidad,
+        IOptions<ParametrosRecoleccion> recoleccion)
     {
         _db = db;
         _disponibilidad = disponibilidad;
+        _recoleccion = recoleccion.Value;
     }
 
     /// <summary>Períodos que admiten registros (abiertos y ya empezados), más el que ya tenía el registro.</summary>
@@ -79,8 +84,28 @@ public class ControlProduccionService
         await using var transaccion = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         await _db.Database.EsperarTurnoAsync(TurnoExclusivo.Cafe, ct);
 
+        // Recolecciones que se están guardando: su día se vuelve a revisar ya dentro del turno,
+        // así varios envíos al mismo tiempo no pueden pasar entre todos el máximo de cajuelas por persona.
+        var dias = _db.ChangeTracker.Entries<Recoleccion>()
+            .Where(e => e.State is EntityState.Added or EntityState.Modified)
+            .Select(e => (e.Entity.ColaboradorId, Fecha: e.Entity.Fecha.Date))
+            .Distinct()
+            .ToList();
+
         var antes = await CuentasAsync(claves, ct);
         await _db.SaveChangesAsync(ct);
+
+        foreach (var (colaboradorId, fecha) in dias)
+        {
+            var delDia = await _db.Recolecciones
+                .Where(r => r.ColaboradorId == colaboradorId && r.Fecha == fecha)
+                .SumAsync(r => (decimal?)r.Cajuelas, ct) ?? 0;
+            if (delDia <= _recoleccion.MaximoCajuelasDia) continue;
+            await transaccion.RollbackAsync(ct);
+            return $"Con este registro el colaborador sumaría {delDia:0.##} cajuelas el {fecha:dd/MM/yyyy}; " +
+                   $"una persona no puede pasar de {_recoleccion.MaximoCajuelasDia:0.##} cajuelas en un día. Revisa la cantidad.";
+        }
+
         var despues = await CuentasAsync(claves, ct);
 
         for (var i = 0; i < despues.Count; i++)

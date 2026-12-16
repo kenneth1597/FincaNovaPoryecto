@@ -5,6 +5,9 @@ using FincaNovaGestionLotes.Web.Services.Pagos;
 using FincaNovaGestionLotes.Web.ViewSupport;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using FincaNovaGestionLotes.Web.Services.Labores;
+using FincaNovaGestionLotes.Web.Services.Produccion;
 
 namespace FincaNovaGestionLotes.Web.Areas.Finanzas.Controllers;
 
@@ -18,11 +21,16 @@ public class PagosTrabajadoresController : Controller
 {
     private readonly AppDbContext _db;
     private readonly PagosTrabajadoresService _pagos;
+    private readonly ParametrosJornada _jornada;
+    private readonly ParametrosRecoleccion _recoleccion;
 
-    public PagosTrabajadoresController(AppDbContext db, PagosTrabajadoresService pagos)
+    public PagosTrabajadoresController(AppDbContext db, PagosTrabajadoresService pagos,
+        IOptions<ParametrosJornada> jornada, IOptions<ParametrosRecoleccion> recoleccion)
     {
         _db = db;
         _pagos = pagos;
+        _jornada = jornada.Value;
+        _recoleccion = recoleccion.Value;
     }
 
     private string UsuarioActual => HttpContext.Session.GetString("UsuarioNombre") ?? "Administrador";
@@ -42,12 +50,21 @@ public class PagosTrabajadoresController : Controller
             Desde = desde?.Date,
             Hasta = rangoInvertido ? desde?.Date : (hasta ?? DateTime.Today).Date,
             ColaboradorId = colaboradorId,
-            Mostrar = mostrar is "pagados" or "todos" ? mostrar : "pendientes"
+            Mostrar = mostrar is "pagados" or "todos" ? mostrar : "pendientes",
+            MaximoHorasDia = _jornada.MaximoHorasDia,
+            MaximoCajuelasDia = _recoleccion.MaximoCajuelasDia
         };
 
         if (!rangoInvertido && vm.Hasta.HasValue)
         {
             var lineas = await _pagos.LineasAsync(vm.Desde, vm.Hasta, colaboradorId);
+
+            // Días imposibles (ej. 24 h o 500 cajuelas de una persona): quedan sin marcar para revisarlos.
+            foreach (var dia in lineas.GroupBy(l => new { l.ColaboradorId, l.Fecha.Date }))
+            {
+                if (dia.Sum(l => l.Horas) > vm.MaximoHorasDia || dia.Sum(l => l.Cajuelas) > vm.MaximoCajuelasDia)
+                    foreach (var l in dia) l.FueraDeTope = true;
+            }
             lineas = vm.Mostrar switch
             {
                 "pendientes" => lineas.Where(l => !l.Pagado).ToList(),

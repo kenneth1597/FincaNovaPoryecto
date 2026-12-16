@@ -36,6 +36,16 @@ public class CostoCajuelaViewModel
     /// <summary>Gastos que no tienen período y por eso no entran en el cálculo.</summary>
     public decimal GastosSinPeriodo { get; set; }
 
+    /// <summary>Mano de obra de labores fuera de todo período (fecha o terreno no coinciden con ninguno).</summary>
+    public decimal ManoObraSinPeriodo { get; set; }
+    public decimal HorasSinPeriodo { get; set; }
+
+    /// <summary>
+    /// Lo que debe dar "Egresos" en el Reporte financiero con el mismo período:
+    /// el costo de producción más lo que no tiene período (solo con "Todos los períodos").
+    /// </summary>
+    public decimal EgresosReporteFinanciero => TotalCosto + GastosSinPeriodo + ManoObraSinPeriodo;
+
     /// <summary>Gastos generales (sin finca ni lote) que quedan fuera al filtrar por terreno.</summary>
     public decimal GastosGeneralesExcluidos { get; set; }
 

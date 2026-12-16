@@ -188,12 +188,12 @@ public class MovimientosFinancierosService
             })
             .ToListAsync(ct);
 
-        // Las labores no guardan período: se ubican en el período cuyas fechas y fincas o lotes coinciden.
-        var periodos = await PeriodosConTerrenosAsync(ct);
+        // Las labores no guardan período: se ubican con la misma regla que usa Costo de producción.
+        var periodos = await PeriodosDeLabores.CargarAsync(_db, ct);
         var labores = avances
             .Select(a =>
             {
-                var p = periodos.FirstOrDefault(p => p.Contiene(a.Fecha, a.TerrenoId));
+                var p = periodos.PeriodoDe(a.Fecha, a.TerrenoId);
                 return new MovimientoFinanciero
                 {
                     Fecha = a.Fecha,
@@ -263,36 +263,5 @@ public class MovimientosFinancierosService
         if (m.Origen == OrigenMovimiento.Labor)
             return $"{c:0.##} h × ₡{p:N2} por jornada de {m.HorasPorJornada:0.##} h";
         return $"{c:0.##} {Unidades(c, m.Unidad)} × ₡{p:N2}";
-    }
-
-    private sealed record PeriodoFechas(int Id, string Nombre, DateTime Inicio, DateTime Fin, HashSet<int> Terrenos)
-    {
-        public bool Contiene(DateTime fecha, int terrenoId) =>
-            fecha.Date >= Inicio && fecha.Date <= Fin && (Terrenos.Count == 0 || Terrenos.Contains(terrenoId));
-    }
-
-    private async Task<List<PeriodoFechas>> PeriodosConTerrenosAsync(CancellationToken ct)
-    {
-        var hoy = DateTime.Today;
-        var lotesPorFinca = (await _db.Terrenos.AsNoTracking()
-                .Where(t => t.FincaPadreId != null)
-                .Select(t => new { t.Id, Padre = t.FincaPadreId!.Value })
-                .ToListAsync(ct))
-            .ToLookup(t => t.Padre, t => t.Id);
-        var asignados = (await _db.PeriodosTerrenos.AsNoTracking()
-                .Select(pt => new { pt.PeriodoProductivoId, pt.TerrenoId })
-                .ToListAsync(ct))
-            .ToLookup(x => x.PeriodoProductivoId, x => x.TerrenoId);
-
-        return (await _db.PeriodosProductivos.AsNoTracking()
-                .OrderByDescending(p => p.FechaInicio)
-                .Select(p => new { p.Id, p.Nombre, p.FechaInicio, p.FechaFin, p.Cerrado })
-                .ToListAsync(ct))
-            .Select(p => new PeriodoFechas(
-                p.Id, p.Nombre, p.FechaInicio.Date,
-                // Un período abierto sigue sumando hasta hoy; uno cerrado llega hasta su fecha final.
-                p.Cerrado ? (p.FechaFin ?? hoy).Date : (p.FechaFin is { } f && f.Date > hoy ? f.Date : hoy),
-                asignados[p.Id].SelectMany(t => lotesPorFinca[t].Append(t)).ToHashSet()))
-            .ToList();
     }
 }

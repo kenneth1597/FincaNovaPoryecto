@@ -31,6 +31,11 @@ public class ReporteFinancieroViewModel
     public int RecoleccionesSinPrecio { get; set; }
     public decimal GastosPlanilla { get; set; }
 
+    /// <summary>Egresos sin período (solo con "Todos los períodos"); Costo de producción no los incluye.</summary>
+    public decimal GastosSinPeriodo { get; set; }
+    public decimal ManoObraSinPeriodo { get; set; }
+    public decimal HorasSinPeriodo { get; set; }
+
     public IReadOnlyList<ResumenFinancieroViewModel> PorPeriodo { get; set; } = Array.Empty<ResumenFinancieroViewModel>();
     public IReadOnlyList<ResumenFinancieroViewModel> PorMes { get; set; } = Array.Empty<ResumenFinancieroViewModel>();
 

@@ -100,43 +100,14 @@ public class CostoProduccionService
             .Select(g => new { g.Key, Total = g.Sum(x => x.Total), Cantidad = g.Sum(x => x.Cantidad) })
             .ToDictionaryAsync(x => x.Key, ct);
 
-        // Las labores no guardan período: se toman las horas trabajadas dentro de las fechas del período.
-        // Un período abierto sigue sumando hasta hoy aunque su fecha final ya haya pasado;
-        // uno cerrado llega hasta su fecha final.
-        var hoy = DateTime.Today;
-        DateTime FinDe(DateTime? fechaFin, bool cerrado) => cerrado
-            ? (fechaFin ?? hoy).Date
-            : (fechaFin is { } f && f.Date > hoy ? f.Date : hoy);
-        var desde = periodos.Min(p => p.FechaInicio.Date);
-        var hasta = periodos.Max(p => FinDe(p.FechaFin, p.Cerrado));
-        var avances = await _db.LaboresAvances.AsNoTracking()
-            .Where(a => a.Fecha >= desde && a.Fecha <= hasta
-                     && (terrenos == null || terrenos.Contains(a.Labor.TerrenoId)))
-            .Select(a => new { a.Fecha, a.Costo, a.Labor.TerrenoId })
-            .ToListAsync(ct);
-
-        // La mano de obra solo cuenta en los terrenos asignados al período (una finca incluye sus lotes).
-        var lotesPorFinca = (await _db.Terrenos.AsNoTracking()
-                .Where(t => t.FincaPadreId != null)
-                .Select(t => new { t.Id, Padre = t.FincaPadreId!.Value })
-                .ToListAsync(ct))
-            .ToLookup(t => t.Padre, t => t.Id);
-        var terrenosPorPeriodo = (await _db.PeriodosTerrenos.AsNoTracking()
-                .Where(pt => ids.Contains(pt.PeriodoProductivoId))
-                .Select(pt => new { pt.PeriodoProductivoId, pt.TerrenoId })
-                .ToListAsync(ct))
-            .GroupBy(x => x.PeriodoProductivoId)
-            .ToDictionary(g => g.Key,
-                g => g.SelectMany(x => lotesPorFinca[x.TerrenoId].Append(x.TerrenoId)).ToHashSet());
+        // Mano de obra: misma regla que el Reporte financiero (PeriodosDeLabores), así los dos coinciden.
+        var manoObraPorPeriodo = (await ManoObraAsignadaAsync(terrenos, ct))
+            .Where(x => x.PeriodoId != null && ids.Contains(x.PeriodoId.Value))
+            .GroupBy(x => x.PeriodoId!.Value)
+            .ToDictionary(g => g.Key, g => g.Sum(x => x.Costo));
 
         return periodos.Select(p =>
         {
-            var fin = FinDe(p.FechaFin, p.Cerrado);
-            var delPeriodo = terrenosPorPeriodo.GetValueOrDefault(p.Id);
-            var manoObra = avances
-                .Where(a => a.Fecha.Date >= p.FechaInicio.Date && a.Fecha.Date <= fin
-                         && (delPeriodo == null || delPeriodo.Contains(a.TerrenoId)))
-                .Sum(a => a.Costo);
             var r = recolecciones.GetValueOrDefault(p.Id);
             var v = ventas.GetValueOrDefault(p.Id);
             return new CostoProduccionFila
@@ -149,11 +120,36 @@ public class CostoProduccionService
                 Terrenos = asignados.GetValueOrDefault(p.Id) ?? "",
                 Gastos = gastos.GetValueOrDefault(p.Id),
                 PagoRecoleccion = r?.Pago ?? 0,
-                ManoObraLabores = manoObra,
+                ManoObraLabores = manoObraPorPeriodo.GetValueOrDefault(p.Id),
                 Cajuelas = r?.Cajuelas ?? 0,
                 RecoleccionesSinPrecio = r?.SinPrecio ?? 0,
                 PrecioVentaCajuela = v is { Cantidad: > 0 } ? Math.Round(v.Total / v.Cantidad, 2) : null
             };
         }).ToList();
+    }
+
+    /// <summary>
+    /// Mano de obra de labores que no cae en ningún período (fecha fuera de todos o terreno no asignado).
+    /// El Reporte financiero la muestra como "Sin período asignado"; aquí no entra en el costo por cajuela.
+    /// </summary>
+    public async Task<(decimal Monto, decimal Horas)> ManoObraSinPeriodoAsync(int? terrenoId, CancellationToken ct = default)
+    {
+        var terrenos = await TerrenosDelFiltroAsync(terrenoId, ct);
+        var sinPeriodo = (await ManoObraAsignadaAsync(terrenos, ct)).Where(x => x.PeriodoId == null).ToList();
+        return (sinPeriodo.Sum(x => x.Costo), sinPeriodo.Sum(x => x.Horas));
+    }
+
+    /// <summary>Cada avance de labor con costo, con el período que le toca según <see cref="PeriodosDeLabores"/>.</summary>
+    private async Task<List<(int? PeriodoId, decimal Costo, decimal Horas)>> ManoObraAsignadaAsync(
+        List<int>? terrenos, CancellationToken ct)
+    {
+        var avances = await _db.LaboresAvances.AsNoTracking()
+            .Where(a => a.Costo > 0 && (terrenos == null || terrenos.Contains(a.Labor.TerrenoId)))
+            .Select(a => new { a.Fecha, a.Costo, a.Horas, a.Labor.TerrenoId })
+            .ToListAsync(ct);
+        var periodos = await PeriodosDeLabores.CargarAsync(_db, ct);
+        return avances
+            .Select(a => (periodos.PeriodoDe(a.Fecha, a.TerrenoId)?.Id, a.Costo, a.Horas))
+            .ToList();
     }
 }

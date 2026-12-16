@@ -61,6 +61,9 @@ public class CostoCajuelaController : Controller
                 .Where(g => g.PeriodoProductivoId == null
                          && (filtro.TerrenoId == null || g.TerrenoId == filtro.TerrenoId))
                 .SumAsync(g => (decimal?)g.Monto, ct) ?? 0;
+
+            // Misma regla que el Reporte financiero: lo que no cae en ningún período se muestra aparte.
+            (filtro.ManoObraSinPeriodo, filtro.HorasSinPeriodo) = await _costos.ManoObraSinPeriodoAsync(filtro.TerrenoId, ct);
         }
 
         var (pagina, paginacion) = filas.Paginar(filtro.Pagina);

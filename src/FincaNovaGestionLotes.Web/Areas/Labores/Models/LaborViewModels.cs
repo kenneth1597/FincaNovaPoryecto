@@ -107,7 +107,7 @@ public class LaborFormViewModel
     [Display(Name = "¿Cómo se registra el trabajo?")]
     public ModoRegistroAvance ModoTrabajo { get; set; } = ModoRegistroAvance.JornadaCompleta;
 
-    [Range(0.25, 24, ErrorMessage = "Las horas deben ser mayores a cero y como máximo 24.")]
+    [Range(0.25, 12, ErrorMessage = "Las horas deben ser mayores a cero y como máximo 12 por día.")]
     [Display(Name = "Horas trabajadas")]
     public decimal? HorasTrabajo { get; set; }
 
@@ -141,7 +141,7 @@ public class AvanceFormViewModel
     [Display(Name = "¿Cómo se registra el trabajo?")]
     public ModoRegistroAvance Modo { get; set; } = ModoRegistroAvance.JornadaCompleta;
 
-    [Range(0.25, 24, ErrorMessage = "Las horas deben ser mayores a cero y como máximo 24.")]
+    [Range(0.25, 12, ErrorMessage = "Las horas deben ser mayores a cero y como máximo 12 por día.")]
     [Display(Name = "Horas trabajadas")]
     public decimal? Horas { get; set; }
 

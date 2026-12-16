@@ -7828,3 +7828,313 @@ html {
     height: auto;
     min-height: 92px;
 }
+
+/* =========================================================
+   HU-64: TABLAS COMO TARJETAS EN EL CELULAR
+   Cada fila es una tarjeta; la primera celda (o la marcada con
+   fn-v2-card-head) es el título y las demás llevan el nombre de
+   su columna (data-label, lo pone site.js). Sin desplazamiento lateral.
+   ========================================================= */
+@media (max-width: 720px) {
+    .fn-v2-table-wrap:has(> .fn-v2-table-cards) {
+        overflow: visible;
+        background: transparent;
+        border: 0;
+        border-radius: 0;
+    }
+
+    .fn-v2-table-cards,
+    .fn-v2-table-cards tbody,
+    .fn-v2-table-cards tfoot,
+    .fn-v2-table-cards tr {
+        display: block;
+        width: 100%;
+        min-width: 0 !important;
+    }
+
+    .fn-v2-table-cards thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+    }
+
+    .fn-v2-table-cards tr {
+        display: flex;
+        flex-direction: column;
+        margin-bottom: 10px;
+        padding: 4px 14px;
+        background: var(--v2-surface);
+        border: 1px solid var(--v2-line);
+        border-radius: var(--v2-radius);
+    }
+
+    .fn-v2-table-cards tbody td,
+    .fn-v2-table-cards tfoot > tr > * {
+        display: grid;
+        grid-template-columns: minmax(0, 44%) minmax(0, 1fr);
+        column-gap: 12px;
+        justify-items: end;
+        align-items: baseline;
+        height: auto;
+        line-height: 1.35;
+        padding: 6px 0 !important;
+        border: 0 !important;
+        border-bottom: 1px solid var(--v2-line-soft) !important;
+        text-align: right !important;
+        white-space: normal !important;
+    }
+
+    .fn-v2-table-cards tr > *:last-child { border-bottom: 0 !important; }
+    .fn-v2-table-cards td.fn-v2-card-head { order: -1; }
+
+    .fn-v2-table-cards td[data-label]::before {
+        content: attr(data-label);
+        grid-column: 1;
+        grid-row: 1 / span 20;
+        justify-self: start;
+        color: var(--v2-muted);
+        font-size: 14px;
+        font-weight: 500;
+        text-align: left;
+        white-space: normal;
+    }
+
+    .fn-v2-table-cards td > * { grid-column: 2; }
+    .fn-v2-table-cards .fn-v2-sub { white-space: normal !important; }
+    .fn-v2-table-cards .fn-v2-status { white-space: normal; max-width: 100%; text-align: left; }
+
+    /* Título de la tarjeta */
+    .fn-v2-table-cards tbody td.fn-v2-card-head,
+    .fn-v2-table-cards tbody tr:not(:has(.fn-v2-card-head)) > td:first-child:not(.fn-pago-check),
+    .fn-v2-table-cards tfoot > tr > th {
+        display: block;
+        justify-items: stretch;
+        padding: 10px 0 !important;
+        text-align: left !important;
+        font-size: 16px;
+    }
+
+    .fn-v2-table-cards tbody td.fn-v2-card-head::before,
+    .fn-v2-table-cards tbody tr:not(:has(.fn-v2-card-head)) > td:first-child:not(.fn-pago-check)::before {
+        display: none;
+    }
+
+    /* Filas de totales: un solo bloque con el título y su monto */
+    .fn-v2-table-cards tr.fn-v2-card-resumen { background: var(--v2-line-soft); }
+    .fn-v2-table-cards .fn-v2-card-vacia { display: none !important; }
+
+    /* Pagos: la casilla ocupa su propia línea con su etiqueta */
+    .fn-v2-table-cards td.fn-pago-check { width: auto; align-items: center; }
+}
+
+/* =========================================================
+   TEMA VERDE · CONJUNTO (dic-2026)
+   Todo lo que va sobre el fondo verde usa la misma familia de
+   verdes: barra de páginas con divisiones, botones secundarios
+   blancos, encabezados de tabla e iniciales en verde suave.
+   El café oscuro queda solo para la acción principal.
+   ========================================================= */
+:root {
+    --fn-verde-suave: #E3EBD6;
+    --fn-verde-linea: #CBD7BA;
+    --fn-verde-activo: #DCE7CB;
+    --fn-verde-texto: #34491F;
+    --fn-verde-acento: #4F6B30;
+}
+
+/* ---------- Barra de páginas del módulo ---------- */
+.fn-modbar {
+    gap: 0;
+    height: 60px;
+    padding: 0 24px 0 0;
+    background: #FFFFFF;
+    border-bottom: 1px solid var(--fn-verde-linea);
+    box-shadow: 0 1px 0 rgba(52, 73, 31, .04), 0 6px 16px -12px rgba(52, 73, 31, .35);
+}
+
+.fn-modbar-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    align-self: stretch;
+    padding: 0 22px 0 28px;
+    background: var(--fn-verde-suave);
+    border-right: 1px solid var(--fn-verde-linea);
+    color: var(--fn-verde-texto);
+    font-size: 16px;
+    font-weight: 700;
+}
+
+    .fn-modbar-title::before {
+        content: "";
+        width: 4px;
+        height: 22px;
+        border-radius: 2px;
+        background: var(--fn-verde-acento);
+    }
+
+.fn-tabs {
+    gap: 0;
+}
+
+.fn-tab {
+    padding: 0 14px;
+    border-bottom: 3px solid transparent;
+    margin-bottom: 0;
+    color: #3E3126;
+    font-size: 15px;
+    font-weight: 500;
+}
+
+    .fn-tab + .fn-tab::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 50%;
+        width: 1px;
+        height: 24px;
+        transform: translateY(-50%);
+        background: var(--fn-verde-linea);
+    }
+
+    .fn-tab:hover {
+        background: #F5F8EF;
+        color: #1F150D;
+        border-bottom-color: var(--fn-verde-linea);
+    }
+
+    .fn-tab.active {
+        background: var(--fn-verde-activo);
+        color: var(--fn-verde-texto);
+        font-weight: 700;
+        border-bottom-color: var(--fn-verde-acento);
+    }
+
+        .fn-tab.active::before,
+        .fn-tab.active + .fn-tab::before {
+            display: none;
+        }
+
+/* ---------- Botones secundarios: blancos sobre el verde ---------- */
+.fn-v2-btn-secondary,
+.fn-btn-outline,
+a.fn-v2-row-action[href*="/Editar"],
+a.fn-v2-row-action[href*="/Edit/"] {
+    background: #FFFFFF;
+    border: 1px solid #A9B996;
+    color: #2E211A;
+    box-shadow: 0 1px 2px rgba(52, 73, 31, .08);
+}
+
+    .fn-v2-btn-secondary:hover,
+    .fn-btn-outline:hover,
+    a.fn-v2-row-action[href*="/Editar"]:hover,
+    a.fn-v2-row-action[href*="/Edit/"]:hover {
+        background: var(--fn-verde-suave);
+        border-color: #8FA27A;
+        color: #1F150D;
+    }
+
+/* ---------- Encabezado de cada pantalla ---------- */
+.fn-v2-header {
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--fn-verde-linea);
+    margin-bottom: 24px;
+}
+
+/* ---------- Tablas y tarjetas: bordes verdes, encabezado marcado ---------- */
+.fn-v2-table-wrap,
+.fn-v2-kpis,
+.fn-v2-card {
+    border-color: var(--fn-verde-linea) !important;
+    box-shadow: 0 1px 2px rgba(52, 73, 31, .06);
+}
+
+.fn-v2-table thead th {
+    background: var(--fn-verde-suave) !important;
+    color: var(--fn-verde-texto) !important;
+    border-bottom: 1px solid var(--fn-verde-linea) !important;
+}
+
+/* Iniciales de los colaboradores en verde, no en beige */
+.fn-v2-avatar,
+.fn-avatar {
+    background: var(--fn-verde-activo) !important;
+    color: var(--fn-verde-texto) !important;
+}
+
+/* ---------- Estados (Activo, Inactivo, Pagado, Por pagar…) más vivos ----------
+   Colores sólidos con un halo suave para que se vean de lejos.
+   Todos con contraste AA entre el texto y el fondo de la etiqueta. */
+.fn-v2-status {
+    font-weight: 700;
+}
+
+.fn-v2-status.fn-v2-status-good {
+    background: #188038;
+    border-color: #188038;
+    color: #FFFFFF;
+    box-shadow: 0 0 0 3px rgba(24, 128, 56, .16);
+}
+
+.fn-v2-status.fn-v2-status-bad {
+    background: #D32F2F;
+    border-color: #D32F2F;
+    color: #FFFFFF;
+    box-shadow: 0 0 0 3px rgba(211, 47, 47, .16);
+}
+
+.fn-v2-status.fn-v2-status-warn {
+    background: #FFB020;
+    border-color: #E09600;
+    color: #2B1A00;
+    box-shadow: 0 0 0 3px rgba(255, 176, 32, .22);
+}
+
+.fn-v2-status.fn-v2-status-info {
+    background: #1565C0;
+    border-color: #1565C0;
+    color: #FFFFFF;
+    box-shadow: 0 0 0 3px rgba(21, 101, 192, .16);
+}
+
+/* Neutro (Inactivo, Sin terminar, Cerró sesión…): gris sólido, ya no se pierde en el fondo */
+.fn-v2-status:not(.fn-v2-status-good):not(.fn-v2-status-bad):not(.fn-v2-status-warn):not(.fn-v2-status-info) {
+    background: #5F6670;
+    border-color: #5F6670;
+    color: #FFFFFF;
+    box-shadow: 0 0 0 3px rgba(95, 102, 112, .16);
+}
+
+/* Puntos de los filtros (Activos, En proceso…): mismos colores que las etiquetas */
+.fn-v2-chip-dot {
+    width: 10px;
+    height: 10px;
+    background: #5F6670;
+}
+
+.fn-v2-chip-dot.fn-v2-status-good { background: #188038; }
+.fn-v2-chip-dot.fn-v2-status-bad { background: #D32F2F; }
+.fn-v2-chip-dot.fn-v2-status-warn { background: #FFB020; }
+.fn-v2-chip-dot.fn-v2-status-info { background: #1565C0; }
+
+/* Etiquetas pequeñas junto a un nombre («Inactivo», avisos) */
+.fn-v2-tag {
+    background: #DCE7CB;
+    color: #34491F;
+    font-weight: 600;
+}
+
+.fn-v2-tag.is-warn {
+    background: #FFB020;
+    color: #2B1A00;
+}
+
+/* En el celular el nombre del módulo ya está en el menú: solo pestañas */
+@media (max-width: 991px) {
+    .fn-modbar { padding: 0; height: 52px; }
+    .fn-modbar-title { display: none; }
+}

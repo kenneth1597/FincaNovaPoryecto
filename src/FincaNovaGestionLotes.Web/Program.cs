@@ -102,6 +102,7 @@ builder.Services.AddScoped<FincaNovaGestionLotes.Web.Services.Ventas.Disponibili
 builder.Services.AddScoped<FincaNovaGestionLotes.Web.Services.Produccion.ControlProduccionService>();
 
 builder.Services.Configure<ParametrosJornada>(builder.Configuration.GetSection("Jornada"));
+builder.Services.Configure<FincaNovaGestionLotes.Web.Services.Produccion.ParametrosRecoleccion>(builder.Configuration.GetSection("Recoleccion"));
 
 var app = builder.Build();
 
