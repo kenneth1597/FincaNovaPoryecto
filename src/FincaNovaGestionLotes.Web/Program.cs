@@ -64,6 +64,23 @@ app.UseStaticFiles();
 
 app.UseRouting();
 
+// Quien entró con contraseña temporal solo puede cambiarla o cerrar sesión.
+app.Use(async (ctx, next) =>
+{
+    if (ctx.Session.GetString("DebeCambiarPassword") == "1")
+    {
+        var path = ctx.Request.Path;
+        var permitido = path.StartsWithSegments("/Account/CambiarPasswordInicial")
+                     || path.StartsWithSegments("/Account/Logout");
+        if (!permitido)
+        {
+            ctx.Response.Redirect("/Account/CambiarPasswordInicial");
+            return;
+        }
+    }
+    await next();
+});
+
 app.MapControllerRoute(
     name: "areas",
     pattern: "{area:exists}/{controller=Home}/{action=Index}/{id?}");

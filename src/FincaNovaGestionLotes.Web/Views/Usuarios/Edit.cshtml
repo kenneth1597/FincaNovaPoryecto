@@ -49,12 +49,20 @@
                     <span asp-validation-for="Rol" class="text-danger"></span>
                 </div>
 
+
+                <form asp-action="RestablecerPassword" asp-route-id="@Model.Id" method="post"
+                      onsubmit="return confirm('Se generará una contraseña temporal y la actual dejará de funcionar. ¿Continuar?');">
+                    <button type="submit" class="fn-v2-btn">Restablecer contraseña</button>
+                </form>
+
+
                 <div class="col-md-6">
-                    <label asp-for="NewPassword" class="form-label">Nueva contraseña</label>
-                    <input asp-for="NewPassword" type="password" class="form-control" autocomplete="new-password" aria-describedby="ayudaClave" />
-                    <div class="form-text" id="ayudaClave">Déjala en blanco para no cambiarla.</div>
+                    <label asp-for="NewPassword" class="form-label">Nueva contraseña (opcional)</label>
+                    <input asp-for="NewPassword" type="password" class="form-control" autocomplete="new-password" />
                     <span asp-validation-for="NewPassword" class="text-danger"></span>
+
                 </div>
+
 
                 <div class="col-12">
                     <div class="form-check form-switch fn-v2-toggle">

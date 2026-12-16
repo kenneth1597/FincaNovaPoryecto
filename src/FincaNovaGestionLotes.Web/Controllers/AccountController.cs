@@ -1,21 +1,16 @@
-﻿using BCrypt.Net;
-using FincaNovaGestionLotes.Web.Data;
-using FincaNovaGestionLotes.Web.Domain.Usuarios;
+﻿using FincaNovaGestionLotes.Web.Data;
+using FincaNovaGestionLotes.Web.Filters;
 using FincaNovaGestionLotes.Web.Models;
 using FincaNovaGestionLotes.Web.Services;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using System.Security.Claims;
-using Microsoft.AspNetCore.Authorization;
-using FincaNovaGestionLotes.Web.Filters;
 
 namespace FincaNovaGestionLotes.Web.Controllers;
 
 public class AccountController : Controller
 {
     private readonly AppDbContext _context;
-    private readonly IEmailService _emailService; 
+    private readonly IEmailService _emailService;
 
     public AccountController(AppDbContext context, IEmailService emailService)
     {
@@ -95,6 +90,12 @@ public class AccountController : Controller
         HttpContext.Session.SetInt32("UsuarioId", usuario.Id);
         HttpContext.Session.SetString("UsuarioRol", usuario.Rol);
 
+        if (usuario.DebeCambiarPassword)
+        {
+            HttpContext.Session.SetString("DebeCambiarPassword", "1");
+            return RedirectToAction(nameof(CambiarPasswordInicial));
+        }
+
         return RedirectToAction("Index", "Home");
     }
     #endregion
@@ -138,7 +139,7 @@ public class AccountController : Controller
         _context.Usuarios.Update(usuario);
         await _context.SaveChangesAsync();
 
-  
+
         // 3. Generar URL Restablecer Contraseña
         var resetLink = Url.Action("ResetPassword", "Account",
             new { token = token, email = usuario.Email },
@@ -155,8 +156,54 @@ public class AccountController : Controller
     // GET: Token de vencimiento de pasword
     [HttpGet]
     [PermitirSinSesion]
+
+
+    [HttpGet]
+    public IActionResult CambiarPasswordInicial()
+    {
+        if (HttpContext.Session.GetString("DebeCambiarPassword") != "1")
+            return RedirectToAction("Index", "Home");
+
+        return View(new CambiarPasswordInicialViewModel());
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CambiarPasswordInicial(CambiarPasswordInicialViewModel model)
+    {
+        var usuarioId = HttpContext.Session.GetInt32("UsuarioId");
+        if (usuarioId == null) return RedirectToAction("Login");
+
+        if (HttpContext.Session.GetString("DebeCambiarPassword") != "1")
+            return RedirectToAction("Index", "Home");
+
+        var usuario = await _context.Usuarios.FindAsync(usuarioId.Value);
+        if (usuario == null) return RedirectToAction("Login");
+
+        if (!ModelState.IsValid) return View(model);
+
+        if (BCrypt.Net.BCrypt.Verify(model.NewPassword, usuario.PasswordHash))
+        {
+            ModelState.AddModelError(nameof(model.NewPassword),
+                "La nueva contraseña debe ser distinta de la temporal.");
+            return View(model);
+        }
+
+        usuario.PasswordHash = BCrypt.Net.BCrypt.HashPassword(model.NewPassword);
+        usuario.DebeCambiarPassword = false;
+        usuario.ModificadoPor = usuario.Nombre;
+        await _context.SaveChangesAsync();
+
+        HttpContext.Session.Remove("DebeCambiarPassword");
+
+        TempData["SuccessMessage"] = "Contraseña actualizada. Ya puede usar el sistema.";
+        return RedirectToAction("Index", "Home");
+    }
     public async Task<IActionResult> ResetPassword(string token, string email)
     {
+
+
+
         if (string.IsNullOrEmpty(token) || string.IsNullOrEmpty(email))
         {
             TempData["ErrorMessage"] = "El enlace de recuperación no es válido.";
@@ -352,4 +399,4 @@ public class AccountController : Controller
         return View();
     }
     #endregion
-} 
+}

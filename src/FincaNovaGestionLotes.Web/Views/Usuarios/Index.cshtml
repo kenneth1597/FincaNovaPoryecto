@@ -27,6 +27,15 @@
         </a>
     </header>
 
+    @if (TempData["PasswordTemporal"] is string temporal)
+    {
+        <div class="alert alert-warning" role="alert">
+            Contraseña temporal para <strong>@TempData["PasswordTemporalUsuario"]</strong>:
+            <code>@temporal</code><br />
+            Cópiela y entréguela ahora: no se volverá a mostrar. El usuario deberá cambiarla en su primer ingreso.
+        </div>
+    }
+
     @if (TempData["SuccessMessage"] is string exito)
     {
         <p class="fn-v2-flash" role="status">@exito</p>

@@ -3,8 +3,10 @@
 namespace FincaNovaGestionLotes.Web.Domain.Usuarios;
 
 public class Usuario : AuditableEntity
+
 {
     public string Nombre { get; set; } = string.Empty;
+    public bool DebeCambiarPassword { get; set; }
     public string Email { get; set; } = string.Empty;
     public string PasswordHash { get; set; } = string.Empty;
     public string Rol { get; set; } = "Trabajador";

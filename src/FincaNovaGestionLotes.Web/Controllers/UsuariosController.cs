@@ -70,20 +70,26 @@ public class UsuariosController(AppDbContext context) : Controller
 
         var usuarioActual = HttpContext.Session.GetString("UsuarioNombre") ?? "Sistema";
 
+        // El administrador ya no escribe la contraseña: se genera una temporal aleatoria.
+        var temporal = PasswordTemporal.Generar();
+
         var nuevoUsuario = new Usuario
         {
             Nombre = model.Nombre,
             Email = model.Email.ToLower(),
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword(model.Password),
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword(temporal),
             Rol = model.Rol,
             Activo = model.Activo,
-            FechaCreacion = DateTime.Now,
+            DebeCambiarPassword = true,
             CreadoPor = usuarioActual
         };
 
         _context.Usuarios.Add(nuevoUsuario);
         await _context.SaveChangesAsync();
 
+        // Se muestra una sola vez en la pantalla de usuarios.
+        TempData["PasswordTemporal"] = temporal;
+        TempData["PasswordTemporalUsuario"] = nuevoUsuario.Nombre;
         TempData["SuccessMessage"] = $"Usuario '{nuevoUsuario.Nombre}' creado exitosamente.";
         return RedirectToAction(nameof(Index));
     }
@@ -139,14 +145,7 @@ public class UsuariosController(AppDbContext context) : Controller
         usuario.Email = model.Email.ToLower();
         usuario.Rol = model.Rol;
         usuario.Activo = model.Activo;
-
-        usuario.FechaModificacion = DateTime.Now;
         usuario.ModificadoPor = usuarioActual;
-
-        if (!string.IsNullOrWhiteSpace(model.NewPassword))
-        {
-            usuario.PasswordHash = BCrypt.Net.BCrypt.HashPassword(model.NewPassword);
-        }
 
         _context.Usuarios.Update(usuario);
         await _context.SaveChangesAsync();
@@ -218,4 +217,27 @@ public class UsuariosController(AppDbContext context) : Controller
 
         return RedirectToAction(nameof(Index));
     }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RestablecerPassword(int id)
+    {
+        if (!EsAdminODueno()) return Forbid();
+
+        var usuario = await _context.Usuarios.FindAsync(id);
+        if (usuario == null) return NotFound();
+
+        var temporal = PasswordTemporal.Generar();
+        usuario.PasswordHash = BCrypt.Net.BCrypt.HashPassword(temporal);
+        usuario.DebeCambiarPassword = true;
+        usuario.Bloqueado = false;
+        usuario.IntentosFallidos = 0;
+        usuario.ModificadoPor = HttpContext.Session.GetString("UsuarioNombre") ?? "Sistema";
+        await _context.SaveChangesAsync();
+
+        TempData["PasswordTemporal"] = temporal;
+        TempData["PasswordTemporalUsuario"] = usuario.Nombre;
+        return RedirectToAction(nameof(Index));
+    }
+
 }

@@ -38,6 +38,4 @@ public class UsuarioEditViewModel
 
     public bool Activo { get; set; }
 
-    [Display(Name = "Nueva contraseña (opcional)")]
-    public string? NewPassword { get; set; }
 }
