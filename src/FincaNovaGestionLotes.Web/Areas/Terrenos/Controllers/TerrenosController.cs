@@ -338,6 +338,7 @@ public class TerrenosController : Controller
             return RedirectToAction(nameof(Detalle), new { id });
         }
 
+        // Con la finca inactiva sus lotes también lo están: se reactiva primero la finca.
         if (estado != EstadoTerreno.Inactivo && terreno.FincaPadreId is { } fincaId &&
             await _db.Terrenos.Where(t => t.Id == fincaId && t.Estado == EstadoTerreno.Inactivo).Select(t => t.Codigo).FirstOrDefaultAsync() is { } fincaInactiva)
         {
@@ -374,6 +375,7 @@ public class TerrenosController : Controller
 
         var conArticulo = Ui.TipoTerrenoConArticulo(terreno.Tipo);
 
+        // Los lotes forman parte de la finca: se desactivan con ella para que no queden disponibles por separado.
         var lotes = await _db.Terrenos
             .Where(t => t.FincaPadreId == id && !t.Eliminado && t.Estado != EstadoTerreno.Inactivo)
             .OrderBy(t => t.Codigo)

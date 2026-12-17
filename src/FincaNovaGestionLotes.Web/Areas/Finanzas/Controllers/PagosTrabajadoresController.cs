@@ -122,7 +122,7 @@ public class PagosTrabajadoresController : Controller
         if (error is not null)
             TempData["ErrorMessage"] = error;
         else
-            TempData["SuccessMessage"] = $"Pago registrado: ₡{Math.Max(0m, pago!.MontoTotal):N2}. Esos trabajos ya aparecen como pagados.";
+            TempData["SuccessMessage"] = $"Pago registrado: ₡{pago!.MontoTotal:N2}. Esos trabajos ya aparecen como pagados.";
 
         return RedirectToAction(nameof(Index), new
         {

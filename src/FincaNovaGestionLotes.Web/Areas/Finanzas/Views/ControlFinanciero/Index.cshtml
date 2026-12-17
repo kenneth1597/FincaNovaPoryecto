@@ -155,7 +155,7 @@
             else
             {
                 <div class="fn-v2-table-wrap">
-                    <table class="fn-v2-table fn-v2-table-movimientos fn-tfoot-movil">
+                    <table class="fn-v2-table fn-v2-table-movimientos fn-v2-table-cards">
                         <thead>
                             <tr>
                                 <th scope="col">Fecha</th>
@@ -177,7 +177,7 @@
                                             @(m.EsIngreso ? "Ingreso" : "Egreso")
                                         </span>
                                     </td>
-                                    <td>
+                                    <td class="fn-v2-card-head">
                                         <span class="fn-v2-strong">@m.Concepto</span>
                                         <div class="fn-v2-sub">@OrigenTexto(m.Origen)@(m.Periodo is null ? "" : " · " + m.Periodo)</div>
                                         @if (m.Pagado is { } pagado)

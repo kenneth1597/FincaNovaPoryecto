@@ -343,6 +343,7 @@ document.querySelectorAll('[data-volver]').forEach(function (boton) {
                 if ((celda.colSpan || 1) > 1 || celda.tagName === 'TH') fila.classList.add('fn-v2-card-resumen');
                 if (!celda.hasAttribute('data-label') && nombres[columna]) celda.setAttribute('data-label', nombres[columna]);
                 if (!celda.textContent.trim() && !celda.querySelector('input, button, a, img, svg')) celda.classList.add('fn-v2-card-vacia');
+                if (nombres[columna] === 'Acciones') celda.classList.add('fn-v2-card-acciones');
                 columna += celda.colSpan || 1;
             });
         });

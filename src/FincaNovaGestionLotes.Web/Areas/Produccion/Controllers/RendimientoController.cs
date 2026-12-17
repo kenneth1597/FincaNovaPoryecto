@@ -75,8 +75,8 @@ public class RendimientoController : Controller
 
         foreach (var id in periodoId is { } uno ? new List<int> { uno } : periodos.Select(p => p.Id).ToList())
         {
-            model.CajuelasVendidasEnFruta += (await _ventas.CalcularAsync(TipoCafeVenta.Fruta, UnidadVentaCafe.Cajuela, id, DateTime.Today)).Vendido;
-            model.KgVendidosSecos += (await _ventas.CalcularAsync(TipoCafeVenta.Seco, UnidadVentaCafe.Kilogramo, id, DateTime.Today)).Vendido;
+            model.CajuelasVendidasEnFruta += (await _ventas.CalcularAsync(TipoCafeVenta.Fruta, UnidadVentaCafe.Cajuela, id)).Vendido;
+            model.KgVendidosSecos += (await _ventas.CalcularAsync(TipoCafeVenta.Seco, UnidadVentaCafe.Kilogramo, id)).Vendido;
         }
 
         return View(model);

@@ -133,7 +133,7 @@
                     else
                     {
                         <div class="fn-v2-table-wrap">
-                            <table class="fn-v2-table">
+                            <table class="fn-v2-table fn-v2-table-cards">
                                 <thead>
                                     <tr>
                                         <th scope="col">Código</th>
@@ -149,7 +149,7 @@
                                     {
                                         <tr>
                                             <td class="fn-v2-strong">@l.Codigo</td>
-                                            <td>@l.Nombre</td>
+                                            <td class="fn-v2-card-head">@l.Nombre</td>
                                             <td class="@(l.Ubicacion is null ? "fn-v2-muted" : "")">@(l.Ubicacion ?? "—")</td>
                                             <td class="fn-v2-right fn-v2-num">@l.AreaHectareas.ToString("N2")</td>
                                             <td><span class="fn-v2-status @ClaseEstado(l.Estado)">@Ui.EstadoTerrenoTexto(l.Estado)</span></td>
@@ -205,7 +205,7 @@
                     </div>
 
                     <div class="fn-v2-table-wrap">
-                        <table class="fn-v2-table">
+                        <table class="fn-v2-table fn-v2-table-cards">
                             <thead>
                                 <tr>
                                     <th scope="col">Labor</th>
@@ -267,7 +267,7 @@
                 else
                 {
                     <div class="fn-v2-table-wrap">
-                        <table class="fn-v2-table">
+                        <table class="fn-v2-table fn-v2-table-cards">
                             <thead>
                                 <tr>
                                     <th scope="col">Fecha</th>
@@ -283,7 +283,7 @@
                                 {
                                     <tr>
                                         <td class="fn-v2-num fn-v2-nowrap">@l.Fecha.ToString("dd/MM/yyyy")</td>
-                                        <td>
+                                        <td class="fn-v2-card-head">
                                             <span class="fn-v2-strong">@l.NombreLabor</span>
                                             @if (!string.IsNullOrWhiteSpace(l.Observaciones))
                                             {
@@ -329,12 +329,12 @@
                 <dl class="fn-v2-panel-meta">
                     <div>
                         <dt>Registrad@(g)</dt>
-                        <dd class="fn-v2-num">@terreno.FechaCreacion.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</dd>
+                        <dd class="fn-v2-num">@terreno.FechaCreacion.ACostaRica().ToString("dd/MM/yyyy HH:mm")</dd>
                     </div>
                     <div>
                         <dt>Último cambio de estado</dt>
                         <dd>
-                            <span class="fn-v2-num">@(terreno.FechaUltimoCambioEstado?.ToLocalTime().ToString("dd/MM/yyyy HH:mm") ?? "—")</span>
+                            <span class="fn-v2-num">@(terreno.FechaUltimoCambioEstado?.ACostaRica().ToString("dd/MM/yyyy HH:mm") ?? "—")</span>
                             @if (!string.IsNullOrEmpty(terreno.EstadoCambiadoPor))
                             {
                                 <span class="fn-v2-muted">por @terreno.EstadoCambiadoPor</span>

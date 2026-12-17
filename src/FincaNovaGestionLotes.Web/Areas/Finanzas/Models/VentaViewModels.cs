@@ -74,6 +74,7 @@ public class VentaFormViewModel
     [Display(Name = "Precio unitario (₡)")]
     public decimal? PrecioUnitario { get; set; }
 
+    [Required(ErrorMessage = "Elige el período de la cosecha a la que pertenece el café.")]
     [Display(Name = "Período productivo")]
     public int? PeriodoProductivoId { get; set; }
 

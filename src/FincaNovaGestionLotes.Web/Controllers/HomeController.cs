@@ -5,6 +5,7 @@ using FincaNovaGestionLotes.Web.Data;
 using FincaNovaGestionLotes.Web.Domain;
 using FincaNovaGestionLotes.Web.Filters;
 using FincaNovaGestionLotes.Web.Models;
+using FincaNovaGestionLotes.Web.Services.Pagos;
 using FincaNovaGestionLotes.Web.Services.Reportes;
 using FincaNovaGestionLotes.Web.ViewSupport;
 
@@ -18,9 +19,12 @@ public class HomeController : Controller
     private readonly AppDbContext _db;
     private readonly CostoProduccionService _costos;
     private readonly MovimientosFinancierosService _movimientos;
+    private readonly PagosTrabajadoresService _pagos;
 
-    public HomeController(AppDbContext db, CostoProduccionService costos, MovimientosFinancierosService movimientos)
+    public HomeController(AppDbContext db, CostoProduccionService costos, MovimientosFinancierosService movimientos,
+        PagosTrabajadoresService pagos)
     {
+        _pagos = pagos;
         _movimientos = movimientos;
         _db = db;
         _costos = costos;
@@ -92,10 +96,13 @@ public class HomeController : Controller
                 .ToDictionary(g => g.Key, g => g.Sum(r => r.Cajuelas));
             model.DiasConRecoleccion = porDia.Count;
 
-            var finCalendario = InicioDeSemana(hasta).AddDays(6);
+            // Llega hasta el final del mes que se muestra. Los días que faltan dentro de la cosecha son «por venir»;
+            // una cosecha abierta sin fecha final sigue, y una cerrada ya no tiene días por venir.
+            var finCosecha = periodo.Cerrado ? hasta.Date : periodo.FechaFin?.Date ?? DateTime.MaxValue;
+            var finCalendario = new DateTime(hasta.Year, hasta.Month, 1).AddMonths(1).AddDays(-1);
             var inicioCalendario = InicioDeSemana(periodo.FechaInicio);
             if ((finCalendario - inicioCalendario).Days / 7 + 1 > SemanasDelCalendario)
-                inicioCalendario = finCalendario.AddDays(1 - 7 * SemanasDelCalendario);
+                inicioCalendario = InicioDeSemana(finCalendario).AddDays(-7 * (SemanasDelCalendario - 1));
 
             model.Dias = Enumerable.Range(0, Math.Max(0, (finCalendario - inicioCalendario).Days + 1))
                 .Select(d => inicioCalendario.AddDays(d))
@@ -103,7 +110,8 @@ public class HomeController : Controller
                 {
                     Fecha = f,
                     Cajuelas = porDia.GetValueOrDefault(f),
-                    FueraDeRango = f < periodo.FechaInicio.Date || f > hasta.Date
+                    FueraDeRango = f < periodo.FechaInicio.Date || f > finCosecha,
+                    PorVenir = f > hoy && f >= periodo.FechaInicio.Date && f <= finCosecha
                 })
                 .ToList();
         }
@@ -121,6 +129,13 @@ public class HomeController : Controller
         model.GastosSinPeriodo = await _db.Gastos.AsNoTracking()
             .Where(g => g.PeriodoProductivoId == null)
             .SumAsync(g => (decimal?)g.Monto) ?? 0;
+
+        // Las mismas cuentas de Pagos a trabajadores: todo lo pendiente hasta hoy.
+        var manana = hoy.AddDays(1);
+        model.RecoleccionesSinPrecio = await _db.Recolecciones.CountAsync(r => r.MontoPago <= 0 && r.Fecha < manana);
+        var porPagar = (await _pagos.LineasAsync(null, hoy, null)).Where(l => !l.Pagado).ToList();
+        model.PorPagar = porPagar.Sum(l => l.Monto);
+        model.TrabajadoresPorPagar = porPagar.Select(l => l.ColaboradorId).Distinct().Count();
 
         // Datos de los accesos por módulo (solo conteos y sumas, sin cargar registros).
         model.Fincas = await _db.Terrenos.CountAsync(t => !t.Eliminado && t.Tipo == TipoTerreno.Finca);

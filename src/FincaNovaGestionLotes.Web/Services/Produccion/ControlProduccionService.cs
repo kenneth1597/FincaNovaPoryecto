@@ -161,7 +161,7 @@ public class ControlProduccionService
                          (TipoCafeVenta.Procesado, UnidadVentaCafe.Kilogramo, "procesado")
                      })
             {
-                var d = await _disponibilidad.CalcularAsync(tipo, unidad, periodoId, DateTime.Today);
+                var d = await _disponibilidad.CalcularAsync(tipo, unidad, periodoId);
                 cuentas.Add((d.Vendido - d.Producido,
                     $"No se puede: en «{d.PeriodoNombre}» ya se vendieron {d.Vendido:#,##0.##} {d.Unidad} de café {nombre} y solo quedarían {d.Producido:#,##0.##} registrados. Corrige primero la venta."));
             }

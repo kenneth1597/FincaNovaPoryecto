@@ -5,7 +5,8 @@
     ViewData["Title"] = "Inicio";
     var cr = new CultureInfo("es-CR");
     var pendientes = (Model.AlertasStock > 0 ? 1 : 0) + (Model.LaboresEnRevision > 0 ? 1 : 0)
-                     + (Model.EnfermedadesAbiertas > 0 ? 1 : 0) + (Model.GastosSinPeriodo > 0 ? 1 : 0);
+                     + (Model.EnfermedadesAbiertas > 0 ? 1 : 0) + (Model.GastosSinPeriodo > 0 ? 1 : 0)
+                     + (Model.RecoleccionesSinPrecio > 0 ? 1 : 0) + (Model.PorPagar > 0 ? 1 : 0);
 
     var semanaDeCosecha = Model.DiasDeCosecha is { } dd ? (int)Math.Ceiling(dd / 7.0) : 0;
     double? avance = null;
@@ -21,7 +22,7 @@
     var meses = new List<DateTime>();
     if (Model.Dias.Any())
     {
-        var ultimoDia = Model.Dias.Where(x => !x.FueraDeRango).Select(x => x.Fecha).DefaultIfEmpty(DateTime.Today).Max();
+        var ultimoDia = Model.Dias.Where(x => !x.FueraDeRango && !x.PorVenir).Select(x => x.Fecha).DefaultIfEmpty(DateTime.Today).Max();
         var mesActual = new DateTime(ultimoDia.Year, ultimoDia.Month, 1);
         var mesAnterior = mesActual.AddMonths(-1);
         if (Model.PeriodoInicio is { } pi && new DateTime(pi.Year, pi.Month, 1) <= mesAnterior) meses.Add(mesAnterior);
@@ -39,7 +40,7 @@
         if (t.TotalMinutes < 1) return "hace un momento";
         if (t.TotalMinutes < 60) return $"hace {(int)t.TotalMinutes} min";
         if (t.TotalHours < 24) return $"hace {(int)t.TotalHours}\u00A0h";
-        return utc.Value.ToLocalTime().ToString("d 'de' MMM", cr);
+        return utc.Value.ACostaRica().ToString("d 'de' MMM", cr);
     }
 }
 
@@ -182,7 +183,31 @@
                         </a>
                         <p class="fn-mod-figure"><strong class="fn-v2-num">@Model.InsumosActivos</strong> @(Model.InsumosActivos == 1 ? "insumo activo" : "insumos activos")</p>
                         <p class="fn-mod-note">
-                            @if (Model.AlertasStock > 0)
+                            @if (Model.RecoleccionesSinPrecio > 0)
+                    {
+                        <li>
+                            <a asp-area="Produccion" asp-controller="Recolecciones" asp-action="Index" class="fn-v2-task">
+                                <span class="fn-v2-task-mark fn-v2-mark-bad" aria-hidden="true"></span>
+                                <span class="fn-v2-task-text">
+                                    <strong>@Model.RecoleccionesSinPrecio @(Model.RecoleccionesSinPrecio == 1 ? "recolección sin precio" : "recolecciones sin precio")</strong>
+                                    <span>No se pueden pagar hasta ponerles el precio por cajuela</span>
+                                </span>
+                            </a>
+                        </li>
+                    }
+                    @if (Model.PorPagar > 0)
+                    {
+                        <li>
+                            <a asp-area="Finanzas" asp-controller="PagosTrabajadores" asp-action="Index" class="fn-v2-task">
+                                <span class="fn-v2-task-mark fn-v2-mark-warn" aria-hidden="true"></span>
+                                <span class="fn-v2-task-text">
+                                    <strong>₡@Model.PorPagar.ToString("N2") por pagar</strong>
+                                    <span>A @Model.TrabajadoresPorPagar @(Model.TrabajadoresPorPagar == 1 ? "trabajador" : "trabajadores")</span>
+                                </span>
+                            </a>
+                        </li>
+                    }
+                    @if (Model.AlertasStock > 0)
                             {
                                 <span class="fn-mod-bad">@Model.AlertasStock en el stock mínimo</span>
                             }
@@ -270,10 +295,11 @@
                                             var info = dias.GetValueOrDefault(fecha);
                                             var fuera = info is null || info.FueraDeRango;
                                             var cant = info?.Cajuelas ?? 0;
-                                            var nivel = fuera ? -1 : Nivel(cant);
+                                            var porVenir = info is { PorVenir: true };
+                                            var nivel = Nivel(cant);
                                             var hoy = fecha == DateTime.Today;
-                                            var texto = $"{fecha.ToString("dddd d 'de' MMMM", cr)}: " + (fuera ? "fuera de la cosecha" : cant > 0 ? $"{cant:0.##} {(cant == 1 ? "cajuela" : "cajuelas")}" : "sin recolección");
-                                            <span class="fn-day @(fuera ? "is-out" : "l" + nivel) @(hoy ? "is-today" : "")" title="@texto">
+                                            var texto = $"{fecha.ToString("dddd d 'de' MMMM", cr)}: " + (fuera ? "fuera de la cosecha" : porVenir ? "día por venir" : cant > 0 ? $"{cant:0.##} {(cant == 1 ? "cajuela" : "cajuelas")}" : "sin recolección");
+                                            <span class="fn-day @(fuera ? "is-out" : porVenir ? "is-next" : "l" + nivel) @(hoy ? "is-today" : "")" title="@texto">
                                                 <span class="fn-day-n">@n</span>
                                                 @if (!fuera && cant > 0)
                                                 {
@@ -299,6 +325,10 @@
                                     }
                                 }
                                 <span class="fn-legend-item"><span class="fn-legend-sw is-today-sw"></span>Hoy</span>
+                                @if (Model.Dias.Any(x => x.PorVenir))
+                                {
+                                    <span class="fn-legend-item"><span class="fn-legend-sw is-next-sw"></span>Días por venir</span>
+                                }
                             </div>
 
                             <dl class="fn-month-facts">
@@ -365,6 +395,30 @@
             else
             {
                 <ul class="fn-v2-tasks">
+                    @if (Model.RecoleccionesSinPrecio > 0)
+                    {
+                        <li>
+                            <a asp-area="Produccion" asp-controller="Recolecciones" asp-action="Index" class="fn-v2-task">
+                                <span class="fn-v2-task-mark fn-v2-mark-bad" aria-hidden="true"></span>
+                                <span class="fn-v2-task-text">
+                                    <strong>@Model.RecoleccionesSinPrecio @(Model.RecoleccionesSinPrecio == 1 ? "recolección sin precio" : "recolecciones sin precio")</strong>
+                                    <span>No se pueden pagar hasta ponerles el precio por cajuela</span>
+                                </span>
+                            </a>
+                        </li>
+                    }
+                    @if (Model.PorPagar > 0)
+                    {
+                        <li>
+                            <a asp-area="Finanzas" asp-controller="PagosTrabajadores" asp-action="Index" class="fn-v2-task">
+                                <span class="fn-v2-task-mark fn-v2-mark-warn" aria-hidden="true"></span>
+                                <span class="fn-v2-task-text">
+                                    <strong>₡@Model.PorPagar.ToString("N2") por pagar</strong>
+                                    <span>A @Model.TrabajadoresPorPagar @(Model.TrabajadoresPorPagar == 1 ? "trabajador" : "trabajadores")</span>
+                                </span>
+                            </a>
+                        </li>
+                    }
                     @if (Model.AlertasStock > 0)
                     {
                         <li>

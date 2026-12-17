@@ -13,10 +13,18 @@ using FincaNovaGestionLotes.Web.Services.Seguridad;
 namespace FincaNovaGestionLotes.Web.Controllers;
 
 [RequiereRol(Roles.Administrador, Roles.Duenio)]
-public class UsuariosController(AppDbContext context, IAuditService audit) : Controller
+public class UsuariosController(AppDbContext context, IAuditService audit, IntentosContrasena intentos) : Controller
 {
     private readonly AppDbContext _context = context;
     private readonly IAuditService _audit = audit;
+    private readonly IntentosContrasena _intentos = intentos;
+
+    // La contraseña temporal se muestra una sola vez, en la lista de usuarios.
+    private void MostrarTemporal(Usuario usuario, string temporal)
+    {
+        TempData["PasswordTemporal"] = temporal;
+        TempData["PasswordTemporalUsuario"] = $"{usuario.Nombre} ({usuario.Email})";
+    }
 
     // Resumen de los datos de acceso de un usuario, para el antes/después de la bitácora (sin contraseñas).
     private static string Acceso(Usuario u) => $"Nombre: {u.Nombre}; Correo: {u.Email}; Rol: {u.Rol}; Activo: {(u.Activo ? "Sí" : "No")}";
@@ -96,14 +104,16 @@ public class UsuariosController(AppDbContext context, IAuditService audit) : Con
 
         var usuarioActual = HttpContext.Session.GetString("UsuarioNombre") ?? "Sistema";
 
+        // Nadie escribe la contraseña de otra persona: la genera el sistema y se cambia al entrar.
+        var temporal = PasswordTemporal.Generar();
         var nuevoUsuario = new Usuario
         {
             Nombre = model.Nombre.Trim(),
             Email = model.Email.Trim().ToLower(),
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword(model.Password),
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword(temporal),
+            DebeCambiarPassword = true,
             Rol = model.Rol,
             Activo = model.Activo,
-            FechaCreacion = DateTime.Now,
             CreadoPor = usuarioActual
         };
 
@@ -114,6 +124,7 @@ public class UsuariosController(AppDbContext context, IAuditService audit) : Con
             $"Creación del usuario {nuevoUsuario.Email} con rol {nuevoUsuario.Rol}",
             valorNuevo: Acceso(nuevoUsuario));
 
+        MostrarTemporal(nuevoUsuario, temporal);
         TempData["SuccessMessage"] = $"Usuario '{nuevoUsuario.Nombre}' creado exitosamente.";
         return RedirectToAction(nameof(Index));
     }
@@ -186,25 +197,54 @@ public class UsuariosController(AppDbContext context, IAuditService audit) : Con
         usuario.Rol = model.Rol;
         usuario.Activo = model.Activo;
 
-        usuario.FechaModificacion = DateTime.Now;
         usuario.ModificadoPor = usuarioActual;
-
-        if (!string.IsNullOrWhiteSpace(model.NewPassword))
-        {
-            usuario.PasswordHash = BCrypt.Net.BCrypt.HashPassword(model.NewPassword);
-            if (EsMiCuenta(usuario.Id)) SesionUsuario.RenovarSello(HttpContext, usuario.PasswordHash);
-        }
 
         _context.Usuarios.Update(usuario);
         await _context.SaveChangesAsync();
 
-        var cambioClave = !string.IsNullOrWhiteSpace(model.NewPassword);
-        var despues = Acceso(usuario) + (cambioClave ? "; Contraseña: restablecida" : "");
+        var despues = Acceso(usuario);
         if (despues != antes)
             await _audit.RegistrarAsync(AccionAuditoria.Modificar, nameof(Usuario), usuario.Id.ToString(),
                 $"Cambio en los datos de acceso de {usuario.Email}", antes, despues);
 
         TempData["SuccessMessage"] = $"Usuario '{usuario.Nombre}' actualizado correctamente.";
+        return RedirectToAction(nameof(Index));
+    }
+
+    // Para quien olvidó su contraseña y no puede usar el correo: el sistema le da una temporal.
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RestablecerPassword(int id)
+    {
+        var usuario = await _context.Usuarios.FindAsync(id);
+        if (usuario == null) return NotFound();
+        if (usuario.Rol == Roles.Duenio && !await PuedeManejarDuenosAsync()) return AvisoSoloDueno();
+        if (EsMiCuenta(usuario.Id))
+        {
+            TempData["ErrorMessage"] = "Cambia tu propia contraseña en Mi perfil.";
+            return RedirectToAction(nameof(Index));
+        }
+        if (!usuario.Activo)
+        {
+            TempData["ErrorMessage"] = $"La cuenta de {usuario.Nombre} está inactiva. Actívala antes de darle una contraseña temporal.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        var temporal = PasswordTemporal.Generar();
+        usuario.PasswordHash = BCrypt.Net.BCrypt.HashPassword(temporal);
+        usuario.DebeCambiarPassword = true;
+        // Un enlace de recuperación que siga en el correo deja de servir.
+        usuario.PasswordResetToken = null;
+        usuario.PasswordResetTokenExpiration = null;
+        usuario.ModificadoPor = HttpContext.Session.GetString("UsuarioNombre") ?? "Sistema";
+        await _context.SaveChangesAsync();
+        _intentos.Limpiar(usuario.Id);
+
+        await _audit.RegistrarAsync(AccionAuditoria.Modificar, nameof(Usuario), usuario.Id.ToString(),
+            $"Contraseña temporal para {usuario.Email}", null, "Contraseña: temporal, debe cambiarla al entrar");
+
+        MostrarTemporal(usuario, temporal);
+        TempData["SuccessMessage"] = $"Se restableció la contraseña de {usuario.Nombre}. Sus sesiones abiertas se cerraron.";
         return RedirectToAction(nameof(Index));
     }
 

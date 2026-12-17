@@ -102,7 +102,7 @@
         else
         {
             <div class="fn-v2-table-wrap">
-                <table class="fn-v2-table">
+                <table class="fn-v2-table fn-v2-table-cards">
                     <thead>
                         <tr>
                             <th scope="col">Fecha</th>
@@ -120,7 +120,7 @@
                             var entrada = m.Tipo == TipoMovimientoInventario.Entrada;
                             <tr>
                                 <td class="fn-v2-nowrap fn-v2-num">@m.Fecha.ToString("dd/MM/yyyy")</td>
-                                <td>
+                                <td class="fn-v2-card-head">
                                     <span class="fn-v2-type @(entrada ? "fn-v2-type-in" : "fn-v2-type-out")">@Ui.TipoMovimientoTexto(m.Tipo)</span>
                                 </td>
                                 <td class="fn-v2-right fn-v2-num fn-v2-strong">@(entrada ? "+" : "−")@m.Cantidad.ToString("0.##")</td>

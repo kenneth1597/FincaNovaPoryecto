@@ -27,7 +27,7 @@
                 <span class="fn-v2-meta">@meta</span>
             </div>
             <div class="fn-v2-table-wrap">
-                <table class="fn-v2-table">
+                <table class="fn-v2-table fn-v2-table-cards">
                     <thead>
                         <tr>
                             <th scope="col">@colNombre</th>
@@ -113,7 +113,7 @@
                 <span class="fn-v2-meta">@meta</span>
             </div>
             <div class="fn-v2-table-wrap">
-                <table class="fn-v2-table fn-v2-table-cols">
+                <table class="fn-v2-table fn-v2-table-cols fn-v2-table-cards">
                     <colgroup>
                         <col style="width: 28%" />
                         <col style="width: 18%" />
@@ -302,7 +302,7 @@
                     <span class="fn-v2-meta">@Model.Gastos.Count @(Model.Gastos.Count == 1 ? "gasto" : "gastos")</span>
                 </div>
                 <div class="fn-v2-table-wrap">
-                    <table class="fn-v2-table">
+                    <table class="fn-v2-table fn-v2-table-cards">
                         <thead>
                             <tr>
                                 <th scope="col">Fecha</th>
@@ -319,7 +319,7 @@
                                 <tr>
                                     <td class="fn-v2-num fn-v2-muted">@g.Fecha.ToString("dd/MM/yyyy")</td>
                                     <td class="fn-v2-strong">@g.Concepto</td>
-                                    <td>
+                                    <td class="fn-v2-card-head">
                                         @g.Detalle
                                         @if (g.Insumos is not null)
                                         {
@@ -351,7 +351,7 @@
                 <h2 id="titulo-balance" class="fn-v2-section-title">Balance final</h2>
             </div>
             <div class="fn-v2-table-wrap">
-                <table class="fn-v2-table">
+                <table class="fn-v2-table fn-v2-table-cards">
                     <tbody>
                         <tr>
                             <td class="fn-v2-strong">Ventas de café</td>

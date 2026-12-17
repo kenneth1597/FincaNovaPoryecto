@@ -1,4 +1,5 @@
 @model LaborDetalleViewModel
+@inject Microsoft.Extensions.Options.IOptions<FincaNovaGestionLotes.Web.Services.Labores.ParametrosJornada> Jornada
 
 @functions {
     static string ClaseLabor(EstadoLabor e) => e switch
@@ -63,7 +64,7 @@
     {
         <p class="fn-v2-note fn-v2-note-warn fn-v2-labor-aviso">
             <strong>En revisión.</strong>
-            Todos los colaboradores terminaron su parte@(Model.FechaEnvioRevision is { } envio ? $" el {envio.ToLocalTime():dd/MM/yyyy HH:mm}" : "").
+            Todos los colaboradores terminaron su parte@(Model.FechaEnvioRevision is { } envio ? $" el {envio.ACostaRica():dd/MM/yyyy HH:mm}" : "").
             @(Model.EsAdmin
                 ? "Verifica en campo que el trabajo se realizó y aprueba o devuelve la labor."
                 : "El administrador o el dueño deben verificarla para cerrarla.")
@@ -72,7 +73,7 @@
     else if (Model.Abierta && Model.MotivoDevolucion is not null)
     {
         <p class="fn-v2-note fn-v2-note-bad fn-v2-labor-aviso">
-            <strong>Labor devuelta</strong> por @(Model.DevueltaPor ?? "el administrador")@(Model.FechaDevolucion is { } dev ? $" el {dev.ToLocalTime():dd/MM/yyyy}" : ""):
+            <strong>Labor devuelta</strong> por @(Model.DevueltaPor ?? "el administrador")@(Model.FechaDevolucion is { } dev ? $" el {dev.ACostaRica():dd/MM/yyyy}" : ""):
             @Model.MotivoDevolucion
         </p>
     }
@@ -116,7 +117,7 @@
                     {
                         <div class="fn-v2-fact fn-v2-fact-wide fn-v2-fact-ok">
                             <dt>
-                                Aprobada y cerrada@(Model.FechaCierre is { } cierre ? $" el {cierre.ToLocalTime():dd/MM/yyyy HH:mm}" : "")@(Model.CerradaPor is not null ? $" por {Model.CerradaPor}" : "")
+                                Aprobada y cerrada@(Model.FechaCierre is { } cierre ? $" el {cierre.ACostaRica():dd/MM/yyyy HH:mm}" : "")@(Model.CerradaPor is not null ? $" por {Model.CerradaPor}" : "")
                             </dt>
                             <dd class="@(string.IsNullOrWhiteSpace(Model.ComentarioCierre) ? "fn-v2-muted" : "")">@(string.IsNullOrWhiteSpace(Model.ComentarioCierre) ? "Sin comentario" : Model.ComentarioCierre)</dd>
                         </div>
@@ -133,7 +134,7 @@
                     </h2>
                 </div>
                 <div class="fn-v2-table-wrap">
-                    <table class="fn-v2-table fn-v2-table-compacta">
+                    <table class="fn-v2-table fn-v2-table-compacta fn-v2-table-cards">
                         <thead>
                             <tr>
                                 <th scope="col">Colaborador</th>
@@ -189,7 +190,7 @@
                                         {
                                             <span class="fn-v2-status fn-v2-status-good">Terminada</span>
                                             <span class="fn-v2-sub">
-                                                @c.FechaParteTerminada?.ToLocalTime().ToString("dd/MM HH:mm")
+                                                @c.FechaParteTerminada?.ACostaRica().ToString("dd/MM HH:mm")
                                                 @if (c.ParteTerminadaPor is not null && c.ParteTerminadaPor != c.Nombre)
                                                 {
                                                     <text>· marcada por @c.ParteTerminadaPor</text>
@@ -302,10 +303,10 @@
                                 </div>
                                 <div class="col-md-4" id="bloqueHoras">
                                     <label asp-for="NuevoAvance.Horas" class="form-label"></label>
-                                    <input asp-for="NuevoAvance.Horas" type="number" inputmode="decimal" step="0.25" min="0.25" max="12" class="form-control"
+                                    <input asp-for="NuevoAvance.Horas" type="number" inputmode="decimal" step="0.25" min="0.25" max="@Jornada.Value.MaximoHorasDia.ToString(System.Globalization.CultureInfo.InvariantCulture)" class="form-control"
                                            data-msg-step="@Validaciones.CuartoDeHoraMsg"
                                            data-msg-min="Registra al menos 0,25 horas."
-                                           data-msg-max="Un colaborador no puede registrar más de 12 horas en un día."
+                                           data-msg-max="Un colaborador no puede registrar más de @Jornada.Value.MaximoHorasDia.ToString("0.##") horas en un día."
                                            data-msg-number="Escribe las horas con números." />
                                     <span asp-validation-for="NuevoAvance.Horas" class="text-danger"></span>
                                 </div>
@@ -386,7 +387,7 @@
                 @if (Model.Insumos.Any())
                 {
                     <div class="fn-v2-table-wrap">
-                        <table class="fn-v2-table fn-v2-table-compacta">
+                        <table class="fn-v2-table fn-v2-table-compacta fn-v2-table-cards">
                             <thead>
                                 <tr>
                                     <th scope="col">Insumo</th>
@@ -491,7 +492,7 @@
                 else
                 {
                     <div class="fn-v2-table-wrap">
-                        <table class="fn-v2-table fn-v2-table-compacta">
+                        <table class="fn-v2-table fn-v2-table-compacta fn-v2-table-cards">
                             <thead>
                                 <tr>
                                     <th scope="col">Fecha</th>
@@ -507,7 +508,7 @@
                                 {
                                     <tr>
                                         <td class="fn-v2-nowrap fn-v2-num">@a.Fecha.ToString("dd/MM/yyyy")</td>
-                                        <td class="fn-v2-strong">@a.Colaborador</td>
+                                        <td class="fn-v2-card-head fn-v2-strong">@a.Colaborador</td>
                                         <td class="fn-v2-right fn-v2-num">@a.Horas.ToString("N2")</td>
                                         <td class="fn-v2-right fn-v2-num">@a.Jornadas.ToString("N2")</td>
                                         <td class="fn-v2-right fn-v2-num fn-v2-nowrap">
@@ -548,7 +549,7 @@
                     {
                         <p class="fn-v2-panel-text">
                             <span class="fn-v2-status fn-v2-status-good">Terminada</span>
-                            el @miParte.FechaParteTerminada?.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+                            el @miParte.FechaParteTerminada?.ACostaRica().ToString("dd/MM/yyyy HH:mm")
                             con @miParte.Horas.ToString("N2")&nbsp;h.
                         </p>
                         <p class="fn-v2-panel-text fn-v2-muted">

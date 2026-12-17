@@ -6,7 +6,6 @@ namespace FincaNovaGestionLotes.Web.Services.Ventas;
 
 /// <summary>Cuánto café queda para vender en un período, en la unidad de la venta.</summary>
 public record DisponibilidadCafe(
-    int? PeriodoId,
     string? PeriodoNombre,
     decimal Producido,
     decimal Vendido,
@@ -15,7 +14,7 @@ public record DisponibilidadCafe(
     string? Error)
 {
     public string Resumen =>
-        $"{(PeriodoNombre is null ? "En total" : $"En «{PeriodoNombre}»")} hay {Producido:#,##0.##} {Unidad} " +
+        $"En «{PeriodoNombre}» hay {Producido:#,##0.##} {Unidad} " +
         $"y ya se vendieron {Vendido:#,##0.##}: quedan {Math.Max(Disponible, 0):#,##0.##} {Unidad} para vender.";
 }
 
@@ -34,27 +33,24 @@ public class DisponibilidadCafeService
 
     public DisponibilidadCafeService(AppDbContext db) => _db = db;
 
-    /// <summary>El período elegido o, si no se eligió, el último que empezó antes de la fecha.</summary>
-    public async Task<(int? Id, string? Nombre)> PeriodoDeVentaAsync(int? periodoId, DateTime fecha)
-    {
-        var q = _db.PeriodosProductivos.AsNoTracking();
-        var p = periodoId is { } id
-            ? await q.Where(x => x.Id == id).Select(x => new { x.Id, x.Nombre }).FirstOrDefaultAsync()
-            : await q.Where(x => x.FechaInicio <= fecha.Date)
-                     .OrderByDescending(x => x.FechaInicio)
-                     .Select(x => new { x.Id, x.Nombre })
-                     .FirstOrDefaultAsync();
-        return p is null ? (null, null) : (p.Id, p.Nombre);
-    }
+    /// <summary>La cosecha abierta que ya empezó, para proponerla en una venta nueva. Null si no hay ninguna.</summary>
+    public async Task<int?> PeriodoAbiertoAsync() =>
+        await _db.PeriodosProductivos.AsNoTracking()
+            .Where(p => !p.Cerrado && p.FechaInicio <= DateTime.Today)
+            .OrderByDescending(p => p.FechaInicio)
+            .Select(p => (int?)p.Id)
+            .FirstOrDefaultAsync();
 
     /// <param name="ventaIdExcluir">Al editar, la venta que se está cambiando (no cuenta como ya vendida).</param>
     public async Task<DisponibilidadCafe> CalcularAsync(TipoCafeVenta tipo, UnidadVentaCafe unidad,
-        int? periodoId, DateTime fecha, int ventaIdExcluir = 0)
+        int periodoId, int ventaIdExcluir = 0)
     {
-        var (pid, nombre) = await PeriodoDeVentaAsync(periodoId, fecha);
+        var pid = periodoId;
+        var nombre = await _db.PeriodosProductivos.AsNoTracking()
+            .Where(p => p.Id == pid).Select(p => p.Nombre).FirstOrDefaultAsync();
 
         if (tipo != TipoCafeVenta.Fruta && unidad != UnidadVentaCafe.Kilogramo)
-            return new DisponibilidadCafe(pid, nombre, 0, 0, 0, "kg",
+            return new DisponibilidadCafe(nombre, 0, 0, 0, "kg",
                 "El café seco o procesado se vende en kilos: elige «Kilogramo» como unidad.");
 
         // Lo que se tiene, en la unidad base del tipo de café (fruta: cajuelas; seco y procesado: kg).
@@ -64,7 +60,7 @@ public class DisponibilidadCafeService
         {
             case TipoCafeVenta.Fruta:
                 var rec = await _db.Recolecciones.AsNoTracking()
-                    .Where(r => pid == null || r.PeriodoProductivoId == pid)
+                    .Where(r => r.PeriodoProductivoId == pid)
                     .GroupBy(_ => 1)
                     .Select(g => new { Cajuelas = g.Sum(r => r.Cajuelas), Kg = g.Sum(r => r.PesoEstimadoKg) })
                     .FirstOrDefaultAsync();
@@ -73,12 +69,12 @@ public class DisponibilidadCafeService
                 break;
             case TipoCafeVenta.Seco:
                 producidoBase = await _db.PesosSecado.AsNoTracking()
-                    .Where(p => pid == null || p.PeriodoProductivoId == pid)
+                    .Where(p => p.PeriodoProductivoId == pid)
                     .SumAsync(p => (decimal?)p.PesoKg) ?? 0;
                 break;
             default:
                 producidoBase = await _db.PesosProcesado.AsNoTracking()
-                    .Where(p => pid == null || p.PeriodoProductivoId == pid)
+                    .Where(p => p.PeriodoProductivoId == pid)
                     .SumAsync(p => (decimal?)p.PesoKg) ?? 0;
                 break;
         }
@@ -96,18 +92,15 @@ public class DisponibilidadCafeService
         decimal vendidoBase = 0;
         foreach (var v in ventas)
         {
-            if (pid is not null)
-            {
-                var periodoVenta = v.PeriodoProductivoId
-                    ?? inicios.FirstOrDefault(x => x.FechaInicio <= v.Fecha.Date)?.Id;
-                if (periodoVenta != pid) continue;
-            }
+            var periodoVenta = v.PeriodoProductivoId
+                ?? inicios.FirstOrDefault(x => x.FechaInicio <= v.Fecha.Date)?.Id;
+            if (periodoVenta != pid) continue;
             vendidoBase += ABase(tipo, v.Cantidad, v.Unidad, kgPorCajuela);
         }
 
         var producido = DeBase(tipo, producidoBase, unidad, kgPorCajuela);
         var vendido = DeBase(tipo, vendidoBase, unidad, kgPorCajuela);
-        return new DisponibilidadCafe(pid, nombre,
+        return new DisponibilidadCafe(nombre,
             Math.Round(producido, 2), Math.Round(vendido, 2),
             // Hacia abajo: nunca se ofrece más de lo que hay.
             Math.Floor((producido - vendido) * 100) / 100,

@@ -4710,6 +4710,18 @@ textarea.fn-form-control {
         color: #756653;
     }
 
+/* Días de la cosecha que todavía no llegan. */
+.fn-day.is-next {
+    background: #FBF7F0;
+    box-shadow: none;
+    outline: 1px dashed #CDBBA2;
+    outline-offset: -1px;
+}
+
+    .fn-day.is-next .fn-day-n {
+        color: #756653;
+    }
+
 .fn-day.is-blank {
     background: transparent;
 }
@@ -4762,6 +4774,13 @@ textarea.fn-form-control {
     .fn-legend-sw.l2 { background: #D3AA7E; }
     .fn-legend-sw.l3 { background: #8F6138; }
     .fn-legend-sw.l4 { background: #6B4224; }
+
+    .fn-legend-sw.is-next-sw {
+        background: #FBF7F0;
+        box-shadow: none;
+        outline: 1px dashed #CDBBA2;
+        outline-offset: -1px;
+    }
 
     .fn-legend-sw.is-today-sw {
         box-shadow: inset 0 0 0 2px var(--v2-accent);
@@ -7559,38 +7578,6 @@ body,
     font-weight: 500;
 }
 
-/* Totales al pie de la tabla de movimientos: en el celular la tabla se
-   desplaza a lo ancho y el monto quedaba escondido a la derecha. Se
-   pone el monto junto a su título para que siempre se vea. */
-@media (max-width: 760px) {
-    .fn-v2 .fn-tfoot-movil tfoot tr {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: baseline;
-        gap: 4px 12px;
-        position: sticky;
-        left: 0;
-        width: calc(100vw - 32px);
-        max-width: 100%;
-        box-sizing: border-box;
-        padding: 10px 12px;
-        border-top: 1px solid var(--v2-line);
-    }
-
-    .fn-v2 .fn-tfoot-movil tfoot th,
-    .fn-v2 .fn-tfoot-movil tfoot td {
-        display: block;
-        padding: 0 !important;
-        border: 0 !important;
-        text-align: left !important;
-    }
-
-    .fn-v2 .fn-tfoot-movil tfoot td {
-        font-size: 17px;
-        font-weight: 700;
-    }
-}
-
 /* Rendimiento por lote: cuatro tarjetas (la última es el rendimiento ICAFE) */
 .fn-v2-kpis.fn-v2-kpis-4 {
     grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.3fr);
@@ -7902,7 +7889,9 @@ html {
         white-space: normal;
     }
 
-    .fn-v2-table-cards td > * { grid-column: 2; }
+    .fn-v2-table-cards td > * { grid-column: 2; min-width: 0; max-width: 100%; }
+    .fn-v2-table.fn-v2-table-cards tbody td { min-width: 0; overflow-wrap: anywhere; }
+    .fn-v2-total { flex-wrap: wrap; white-space: normal; }
     .fn-v2-table-cards .fn-v2-sub { white-space: normal !important; }
     .fn-v2-table-cards .fn-v2-status { white-space: normal; max-width: 100%; text-align: left; }
 
@@ -7925,6 +7914,32 @@ html {
     /* Filas de totales: un solo bloque con el título y su monto */
     .fn-v2-table-cards tr.fn-v2-card-resumen { background: var(--v2-line-soft); }
     .fn-v2-table-cards .fn-v2-card-vacia { display: none !important; }
+
+    .fn-v2-table.fn-v2-table-cards tbody td:not(.fn-v2-card-head) > .fn-v2-status { justify-self: end; }
+    .fn-v2-table.fn-v2-table-cards tbody tr.fn-fila-alerta { background: #FBEDE9; }
+    .fn-v2 .fn-v2-table.fn-v2-table-cards tbody tr > td,
+    .fn-v2 .fn-v2-table.fn-v2-table-cards tbody tr.fn-fila-alerta > td,
+    .fn-v2 .fn-v2-table.fn-v2-table-cards tfoot tr > * { background: transparent; }
+
+    /* Botones de la fila: juntos, al pie de la tarjeta */
+    .fn-v2-table-cards tbody tr > td.fn-v2-card-acciones {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        align-items: center;
+        gap: 8px;
+        width: auto;
+        min-width: 0;
+        padding: 10px 0 !important;
+    }
+
+    .fn-v2-table-cards td.fn-v2-card-acciones::before { display: none; }
+    .fn-v2-table-cards td.fn-v2-card-acciones > *,
+    .fn-v2-table-cards td.fn-v2-card-acciones .fn-v2-row-action { margin: 0; }
+
+    /* Bitácora: el día es un subtítulo entre las tarjetas */
+    .fn-v2-table-cards tbody tr:has(> th) { padding: 6px 2px; background: transparent; border: 0; }
+    .fn-v2-table-cards tbody tr > th { display: block; padding: 0 !important; background: transparent !important; border: 0 !important; text-align: left; }
 
     /* Pagos: la casilla ocupa su propia línea con su etiqueta */
     .fn-v2-table-cards td.fn-pago-check { width: auto; align-items: center; }
@@ -8137,4 +8152,32 @@ a.fn-v2-row-action[href*="/Edit/"] {
 @media (max-width: 991px) {
     .fn-modbar { padding: 0; height: 52px; }
     .fn-modbar-title { display: none; }
+}
+
+/* Contraseña temporal: se muestra una sola vez después de crear o restablecer una cuenta. */
+.fn-v2-temporal {
+    margin: 0 0 1.25rem;
+    padding: 1rem 1.25rem;
+    border: 1px solid #CDBBA2;
+    border-radius: 10px;
+    background: #FBF7F0;
+}
+
+    .fn-v2-temporal p {
+        margin: 0;
+    }
+
+    .fn-v2-temporal code {
+        display: inline-block;
+        margin: .5rem 0;
+        color: #3B2716;
+        font-size: 1.25rem;
+        letter-spacing: .04em;
+        user-select: all;
+        overflow-wrap: anywhere;
+    }
+
+button.fn-login-volver {
+    border: 0;
+    background: none;
 }

@@ -65,7 +65,7 @@
         else
         {
             <div class="fn-v2-table-wrap">
-                <table class="fn-v2-table">
+                <table class="fn-v2-table fn-v2-table-cards">
                     <thead>
                         <tr>
                             <th scope="col">Fecha</th>
@@ -83,7 +83,7 @@
                             <tr>
                                 <td class="fn-v2-num fn-v2-muted">@item.Fecha.ToString("dd/MM/yyyy")</td>
                                 <td class="fn-v2-muted">@(item.PeriodoProductivo?.Nombre ?? "—")</td>
-                                <td class="fn-v2-strong">@item.Colaborador?.Nombre</td>
+                                <td class="fn-v2-card-head fn-v2-strong">@item.Colaborador?.Nombre</td>
                                 <td>@item.Terreno?.Nombre</td>
                                 <td class="fn-v2-right fn-v2-num fn-v2-strong">@item.Cajuelas.ToString("N2")</td>
                                 <td class="fn-v2-right fn-v2-num">@item.PesoEstimadoKg.ToString("N2")&nbsp;kg</td>

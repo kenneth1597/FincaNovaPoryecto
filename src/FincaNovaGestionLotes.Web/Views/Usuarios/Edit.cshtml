@@ -47,13 +47,6 @@
                     <span asp-validation-for="Rol" class="text-danger"></span>
                 </div>
 
-                <div class="col-md-6">
-                    <label asp-for="NewPassword" class="form-label">Nueva contraseña</label>
-                    <input asp-for="NewPassword" type="password" class="form-control" autocomplete="new-password" aria-describedby="ayudaClave" />
-                    <div class="form-text" id="ayudaClave">Déjala en blanco para no cambiarla. @FincaNovaGestionLotes.Web.Services.Seguridad.PoliticaContrasena.Ayuda</div>
-                    <span asp-validation-for="NewPassword" class="text-danger"></span>
-                </div>
-
                 <div class="col-12">
                     <div class="form-check form-switch fn-v2-toggle">
                         <input asp-for="Activo" class="form-check-input" type="checkbox" role="switch" id="checkActivo" />
@@ -69,4 +62,20 @@
             <a asp-action="Index" class="fn-v2-link">Cancelar</a>
         </div>
     </form>
+
+    @if (Model.Id != Context.Session.GetInt32("UsuarioId"))
+    {
+        <form asp-action="RestablecerPassword" asp-route-id="@Model.Id" method="post" class="fn-v2-form fn-v2-form-narrow"
+              data-confirmar="¿Restablecer la contraseña de @Model.Nombre? La actual deja de servir y verás una temporal para entregársela.">
+            <fieldset class="fn-v2-fieldset">
+                <legend>Contraseña</legend>
+                <p class="form-text">Si la olvidó, el sistema genera una temporal. La persona tendrá que cambiarla al entrar.</p>
+                <button type="submit" class="fn-v2-btn">Restablecer contraseña</button>
+            </fieldset>
+        </form>
+    }
+    else
+    {
+        <p class="fn-v2-meta">Tu contraseña se cambia en <a asp-controller="Account" asp-action="Perfil" class="fn-v2-link">Mi perfil</a>.</p>
+    }
 </div>

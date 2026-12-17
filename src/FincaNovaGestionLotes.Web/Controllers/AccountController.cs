@@ -108,7 +108,9 @@ public class AccountController : Controller
         await _audit.RegistrarAsync(AccionAuditoria.IniciarSesion, nameof(Usuario), usuario.Id.ToString(),
             $"Inicio de sesión de {usuario.Email} ({usuario.Rol})");
 
-        return RedirectToAction("Index", "Home");
+        return usuario.DebeCambiarPassword
+            ? RedirectToAction(nameof(CambiarPasswordInicial))
+            : RedirectToAction("Index", "Home");
     }
 
     private async Task RegistrarFalloAsync(Usuario usuario, int intento, string donde, string? nombre = null)
@@ -125,6 +127,42 @@ public class AccountController : Controller
     {
         ModelState.AddModelError(string.Empty, MensajeAccesoFallido);
         return View("Login", model);
+    }
+    #endregion
+
+    #region Contraseña temporal
+    // Quien entra con una contraseña temporal llega aquí desde cualquier página (RequiereSesionFilter).
+    [HttpGet]
+    public async Task<IActionResult> CambiarPasswordInicial()
+    {
+        var usuario = await _context.Usuarios.FindAsync(HttpContext.Session.GetInt32("UsuarioId"));
+        if (usuario is not { DebeCambiarPassword: true }) return RedirectToAction("Index", "Home");
+        return View(new CambiarPasswordInicialViewModel());
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CambiarPasswordInicial(CambiarPasswordInicialViewModel model)
+    {
+        var usuario = await _context.Usuarios.FindAsync(HttpContext.Session.GetInt32("UsuarioId"));
+        if (usuario is not { DebeCambiarPassword: true }) return RedirectToAction("Index", "Home");
+
+        if (ModelState.IsValid && BCrypt.Net.BCrypt.Verify(model.NewPassword, usuario.PasswordHash))
+            ModelState.AddModelError(nameof(model.NewPassword), "Usa una contraseña distinta de la temporal.");
+        if (!ModelState.IsValid) return View(model);
+
+        usuario.PasswordHash = BCrypt.Net.BCrypt.HashPassword(model.NewPassword);
+        usuario.DebeCambiarPassword = false;
+        usuario.PasswordResetToken = null;
+        usuario.PasswordResetTokenExpiration = null;
+        usuario.ModificadoPor = usuario.Nombre;
+        await _context.SaveChangesAsync();
+        SesionUsuario.RenovarSello(HttpContext, usuario.PasswordHash);
+
+        await _audit.RegistrarAsync(AccionAuditoria.Modificar, nameof(Usuario), usuario.Id.ToString(),
+            $"{usuario.Email} cambió su contraseña temporal", "Contraseña: temporal", "Contraseña: cambiada");
+
+        return RedirectToAction("Index", "Home");
     }
     #endregion
 
@@ -248,11 +286,11 @@ public class AccountController : Controller
 
         // Actualizar contraseña hash (usando BCrypt)
         usuario.PasswordHash = BCrypt.Net.BCrypt.HashPassword(model.NewPassword);
+        usuario.DebeCambiarPassword = false;
 
         // Invalidate/Limpiar el token para que no se vuelva a usar
         usuario.PasswordResetToken = null;
         usuario.PasswordResetTokenExpiration = null;
-        usuario.FechaModificacion = DateTime.Now;
         usuario.ModificadoPor = usuario.Nombre;
 
         _context.Usuarios.Update(usuario);
@@ -286,7 +324,7 @@ public class AccountController : Controller
     #region Mi Perfil
 
     [HttpGet]
-    public async Task<IActionResult> Perfil(DateTime? desde, DateTime? hasta)
+    public async Task<IActionResult> Perfil()
     {
         // Obtener el ID del usuario desde la Sesión
         var usuarioId = HttpContext.Session.GetInt32("UsuarioId");
@@ -311,7 +349,6 @@ public class AccountController : Controller
             RolNombre = string.IsNullOrEmpty(usuario.Rol) ? "Sin Rol" : usuario.Rol
         };
 
-        model.MisRecolecciones = await MisRecoleccionesAsync(usuario.Id, desde, hasta);
         return View(model);
     }
 
@@ -372,10 +409,7 @@ public class AccountController : Controller
         }
 
         if (!ModelState.IsValid)
-        {
-            model.MisRecolecciones = await MisRecoleccionesAsync(usuario.Id, null, null);
             return View(model);
-        }
 
         var antes = $"Nombre: {usuario.Nombre}; Correo: {usuario.Email}";
         var correoAnterior = usuario.Email;
@@ -411,6 +445,17 @@ public class AccountController : Controller
         return RedirectToAction("Perfil");
     }
 
+    // Cada persona ve solo lo suyo: el colaborador sale de la sesión, nunca de la dirección.
+    [HttpGet]
+    [RequiereRol(Roles.Trabajador, Roles.Capataz)]
+    public async Task<IActionResult> MisRecolecciones(DateTime? desde, DateTime? hasta)
+    {
+        if (HttpContext.Session.GetInt32("UsuarioId") is not { } usuarioId)
+            return RedirectToAction("Login");
+
+        return View(await MisRecoleccionesAsync(usuarioId, desde, hasta));
+    }
+
     /// <summary>
     /// Si la cuenta es de un trabajador (Colaborador ligado al usuario), su historial de
     /// cajuelas día por día; por defecto las últimas dos semanas. Null si no es trabajador.
@@ -438,9 +483,11 @@ public class AccountController : Controller
             MuestraDiasVacios = (fin - inicio).TotalDays <= 62
         };
         var porDia = lineas.GroupBy(l => l.Fecha.Date).ToDictionary(g => g.Key, g => g.ToList());
-        if (vm.MuestraDiasVacios)
+        if (vm.MuestraDiasVacios && porDia.Count > 0)
         {
-            for (var dia = fin; dia >= inicio; dia = dia.AddDays(-1))
+            // Los días sin recolección solo se listan entre el primero y el último que recolectó.
+            var primero = porDia.Keys.Min();
+            for (var dia = porDia.Keys.Max(); dia >= primero; dia = dia.AddDays(-1))
                 vm.Dias.Add((dia, porDia.GetValueOrDefault(dia) ?? new List<LineaPago>()));
         }
         else

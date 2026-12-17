@@ -33,8 +33,10 @@ public class VentasController : Controller
     [HttpGet]
     public async Task<IActionResult> Index(VentaFiltroViewModel filtro)
     {
+        // La lista también muestra las anuladas, marcadas; el total no las suma.
         var query = _db.Ventas.IgnoreQueryFilters().AsNoTracking();
 
+        // Con el rango al revés no se muestran datos: solo el aviso.
         var rangoInvalido = filtro.Desde.HasValue && filtro.Hasta.HasValue && filtro.Desde > filtro.Hasta;
         if (rangoInvalido)
         {
@@ -48,8 +50,7 @@ public class VentasController : Controller
         if (filtro.Hasta.HasValue)
             query = query.Where(v => v.Fecha <= filtro.Hasta.Value.Date);
 
-        var totalActivas = await query.Where(v => !v.Anulado).SumAsync(v => (decimal?)v.Total) ?? 0;
-        filtro.TotalVendido = Math.Max(0m, totalActivas);
+        filtro.TotalVendido = await query.Where(v => !v.Anulado).SumAsync(v => (decimal?)v.Total) ?? 0;
         filtro.Anuladas = await query.CountAsync(v => v.Anulado);
 
         var (resultados, paginacion) = await query
@@ -64,7 +65,7 @@ public class VentasController : Controller
                 Unidad = v.Unidad,
                 TipoCafe = v.TipoCafe,
                 PrecioUnitario = v.PrecioUnitario,
-                Total = v.Total < 0 ? 0 : v.Total,
+                Total = v.Total,
                 Periodo = v.PeriodoProductivo != null ? v.PeriodoProductivo.Nombre : null,
                 Anulado = v.Anulado,
                 MotivoAnulacion = v.MotivoAnulacion,
@@ -81,7 +82,8 @@ public class VentasController : Controller
     [HttpGet]
     public async Task<IActionResult> Crear()
     {
-        var model = new VentaFormViewModel();
+        // Se propone la cosecha abierta; si no hay, la persona elige.
+        var model = new VentaFormViewModel { PeriodoProductivoId = await _disponible.PeriodoAbiertoAsync() };
         await CargarPeriodosAsync(model);
         return View(model);
     }
@@ -90,6 +92,7 @@ public class VentasController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Crear(VentaFormViewModel model)
     {
+        // El café disponible se revisa y se descuenta en el mismo turno: dos ventas a la vez no pueden usar el mismo café.
         await using var transaccion = await _db.Database.BeginTransactionAsync();
         await _db.Database.EsperarTurnoAsync(TurnoExclusivo.Cafe);
 
@@ -145,7 +148,7 @@ public class VentasController : Controller
             PeriodoProductivoId = venta.PeriodoProductivoId,
             Observaciones = venta.Observaciones
         };
-        await CargarPeriodosAsync(model, venta.PeriodoProductivoId);
+        await CargarPeriodosAsync(model);
         return View(model);
     }
 
@@ -155,6 +158,7 @@ public class VentasController : Controller
     {
         if (id != model.Id) return NotFound();
 
+        // El café disponible se revisa y se descuenta en el mismo turno: dos ventas a la vez no pueden usar el mismo café.
         await using var transaccion = await _db.Database.BeginTransactionAsync();
         await _db.Database.EsperarTurnoAsync(TurnoExclusivo.Cafe);
 
@@ -165,7 +169,7 @@ public class VentasController : Controller
 
         if (!ModelState.IsValid)
         {
-            await CargarPeriodosAsync(model, venta.PeriodoProductivoId);
+            await CargarPeriodosAsync(model);
             return View(model);
         }
 
@@ -194,49 +198,30 @@ public class VentasController : Controller
         return RedirectToAction(nameof(Index));
     }
 
+    // Reglas que no caben en las anotaciones del modelo.
     private async Task ValidarAsync(VentaFormViewModel model, Venta? actual)
     {
-        if (model.Cantidad is < 0)
-            ModelState.AddModelError(nameof(model.Cantidad), "La cantidad no puede ser negativa.");
-
-        if (model.PrecioUnitario is < 0)
-            ModelState.AddModelError(nameof(model.PrecioUnitario), "El precio unitario no puede ser negativo.");
-
         await ValidarDisponibleAsync(model);
 
         if (model.PeriodoProductivoId is not { } periodoId) return;
 
         var periodo = await _db.PeriodosProductivos.AsNoTracking()
-            .Where(p => p.Id == periodoId)
-            .Select(p => new { p.Nombre, p.FechaInicio, p.Cerrado })
-            .FirstOrDefaultAsync();
-
+            .Where(p => p.Id == periodoId).Select(p => new { p.Nombre, p.FechaInicio }).FirstOrDefaultAsync();
         if (periodo is null)
-        {
             ModelState.AddModelError(nameof(model.PeriodoProductivoId), "El período seleccionado no existe.");
-            return;
-        }
-
-        var cambioPeriodo = periodoId != actual?.PeriodoProductivoId;
-        if (periodo.Cerrado && cambioPeriodo)
-        {
-            ModelState.AddModelError(nameof(model.PeriodoProductivoId),
-                $"El período «{periodo.Nombre}» está cerrado y no admite ventas nuevas en él.");
-            return;
-        }
-
-        if (model.Fecha is { } fecha && fecha.Date >= Validaciones.FechaMinima && fecha.Date < periodo.FechaInicio.Date &&
-            !(periodoId == actual?.PeriodoProductivoId && fecha.Date == actual.Fecha.Date))
-        {
+        // Después de terminar sí se vende: el café se seca y se guarda.
+        else if (model.Fecha is { } fecha && fecha.Date >= Validaciones.FechaMinima && fecha.Date < periodo.FechaInicio.Date &&
+                 !(periodoId == actual?.PeriodoProductivoId && fecha.Date == actual.Fecha.Date))
             ModelState.AddModelError(nameof(model.Fecha),
                 $"No se puede vender café de «{periodo.Nombre}» antes de que empiece ({periodo.FechaInicio:dd/MM/yyyy}).");
-        }
     }
 
+    // Para ventas anotadas por error: no se borra, queda anulada con su motivo y el café vuelve a estar disponible.
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Anular(int id, string? motivo)
     {
+        // La anulación y su registro en la bitácora se guardan juntos, en el mismo turno que las demás ventas.
         await using var transaccion = await _db.Database.BeginTransactionAsync();
         await _db.Database.EsperarTurnoAsync(TurnoExclusivo.Cafe);
 
@@ -253,9 +238,9 @@ public class VentasController : Controller
         venta.Anular(motivo!, UsuarioActual);
         await _db.SaveChangesAsync();
         await _audit.RegistrarAsync(AccionAuditoria.Anular, nameof(Venta), id.ToString(),
-            $"Anulación de la venta a {venta.Comprador} por ₡{Math.Max(0m, venta.Total):N2}",
+            $"Anulación de la venta a {venta.Comprador} por ₡{venta.Total:N2}",
             valorAnterior: $"Fecha: {venta.Fecha:dd/MM/yyyy}; Comprador: {venta.Comprador}; Cantidad: {venta.Cantidad:0.##} {venta.Unidad}; " +
-                           $"Tipo: {Ui.TipoCafeTexto(venta.TipoCafe)}; Precio: ₡{venta.PrecioUnitario:N2}; Total: ₡{Math.Max(0m, venta.Total):N2}",
+                           $"Tipo: {Ui.TipoCafeTexto(venta.TipoCafe)}; Precio: ₡{venta.PrecioUnitario:N2}; Total: ₡{venta.Total:N2}",
             valorNuevo: $"Anulada. Motivo: {motivo}");
         await transaccion.CommitAsync();
 
@@ -263,11 +248,13 @@ public class VentasController : Controller
         return RedirectToAction(nameof(Index));
     }
 
+    // Punto 8: no se vende más café del que se tiene (lo producido menos lo ya vendido en el período).
     private async Task ValidarDisponibleAsync(VentaFormViewModel model)
     {
-        if (model.Fecha is null || model.Cantidad is not { } cantidad || cantidad <= 0) return;
+        if (model.PeriodoProductivoId is not { } periodoId || model.Cantidad is not { } cantidad || cantidad <= 0) return;
+        if (!await _db.PeriodosProductivos.AnyAsync(p => p.Id == periodoId)) return;
 
-        var d = await _disponible.CalcularAsync(model.TipoCafe, model.Unidad, model.PeriodoProductivoId, model.Fecha.Value, model.Id);
+        var d = await _disponible.CalcularAsync(model.TipoCafe, model.Unidad, periodoId, model.Id);
         if (d.Error is not null)
         {
             ModelState.AddModelError(nameof(model.Unidad), d.Error);
@@ -278,26 +265,25 @@ public class VentasController : Controller
             ModelState.AddModelError(nameof(model.Cantidad), d.Disponible <= 0
                 ? $"No hay café para vender. {d.Resumen}"
                 : $"No puedes vender más de {d.Disponible:#,##0.##} {d.Unidad}. {d.Resumen}");
-            return;
         }
-
-        model.PeriodoProductivoId ??= d.PeriodoId;
     }
 
+    // Lo que queda para vender, para mostrarlo en el formulario mientras se escribe.
     [HttpGet]
-    public async Task<IActionResult> Disponible(TipoCafeVenta tipo, UnidadVentaCafe unidad, int? periodoId, DateTime? fecha, int id = 0)
+    public async Task<IActionResult> Disponible(TipoCafeVenta tipo, UnidadVentaCafe unidad, int? periodoId, int id = 0)
     {
-        var d = await _disponible.CalcularAsync(tipo, unidad, periodoId, fecha ?? DateTime.Today, id);
-        var disponibleSeguro = Math.Max(0m, d.Disponible);
-        return Json(new { disponible = disponibleSeguro, unidad = d.Unidad, texto = d.Error ?? d.Resumen, error = d.Error is not null });
+        if (periodoId is not { } periodo || !await _db.PeriodosProductivos.AnyAsync(p => p.Id == periodo))
+            return Json(new { texto = "Elige el período para ver cuánto café queda para vender.", elegir = true });
+
+        var d = await _disponible.CalcularAsync(tipo, unidad, periodo, id);
+        return Json(new { disponible = d.Disponible, unidad = d.Unidad, texto = d.Error ?? d.Resumen, error = d.Error is not null });
     }
 
-    private async Task CargarPeriodosAsync(VentaFormViewModel model, int? incluirId = null)
+    private async Task CargarPeriodosAsync(VentaFormViewModel model)
     {
         model.Periodos = await _db.PeriodosProductivos.AsNoTracking()
-            .Where(p => !p.Cerrado || p.Id == incluirId)
             .OrderByDescending(p => p.FechaInicio)
-            .Select(p => new SelectListItem(p.Nombre, p.Id.ToString()))
+            .Select(p => new SelectListItem(p.Nombre + (p.Cerrado ? " (cerrado)" : ""), p.Id.ToString()))
             .ToListAsync();
     }
 }

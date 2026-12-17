@@ -14,7 +14,7 @@
         .Take(2)
         .Select(p => char.ToUpper(p[0])));
 
-    static string Colon(decimal valor) => $"₡{Math.Max(0m, valor):N2}";
+    static string Colon(decimal valor) => $"₡{valor:N2}";
 }
 
 <div class="fn-v2">
@@ -173,7 +173,7 @@
                                                 @if (!l.Pagado && !l.SinAprobar)
                                                 {
                                                     <input type="checkbox" name="claves" value="@l.Clave" checked="@(!l.FueraDeTope)" 
-                                                           data-monto="@Math.Max(0m, l.Monto).ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                                                           data-monto="@l.Monto.ToString(System.Globalization.CultureInfo.InvariantCulture)"
                                                            aria-label="Pagar @l.Trabajo del @l.Fecha.ToString("dd/MM/yyyy")" />
                                                 }
                                             </td>
@@ -346,12 +346,12 @@
                 function sumar() {
                     var suma = 0, marcadas = 0;
                     casillas.forEach(function (c) {
-                        if (c.checked) { suma += Math.max(0, parseFloat(c.dataset.monto) || 0); marcadas++; }
+                        if (c.checked) { suma += parseFloat(c.dataset.monto) || 0; marcadas++; }
                     });
-                    if (total) total.textContent = '₡' + formato.format(Math.max(0, suma));
+                    if (total) total.textContent = '₡' + formato.format(suma);
                     if (marcadas > 0) aviso.textContent = '';
                     if (todos && casillas.length > 0) todos.checked = marcadas === casillas.length;
-                    return Math.max(0, suma);
+                    return suma;
                 }
 
                 casillas.forEach(function (c) { c.addEventListener('change', sumar); });

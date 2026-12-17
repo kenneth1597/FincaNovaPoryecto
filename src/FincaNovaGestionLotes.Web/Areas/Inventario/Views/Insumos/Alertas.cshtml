@@ -30,7 +30,7 @@
         else
         {
             <div class="fn-v2-table-wrap">
-                <table class="fn-v2-table">
+                <table class="fn-v2-table fn-v2-table-cards">
                     <thead>
                         <tr>
                             <th scope="col">Insumo</th>
@@ -53,7 +53,7 @@
                                 <td class="fn-v2-right fn-v2-num fn-v2-strong">@Ui.CantidadConUnidad(a.StockActual, a.Unidad)</td>
                                 <td class="fn-v2-right fn-v2-num">@Ui.CantidadConUnidad(a.StockMinimo, a.Unidad)</td>
                                 <td class="fn-v2-right fn-v2-num">@(faltante > 0 ? Ui.CantidadConUnidad(faltante, a.Unidad) : "En el límite")</td>
-                                <td class="fn-v2-num fn-v2-muted">@a.FechaAlerta.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                                <td class="fn-v2-num fn-v2-muted">@a.FechaAlerta.ACostaRica().ToString("dd/MM/yyyy HH:mm")</td>
                                 <td class="fn-v2-right">
                                     <a asp-action="Ingreso" asp-route-insumoId="@a.InsumoId" class="fn-v2-row-action is-accent">Reabastecer</a>
                                 </td>
@@ -72,7 +72,7 @@
                 <h2 id="titulo-resueltas" class="fn-v2-section-title">Resueltas recientemente</h2>
             </div>
             <div class="fn-v2-table-wrap">
-                <table class="fn-v2-table">
+                <table class="fn-v2-table fn-v2-table-cards">
                     <thead>
                         <tr>
                             <th scope="col">Insumo</th>
@@ -89,8 +89,8 @@
                                 <td><a asp-action="Detalle" asp-route-id="@a.InsumoId" class="fn-v2-name-link">@a.Insumo</a></td>
                                 <td class="fn-v2-right fn-v2-num">@Ui.CantidadConUnidad(a.StockActual, a.Unidad)</td>
                                 <td class="fn-v2-right fn-v2-num fn-v2-muted">@Ui.CantidadConUnidad(a.StockMinimo, a.Unidad)</td>
-                                <td class="fn-v2-num fn-v2-muted">@a.FechaAlerta.ToLocalTime().ToString("dd/MM/yyyy")</td>
-                                <td class="fn-v2-num">@(a.FechaResolucion?.ToLocalTime().ToString("dd/MM/yyyy") ?? "—")<span class="fn-v2-sub">@a.Motivo</span></td>
+                                <td class="fn-v2-num fn-v2-muted">@a.FechaAlerta.ACostaRica().ToString("dd/MM/yyyy")</td>
+                                <td class="fn-v2-num">@(a.FechaResolucion?.ACostaRica().ToString("dd/MM/yyyy") ?? "—")<span class="fn-v2-sub">@a.Motivo</span></td>
                             </tr>
                         }
                     </tbody>

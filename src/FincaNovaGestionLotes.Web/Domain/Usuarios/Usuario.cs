@@ -7,6 +7,10 @@ public class Usuario : AuditableEntity
     public string Nombre { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
     public string PasswordHash { get; set; } = string.Empty;
+
+    /// <summary>La contraseña es temporal (la generó el sistema): hay que cambiarla antes de usar la aplicación.</summary>
+    public bool DebeCambiarPassword { get; set; }
+
     public string Rol { get; set; } = "Trabajador";
     public bool Activo { get; set; } = true;
     public string? PasswordResetToken { get; set; }

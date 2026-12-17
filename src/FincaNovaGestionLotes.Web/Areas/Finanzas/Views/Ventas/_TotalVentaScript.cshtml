@@ -22,7 +22,7 @@
         const aviso = document.getElementById('disponibleVenta');
         if (!aviso) return;
         const cantidad = document.getElementById('cantidad');
-        const campos = ['TipoCafe', 'Unidad', 'PeriodoProductivoId', 'Fecha']
+        const campos = ['TipoCafe', 'Unidad', 'PeriodoProductivoId']
             .map(function (n) { return document.querySelector('[name="' + n + '"]'); })
             .filter(Boolean);
         let disponible = null, unidad = '', errorUnidad = false;
@@ -40,14 +40,14 @@
         async function consultar() {
             const v = function (n) { const e = document.querySelector('[name="' + n + '"]'); return e ? e.value : ''; };
             const q = new URLSearchParams({ tipo: v('TipoCafe'), unidad: v('Unidad'), periodoId: v('PeriodoProductivoId'),
-                                            fecha: v('Fecha'), id: aviso.dataset.id || '0' });
+                                            id: aviso.dataset.id || '0' });
             try {
                 const r = await fetch(aviso.dataset.url + '?' + q.toString(), { headers: { 'Accept': 'application/json' } });
                 if (!r.ok) return;
                 const d = await r.json();
-                disponible = d.error ? null : d.disponible;
+                disponible = d.error || d.elegir ? null : d.disponible;
                 unidad = d.unidad;
-                errorUnidad = d.error;
+                errorUnidad = d.error === true;
                 aviso.textContent = d.texto;
                 revisar();
             } catch (e) { /* sin aviso: el servidor valida igual */ }

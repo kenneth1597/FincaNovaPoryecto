@@ -41,7 +41,13 @@ public class InicioViewModel
     public int EnfermedadesAbiertas { get; set; }
     public decimal GastosSinPeriodo { get; set; }
 
-    public bool TodoAlDia => AlertasStock == 0 && LaboresEnRevision == 0 && EnfermedadesAbiertas == 0 && GastosSinPeriodo == 0;
+    /// <summary>Recolecciones sin precio por cajuela: no se pueden pagar.</summary>
+    public int RecoleccionesSinPrecio { get; set; }
+    /// <summary>Lo mismo que «Por pagar» en Pagos a trabajadores, hasta hoy.</summary>
+    public decimal PorPagar { get; set; }
+    public int TrabajadoresPorPagar { get; set; }
+
+    public bool TodoAlDia => RecoleccionesSinPrecio == 0 && PorPagar == 0 && AlertasStock == 0 && LaboresEnRevision == 0 && EnfermedadesAbiertas == 0 && GastosSinPeriodo == 0;
 
     // Datos de los accesos por módulo.
     public int Fincas { get; set; }
@@ -69,6 +75,9 @@ public class DiaCajuelasViewModel
     public DateTime Fecha { get; set; }
     public decimal Cajuelas { get; set; }
 
-    /// <summary>Fuera de la cosecha (antes de que empezara o después de hoy): se dibuja vacío.</summary>
+    /// <summary>Fuera de la cosecha (antes de que empezara o después de su fecha final): se dibuja vacío.</summary>
     public bool FueraDeRango { get; set; }
+
+    /// <summary>Todavía no llega, pero está dentro de la cosecha.</summary>
+    public bool PorVenir { get; set; }
 }

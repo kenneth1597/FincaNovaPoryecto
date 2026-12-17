@@ -2,7 +2,7 @@
    FincaNova · Script completo de la base de datos FincaUSER
    ---------------------------------------------------------------------
    Generado con: dotnet ef migrations script --idempotent
-   Incluye las 24 migraciones (hasta AnulacionGastosVentas).
+   Incluye las 25 migraciones (hasta ContrasenaTemporal).
 
    Es idempotente: se puede ejecutar sobre una base vacía o sobre una
    FincaUSER existente; solo aplica las migraciones que falten.
@@ -3906,6 +3906,31 @@ IF NOT EXISTS (
 BEGIN
     INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
     VALUES (N'20261207035700_AnulacionGastosVentas', N'8.0.11');
+END;
+GO
+
+COMMIT;
+GO
+
+BEGIN TRANSACTION;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217044030_ContrasenaTemporal'
+)
+BEGIN
+    ALTER TABLE [Usuarios] ADD [DebeCambiarPassword] bit NOT NULL DEFAULT CAST(0 AS bit);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261217044030_ContrasenaTemporal'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261217044030_ContrasenaTemporal', N'8.0.11');
 END;
 GO
 

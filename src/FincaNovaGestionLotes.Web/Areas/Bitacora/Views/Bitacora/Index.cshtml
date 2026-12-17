@@ -83,7 +83,7 @@
         else
         {
             <div class="fn-v2-table-wrap">
-                <table class="fn-v2-table fn-tabla-bitacora">
+                <table class="fn-v2-table fn-tabla-bitacora fn-v2-table-cards">
                     <thead>
                         <tr>
                             <th scope="col">Hora</th>
@@ -96,7 +96,7 @@
                     <tbody>
                         @foreach (var registro in Model)
                         {
-                            var local = registro.FechaHora.ToLocalTime();
+                            var local = registro.FechaHora.ACostaRica();
                             if (diaAnterior != local.Date)
                             {
                                 diaAnterior = local.Date;

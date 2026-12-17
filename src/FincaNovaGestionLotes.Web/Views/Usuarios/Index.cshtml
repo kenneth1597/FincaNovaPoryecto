@@ -32,6 +32,14 @@
     {
         <p class="fn-v2-flash" role="status">@exito</p>
     }
+    @if (TempData["PasswordTemporal"] is string temporal)
+    {
+        <div class="fn-v2-temporal" role="status">
+            <p>Contraseña temporal de <strong>@TempData["PasswordTemporalUsuario"]</strong></p>
+            <code translate="no">@temporal</code>
+            <p>Cópiala y entrégala ahora: no se vuelve a mostrar. La persona tendrá que cambiarla al entrar.</p>
+        </div>
+    }
     @if (TempData["ErrorMessage"] is string falla)
     {
         <p class="fn-v2-flash is-error" role="alert">@falla</p>
@@ -45,7 +53,7 @@
         </div>
 
         <div class="fn-v2-table-wrap">
-            <table class="fn-v2-table fn-v2-table-compacta">
+            <table class="fn-v2-table fn-v2-table-compacta fn-v2-table-cards">
                 <thead>
                     <tr>
                         <th scope="col">Usuario</th>
@@ -79,13 +87,13 @@
                             <td><span class="fn-v2-status @(u.Activo ? "fn-v2-status-good" : "fn-v2-status-neutral")">@(u.Activo ? "Activo" : "Inactivo")</span></td>
                             <td>
                                 <span>@(u.CreadoPor ?? "Sistema")</span>
-                                <span class="fn-v2-sub fn-v2-num">@u.FechaCreacion.ToString("dd/MM/yyyy HH:mm")</span>
+                                <span class="fn-v2-sub fn-v2-num">@u.FechaCreacion.ACostaRica().ToString("dd/MM/yyyy HH:mm")</span>
                             </td>
                             <td>
                                 @if (u.FechaModificacion.HasValue && u.ModificadoPor is not null)
                                 {
                                     <span>@u.ModificadoPor</span>
-                                    <span class="fn-v2-sub fn-v2-num">@u.FechaModificacion.Value.ToString("dd/MM/yyyy HH:mm")</span>
+                                    <span class="fn-v2-sub fn-v2-num">@u.FechaModificacion.Value.ACostaRica().ToString("dd/MM/yyyy HH:mm")</span>
                                 }
                                 else
                                 {

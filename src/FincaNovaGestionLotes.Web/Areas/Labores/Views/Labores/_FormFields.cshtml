@@ -1,4 +1,5 @@
 @model LaborFormViewModel
+@inject Microsoft.Extensions.Options.IOptions<FincaNovaGestionLotes.Web.Services.Labores.ParametrosJornada> Jornada
 
 @{
     var fincas = Model.Terrenos.Where(t => t.EsFinca).ToList();
@@ -143,7 +144,7 @@
             <label for="observaciones" class="visually-hidden">Instrucciones para los colaboradores</label>
             <textarea asp-for="Observaciones" class="form-control" rows="3" maxlength="500" id="observaciones"
                       aria-describedby="contadorObservaciones"
-                      placeholder="Ej. Atomizar el sector sur del lote según las indicaciones del encargado…"></textarea>
+                      placeholder="Ej. Atomizar el sector sur del lote según las indicaciones del capataz…"></textarea>
             <div class="fn-v2-field-foot">
                 <span asp-validation-for="Observaciones" class="text-danger"></span>
                 <span class="form-text" id="contadorObservaciones">0/500</span>
@@ -171,10 +172,10 @@
                     </div>
                     <div class="col-md-6" id="bloqueHorasTrabajo">
                         <label asp-for="HorasTrabajo" class="form-label"></label>
-                        <input asp-for="HorasTrabajo" type="number" inputmode="decimal" step="0.25" min="0.25" max="12" class="form-control"
+                        <input asp-for="HorasTrabajo" type="number" inputmode="decimal" step="0.25" min="0.25" max="@Jornada.Value.MaximoHorasDia.ToString(System.Globalization.CultureInfo.InvariantCulture)" class="form-control"
                                data-msg-step="@Validaciones.CuartoDeHoraMsg"
                                data-msg-min="Registra al menos 0,25 horas."
-                               data-msg-max="Un colaborador no puede registrar más de 12 horas en un día."
+                               data-msg-max="Un colaborador no puede registrar más de @Jornada.Value.MaximoHorasDia.ToString("0.##") horas en un día."
                                data-msg-number="Escribe las horas con números." />
                         <span asp-validation-for="HorasTrabajo" class="text-danger"></span>
                     </div>

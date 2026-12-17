@@ -34,14 +34,8 @@
 
         <fieldset class="fn-v2-fieldset">
             <legend>Acceso</legend>
+            <p class="form-text">Al crear la cuenta verás una contraseña temporal para entregársela a la persona. Tendrá que cambiarla la primera vez que entre.</p>
             <div class="row g-3">
-                <div class="col-md-6">
-                    <label asp-for="Password" class="form-label">Contraseña</label>
-                    <input asp-for="Password" type="password" class="form-control" autocomplete="new-password" aria-describedby="ayudaClave" />
-                    <div class="form-text" id="ayudaClave">@FincaNovaGestionLotes.Web.Services.Seguridad.PoliticaContrasena.Ayuda</div>
-                    <span asp-validation-for="Password" class="text-danger"></span>
-                </div>
-
                 <div class="col-md-6">
                     <label asp-for="Rol" class="form-label">Rol del usuario</label>
                     <select asp-for="Rol" class="form-select">

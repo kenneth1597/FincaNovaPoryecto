@@ -34,7 +34,7 @@
         .ThenBy(t => t.Id)
         .ToList();
     var erroresCierre = (TempData["ErroresCierre"] as string)?.Split('|') ?? Array.Empty<string>();
-    var fechaFin = cerrada && Model.FechaCierre is { } fc ? fc.ToLocalTime().Date : DateTime.Today;
+    var fechaFin = cerrada && Model.FechaCierre is { } fc ? fc.ACostaRica().Date : DateTime.Today;
     var dias = Math.Max(0, (fechaFin - Model.FechaDeteccion.Date).Days);
 }
 
@@ -330,7 +330,7 @@
                         <div>
                             <dt>Cerrada</dt>
                             <dd>
-                                @(Model.FechaCierre?.ToLocalTime().ToString("dd/MM/yyyy HH:mm") ?? "—")
+                                @(Model.FechaCierre?.ACostaRica().ToString("dd/MM/yyyy HH:mm") ?? "—")
                                 @if (Model.CerradaPor is not null)
                                 {
                                     <small class="fn-v2-summary-ref">por @Model.CerradaPor</small>

@@ -154,8 +154,7 @@ public class LaboresController : Controller
             else
                 ModelState.AddModelError(nameof(model.ModoTrabajo), "Selecciona cómo se registra el trabajo.");
 
-            // Si las horas solas ya pasan el máximo, basta con el mensaje del campo.
-            if (horasTrabajo is { } horasNuevas && horasNuevas <= _jornada.MaximoHorasDia && model.Fecha is { } dia)
+            if (horasTrabajo is { } horasNuevas && model.Fecha is { } dia)
             {
                 foreach (var colaboradorId in idsColaboradores)
                 {
@@ -369,8 +368,7 @@ public class LaboresController : Controller
         else
             ModelState.AddModelError("NuevoAvance.Modo", "Selecciona cómo se registra el trabajo.");
 
-        if (colaboradorId is { } idColaborador && avance.Fecha is { } dia && horasRegistro is { } horasNuevas
-            && horasNuevas <= _jornada.MaximoHorasDia)
+        if (colaboradorId is { } idColaborador && avance.Fecha is { } dia && horasRegistro is { } horasNuevas)
         {
             var horasDelDia = await HorasDelDiaAsync(idColaborador, dia);
             if (horasDelDia + horasNuevas > _jornada.MaximoHorasDia)
@@ -806,6 +804,8 @@ public class LaboresController : Controller
     private string MensajeTopeDiario(decimal horasDelDia, decimal horasNuevas, DateTime dia, string quien)
     {
         var maximo = _jornada.MaximoHorasDia;
+        if (horasDelDia <= 0)
+            return $"Una persona no puede registrar más de {maximo:0.##} h en un día.";
         var disponibles = Math.Max(0, maximo - horasDelDia);
         return $"{quien} ya tiene {horasDelDia:0.##} h registradas el {dia:dd/MM/yyyy} en todas sus labores; " +
                $"con {horasNuevas:0.##} h más pasaría el máximo de {maximo:0.##} h por día. " +
