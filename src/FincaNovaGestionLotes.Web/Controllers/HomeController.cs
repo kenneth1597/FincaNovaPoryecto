@@ -86,7 +86,12 @@ public class HomeController : Controller
                 .ToDictionary(g => g.Key, g => g.Sum(r => r.Cajuelas));
             model.DiasConRecoleccion = porDia.Count;
 
-            var finCalendario = InicioDeSemana(hasta).AddDays(6);
+            var hoy = FechaCR.AhoraCR().Date;
+            var inicioPeriodo = periodo.FechaInicio.Date;
+            // Sin fecha de fin (período abierto) no hay "días por venir": el rango llega hasta hoy.
+            var finPeriodo = (periodo.FechaFin ?? hasta).Date;
+
+            var finCalendario = InicioDeSemana(finPeriodo).AddDays(6);
             var inicioCalendario = InicioDeSemana(periodo.FechaInicio);
             if ((finCalendario - inicioCalendario).Days / 7 + 1 > SemanasDelCalendario)
                 inicioCalendario = finCalendario.AddDays(1 - 7 * SemanasDelCalendario);
@@ -97,7 +102,8 @@ public class HomeController : Controller
                 {
                     Fecha = f,
                     Cajuelas = porDia.GetValueOrDefault(f),
-                    FueraDeRango = f < periodo.FechaInicio.Date || f > hasta.Date
+                    FueraDeRango = f < inicioPeriodo || f > finPeriodo,
+                    EsFuturo = f > hoy && f >= inicioPeriodo && f <= finPeriodo
                 })
                 .ToList();
         }

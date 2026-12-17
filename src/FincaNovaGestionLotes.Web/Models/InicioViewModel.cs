@@ -50,6 +50,7 @@ public class InicioViewModel
     public string? UltimaAccion { get; set; }
     public string? UltimaAccionUsuario { get; set; }
     public DateTime? UltimaAccionFecha { get; set; }
+    public bool EsFuturo { get; set; }
 }
 
 public class SemanaCajuelasViewModel

@@ -21,8 +21,7 @@
     var meses = new List<DateTime>();
     if (Model.Dias.Any())
     {
-        var ultimoDia = Model.Dias.Where(x => !x.FueraDeRango).Select(x => x.Fecha).DefaultIfEmpty(DateTime.Today).Max();
-        var mesActual = new DateTime(ultimoDia.Year, ultimoDia.Month, 1);
+        var ultimoDia = Model.Dias.Where(x => !x.FueraDeRango && !x.EsFuturo).Select(x => x.Fecha).DefaultIfEmpty(DateTime.Today).Max();        var mesActual = new DateTime(ultimoDia.Year, ultimoDia.Month, 1);
         var mesAnterior = mesActual.AddMonths(-1);
         if (Model.PeriodoInicio is { } pi && new DateTime(pi.Year, pi.Month, 1) <= mesAnterior) meses.Add(mesAnterior);
         meses.Add(mesActual);
@@ -260,12 +259,15 @@
                                             var fecha = new DateTime(mes.Year, mes.Month, n);
                                             var info = dias.GetValueOrDefault(fecha);
                                             var fuera = info is null || info.FueraDeRango;
+                                                                                       var info = dias.GetValueOrDefault(fecha);
+                                            var fuera = info is null || info.FueraDeRango;
+                                            var futuro = !fuera && info!.EsFuturo;
                                             var cant = info?.Cajuelas ?? 0;
-                                            var nivel = fuera ? -1 : Nivel(cant);
-                                            var hoy = fecha == DateTime.Today;
-                                            var texto = $"{fecha.ToString("dddd d 'de' MMMM", cr)}: " + (fuera ? "fuera de la cosecha" : cant > 0 ? $"{cant:0.##} cajuelas" : "sin recolección");
-                                            <span class="fn-day @(fuera ? "is-out" : "l" + nivel) @(hoy ? "is-today" : "")" title="@texto">
-                                                <span class="fn-day-n">@n</span>
+                                            var nivel = fuera || futuro ? -1 : Nivel(cant);
+                                            var hoy = fecha == FechaCR.AhoraCR().Date;
+                                            var texto = $"{fecha.ToString("dddd d 'de' MMMM", cr)}: " +
+                                                (fuera ? "fuera de la cosecha" : futuro ? "día por venir" : cant > 0 ? $"{cant:0.##} cajuelas" : "sin recolección");
+                                            <span class="fn-day @(fuera ? "is-out" : futuro ? "is-future" : "l" + nivel) @(hoy ? "is-today" : "")" title="@texto">
                                                 @if (!fuera && cant > 0)
                                                 {
                                                     <span class="fn-day-v fn-v2-num">@cant.ToString("0.##")</span>
@@ -286,8 +288,7 @@
                                     {
                                         var desde = (l - 1) * paso + 1;
                                         var hasta = l * paso;
-                                        <span class="fn-legend-item"><span class="fn-legend-sw l@(l)"></span>@desde.ToString("0")–@hasta.ToString("0")</span>
-                                    }
+                                                                        <span class="fn-legend-item"><span class="fn-legend-sw is-future-sw"></span>Por venir</span>
                                 }
                                 <span class="fn-legend-item"><span class="fn-legend-sw is-today-sw"></span>Hoy</span>
                             </div>
